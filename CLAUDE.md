@@ -36,8 +36,11 @@ Worked example — lsp keybindings: the lsp layer reserves these major-mode
 `g`/`G` goto/peek, `F` folder, `h` help, `b` backend, `r` refactor, `T` toggle,
 `x` text. When a language layer's `<lang>-backend` is `'lsp`, cede those keys to
 lsp and relocate the layer's own commands to *free* keys (e.g. haskell moves
-`F`→`S`, `hh`→`hg`, `gi`→`gl`). Binding under a reserved prefix — e.g. `"au"`
-under lsp's `a` — is shadowed/unreachable while lsp-mode is active (was bug #16390).
+`F`→`S`, `hh`→`hg`, `gi`→`gl`). Only exact collisions are shadowed: a key lsp
+itself binds (`aa`, `hh`, `gi`), or a bare prefix key bound to a command (`F`).
+Prefix keymaps merge across the major- and minor-mode leader maps, so a free key
+*under* a reserved prefix (e.g. latex's `au` under lsp's `a`) stays reachable —
+verify with `key-binding` while lsp-mode is on before calling a key unreachable.
 
 ## Useful docs
 
