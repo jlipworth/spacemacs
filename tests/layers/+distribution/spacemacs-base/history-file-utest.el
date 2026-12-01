@@ -1,0 +1,26 @@
+;; -*- lexical-binding: t; -*-
+
+(ert-deftest test-history-file-default-before-library-load ()
+  (let ((option (make-symbol "history-file"))
+        (spacemacs-cache-directory "/spacemacs-cache/"))
+    (spacemacs//set-history-file-default option "recentf")
+    (should (equal (symbol-value option) "/spacemacs-cache/recentf"))
+    (set option "/user-config/recentf")
+    (spacemacs//set-history-file-default option "recentf")
+    (should (equal (symbol-value option) "/user-config/recentf"))))
+
+(ert-deftest test-history-file-default-after-library-load ()
+  (let ((option (make-symbol "history-file"))
+        (spacemacs-cache-directory "/spacemacs-cache/"))
+    (put option 'standard-value '("/emacs/history"))
+    (set option "/emacs/history")
+    (spacemacs//set-history-file-default option "savehist")
+    (should (equal (symbol-value option) "/spacemacs-cache/savehist"))
+    (set option "/user-config/history")
+    (spacemacs//set-history-file-default option "savehist")
+    (should (equal (symbol-value option) "/user-config/history"))
+    ;; Custom can explicitly select even the original Emacs path.
+    (put option 'customized-value '("/emacs/history"))
+    (set option "/emacs/history")
+    (spacemacs//set-history-file-default option "savehist")
+    (should (equal (symbol-value option) "/emacs/history"))))

@@ -21,6 +21,18 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
+(defun spacemacs//set-history-file-default (option filename)
+  "Use FILENAME in the Spacemacs cache if OPTION still has its default.
+A dotfile may set OPTION before its library defines it, or load the
+library without changing its standard Emacs path.  Return the new path
+when assigning it, or nil if OPTION was already configured."
+  (when (or (not (boundp option))
+            (and (get option 'standard-value)
+                 (not (get option 'customized-value))
+                 (not (get option 'theme-value))
+                 (equal (symbol-value option) (custom--standard-value option))))
+    (set option (expand-file-name filename spacemacs-cache-directory))))
+
 (defun spacemacs//run-local-vars-mode-hook ()
   "Run a hook for the major-mode after the local variables have been processed."
   (run-hooks (intern (format "%S-local-vars-hook" major-mode))))
