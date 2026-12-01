@@ -66,8 +66,7 @@
     (org-roam :toggle org-enable-roam-support)
     (org-roam-ui :toggle org-enable-roam-ui)
     (valign :toggle org-enable-valign
-            :location (recipe :fetcher github :repo "jlipworth/valign"
-                              :commit "fd288ce5a42ac6d0c7250fa49447f5dada4d723d"))
+            :location (recipe :fetcher github :repo "casouri/valign"))
     (org-appear :toggle org-enable-appear-support)
     (org-transclusion :toggle org-enable-transclusion-support)
     helm

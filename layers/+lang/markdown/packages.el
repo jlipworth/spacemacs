@@ -32,8 +32,7 @@
     markdown-toc
     smartparens
     (valign :location
-            (recipe :fetcher github :repo "jlipworth/valign"
-                    :commit "fd288ce5a42ac6d0c7250fa49447f5dada4d723d"))
+            (recipe :fetcher github :repo "casouri/valign"))
     (vmd-mode :toggle (eq 'vmd markdown-live-preview-engine))))
 
 (defun markdown/post-init-company ()
