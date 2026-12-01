@@ -2,12 +2,6 @@
   "pinBranch": "spacemacs-pin",
   "forks": [
     {
-      "fork": "jlipworth/valign",
-      "upstream": "casouri/valign",
-      "upstreamBranch": "master",
-      "files": ["layers/+emacs/org/packages.el", "layers/+lang/markdown/packages.el"]
-    },
-    {
       "fork": "jlipworth/powerline",
       "upstream": "milkypostman/powerline",
       "upstreamBranch": "master",
