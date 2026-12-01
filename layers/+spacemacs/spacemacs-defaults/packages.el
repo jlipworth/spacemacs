@@ -379,8 +379,8 @@
     (when (and (boundp 'recentf-auto-save-timer)
                (timerp recentf-auto-save-timer))
       (cancel-timer recentf-auto-save-timer))
-    (setq recentf-save-file (concat spacemacs-cache-directory "recentf")
-          recentf-max-saved-items 1000
+    (spacemacs//set-history-file-default 'recentf-save-file "recentf")
+    (setq recentf-max-saved-items 1000
           recentf-auto-cleanup 'never
           recentf-auto-save-timer (run-with-idle-timer 600 t
                                                        'recentf-save-list))
@@ -404,8 +404,8 @@ un-modified buffer for recentf."
   (use-package savehist
     :init
     ;; Minibuffer history
-    (setq savehist-file (concat spacemacs-cache-directory "savehist")
-          history-length 1000
+    (spacemacs//set-history-file-default 'savehist-file "savehist")
+    (setq history-length 1000
           ;; We use an idle timer instead, as saving can cause
           ;; noticable delays with large histories.
           savehist-autosave-interval nil)
@@ -440,7 +440,11 @@ excessive pauses when saving."
   (use-package saveplace
     :init
     ;; Save point position between sessions
-    (setq save-place-file (concat spacemacs-cache-directory "places"))
+    (when (and (spacemacs//set-history-file-default 'save-place-file "places")
+               (bound-and-true-p save-place-loaded))
+      ;; Loading saveplace can read the Emacs default before this layer runs.
+      ;; Let the next lookup read the newly selected file.
+      (setq save-place-loaded nil))
     (save-place-mode)))
 
 (defun spacemacs-defaults/init-subword ()
