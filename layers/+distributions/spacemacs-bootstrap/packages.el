@@ -53,6 +53,7 @@
 (defun spacemacs-bootstrap/init-bind-key ())
 
 (defun spacemacs-bootstrap/init-diminish ()
+  (advice-add 'add-minor-mode :after #'spacemacs//note-minor-mode-alist-change)
   (add-hook 'after-load-functions 'spacemacs/diminish-hook)
   (spacemacs/defer-until-after-user-config
    (lambda () (spacemacs//apply-diminish t))))

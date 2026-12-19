@@ -115,12 +115,22 @@ Excluding which-key."
     (remove-hook 'spacemacs-post-user-config-hook
                  #'spacemacs//restore-buffers-powerline)))
 
-(defun spacemacs//update-spaceline-minor-modes-separator (&optional frame)
-  "Update `spaceline-minor-modes-separator' for FRAME and unicode settings."
-  (let ((unicodep (dotspacemacs|symbol-value
-                   dotspacemacs-mode-line-unicode-symbols)))
-    (setq spaceline-minor-modes-separator
-          (if unicodep (if (display-graphic-p frame) "" " ") "|"))))
+(defvar spacemacs--spaceline-diminish-last-state 'unset
+  "Cached `(UNICODEP . GRAPHICP)' state for `spacemacs//prepare-diminish'.")
+
+(defun spacemacs//prepare-diminish ()
+  "Keep Spaceline minor-modes separator and lighters synced in O(1) steady state."
+  (when (bound-and-true-p spaceline-minor-modes-p)
+    (let* ((unicodep (dotspacemacs|symbol-value
+                      dotspacemacs-mode-line-unicode-symbols))
+           (graphicp (display-graphic-p))
+           (state (cons unicodep graphicp)))
+      (unless (equal state spacemacs--spaceline-diminish-last-state)
+        (setq spacemacs--spaceline-diminish-last-state state
+              spaceline-minor-modes-separator
+              (if unicodep (if graphicp "" " ") "|"))
+        (spacemacs//apply-diminish t))
+      (spacemacs//apply-diminish))))
 
 
 ;; Vim powerline

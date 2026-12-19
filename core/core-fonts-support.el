@@ -126,7 +126,9 @@ the mode will not show in the mode line."
          (setcdr cell '(,unicode ,ascii))
        (push '(,mode ,unicode ,ascii) spacemacs--diminished-minor-modes))
      (setq spacemacs--diminished-minor-modes-version
-           (1+ spacemacs--diminished-minor-modes-version))))
+           (1+ spacemacs--diminished-minor-modes-version))
+     (when (fboundp 'spacemacs//diminish-apply-mode)
+       (spacemacs//diminish-apply-mode ',mode ',unicode ',ascii))))
 
 (defun spacemacs/diminish-undo (mode)
   "Restore the diminished lighter."
