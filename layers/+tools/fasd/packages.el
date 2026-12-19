@@ -61,6 +61,7 @@
 (defun fasd/init-helm-fasd ()
   "initializes fasd-emacs and adds a key binding to `SPC f z'"
   (use-package helm-fasd
+    :commands (helm-fasd helm-fasd-directories helm-fasd-files)
     :init
     (spacemacs/declare-prefix "fa" "fasd find")
     (spacemacs/set-leader-keys "fad" #'helm-fasd-directories)
