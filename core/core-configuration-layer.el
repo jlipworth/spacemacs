@@ -2519,17 +2519,53 @@ Return nil when the package is built-in, and no other version is installed."
   (and-let* ((pkg-desc (cadr (assq pkg-name package-alist))))
     (package-desc-reqs pkg-desc)))
 
+(defvar configuration-layer--archive-contents-cache nil
+  "Cons cell `(HEAD . HASH-TABLE)' indexing `package-archive-contents'.")
+
+(defun configuration-layer//archive-contents-table ()
+  "Return an `eq' hash table mapping package names to archive descriptors.
+Rebuilds automatically whenever `package-archive-contents' changes."
+  (if (and configuration-layer--archive-contents-cache
+           (eq (car configuration-layer--archive-contents-cache)
+               package-archive-contents))
+      (cdr configuration-layer--archive-contents-cache)
+    (let ((tbl (make-hash-table :test 'eq
+                                :size (length package-archive-contents))))
+      (dolist (entry package-archive-contents)
+        (unless (gethash (car entry) tbl)
+          (puthash (car entry) (cadr entry) tbl)))
+      (setq configuration-layer--archive-contents-cache
+            (cons package-archive-contents tbl))
+      tbl)))
+
 (defun configuration-layer//get-package-deps-from-archive (pkg-name)
   "Return the dependencies alist for a PKG-NAME from the archive data."
-  (let* ((pkg-arch (assq pkg-name package-archive-contents))
-         (reqs (when pkg-arch (package-desc-reqs (cadr pkg-arch)))))
-    ;; recursively get the requirements of reqs
-    (dolist (req reqs)
-      (let* ((pkg-name2 (car req))
-             (reqs2 (configuration-layer//get-package-deps-from-archive
-                     pkg-name2)))
-        (when reqs2 (setq reqs (append reqs2 reqs)))))
-    reqs))
+  (when package-archive-contents
+    (let ((archive-table (configuration-layer//archive-contents-table))
+          (visited (make-hash-table :test 'eq))
+          (seen-reqs (make-hash-table :test 'eq))
+          result)
+      (cl-labels
+          ((collect (name)
+             (unless (gethash name visited)
+               (puthash name t visited)
+               (when-let* ((desc (gethash name archive-table)))
+                 (dolist (req (package-desc-reqs desc))
+                   (let ((dep-name (car req)))
+                     (unless (eq dep-name pkg-name)
+                       (collect dep-name)
+                       (let ((existing (gethash dep-name seen-reqs)))
+                         (cond
+                          ((null existing)
+                           (let ((copy (cons dep-name (cdr req))))
+                             (puthash dep-name copy seen-reqs)
+                             (push copy result)))
+                          ((and (cadr req)
+                                (or (null (cadr existing))
+                                    (version-list-< (cadr existing) (cadr req))))
+                           (setcdr existing (cdr req))))))))))))
+        (collect pkg-name))
+      (nreverse result))))
 
 (defun configuration-layer//get-package-version-string (pkg-name)
   "Return the version string for package with name PKG-NAME."
