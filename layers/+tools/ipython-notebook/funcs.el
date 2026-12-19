@@ -26,8 +26,7 @@
   (pcase command
     (`interactive (company-begin-backend 'company-ein))
     (`prefix
-     (and (--filter (and (boundp it) (symbol-value it) (eql it 'ein:notebook-mode))
-                    minor-mode-list)
+     (and (bound-and-true-p ein:notebook-mode)
           (company-grab-symbol-cons "\\.\\|->\\|::" 2)))
     (`candidates
      (lexical-let ((kernel (ein:get-kernel-or-error))
