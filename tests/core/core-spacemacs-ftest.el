@@ -38,7 +38,7 @@
          (broken (expand-file-name "broken-1.0" root))
          (valid (expand-file-name "valid-1.0" root))
          (package-alist nil)
-         warning)
+         warnings)
     (unwind-protect
         (progn
           (make-directory broken)
@@ -50,9 +50,12 @@
           (with-temp-file (expand-file-name "valid.el" valid)
             (insert ";;;###autoload\n(defun valid-command () (interactive))\n"))
           (cl-letf (((symbol-function 'display-warning)
-                     (lambda (_type message &rest _) (setq warning message))))
+                     (lambda (type message &rest _)
+                       (when (eq type 'spacemacs)
+                         (push message warnings)))))
             (spacemacs//package-regenerate-autoloads (list root)))
-          (should (string-match-p "broken-1.0" warning))
+          (should (= 1 (length warnings)))
+          (should (string-match-p "broken-1.0" (car warnings)))
           (should (file-exists-p (expand-file-name "valid-autoloads.el" valid))))
       (delete-directory root t))))
 
