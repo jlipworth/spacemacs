@@ -260,8 +260,9 @@ Example: (evil-map visual \"<\" \"<gv\")"
 
 (defun spacemacs//diminish-enabled-p ()
   "Return non-nil if Spacemacs should apply minor-mode lighters."
-  (or (not (boundp 'spaceline-minor-modes-p))
-      spaceline-minor-modes-p))
+  (and (fboundp 'diminish)
+       (or (not (boundp 'spaceline-minor-modes-p))
+           spaceline-minor-modes-p)))
 
 (defun spacemacs//diminish-normalize-lighter (lighter)
   "Normalize LIGHTER to match the value `diminish' stores in `minor-mode-alist'."
