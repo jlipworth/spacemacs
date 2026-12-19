@@ -1634,39 +1634,30 @@ The advice can be removed with:
   "Count how many times each word is used in the region from START to END.
 Punctuation is ignored."
   (interactive "r")
-  (let (words
-        alist_words_compare
-        (formatted "")
-        (overview (call-interactively 'count-words)))
+  (let ((table (make-hash-table :test 'equal))
+        (overview (when (called-interactively-p 'any)
+                    (call-interactively 'count-words)))
+        words)
     (save-excursion
       (goto-char start)
       (while (re-search-forward "\\w+" end t)
-        (let* ((word (intern (match-string 0)))
-               (cell (assq word words)))
-          (if cell
-              (setcdr cell (1+ (cdr cell)))
-            (setq words (cons (cons word 1) words))))))
-    (defun alist_words_compare (a b)
-      "Compare elements from an associative list of words count.
-Compare them on count first,and in case of tie sort them alphabetically."
-      (let ((a_key (car a))
-            (a_val (cdr a))
-            (b_key (car b))
-            (b_val (cdr b)))
-        (if (eq a_val b_val)
-            (string-lessp a_key b_key)
-          (> a_val b_val))))
-    (setq words (cl-sort words 'alist_words_compare))
-    (while words
-      (let* ((word (pop words))
-             (name (car word))
-             (count (cdr word)))
-        (setq formatted (concat formatted (format "[%s: %d], " name count)))))
-    (when (interactive-p)
-      (if (> (length formatted) 2)
-          (message (format "%s\nWord count: %s"
-                           overview
-                           (substring formatted 0 -2)))
+        (let ((word (match-string-no-properties 0)))
+          (puthash word (1+ (gethash word table 0)) table))))
+    (maphash (lambda (word count)
+               (push (cons (intern word) count) words))
+             table)
+    (setq words (sort words
+                      (lambda (a b)
+                        (if (= (cdr a) (cdr b))
+                            (string-lessp (car a) (car b))
+                          (> (cdr a) (cdr b))))))
+    (when (called-interactively-p 'any)
+      (if words
+          (message "%s\nWord count: %s"
+                   overview
+                   (mapconcat (lambda (entry)
+                                (format "[%s: %d]" (car entry) (cdr entry)))
+                              words ", "))
         (message "No words.")))
     words))
 
