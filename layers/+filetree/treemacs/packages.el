@@ -100,9 +100,7 @@
 
 (defun treemacs/init-treemacs-projectile ()
   (use-package treemacs-projectile
-    :after treemacs
-    :defer t
-    :init (require 'treemacs-projectile)))
+    :after treemacs))
 
 (defun treemacs/init-treemacs-persp ()
   (use-package treemacs-persp
