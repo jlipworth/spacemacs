@@ -2805,3 +2805,21 @@
        (configuration-layer//error
         (msg &rest args) ((:record-cls 'mocker-stub-record :occur 1))))
     (should (null (configuration-layer//stable-elpa-verify-archive)))))
+
+(ert-deftest test-filter-packages-with-deps--shared-visited-set ()
+  "Shared diamond dependencies are only visited and filtered once."
+  (let ((calls 0)
+        (deps-map '((a . ((b (1)) (c (1))))
+                    (b . ((d (1))))
+                    (c . ((d (1))))
+                    (d . ((e (1))))
+                    (e . nil))))
+    (cl-letf (((symbol-function 'configuration-layer//get-package-deps-from-alist)
+               (lambda (pkg) (cdr (assq pkg deps-map)))))
+      (let ((res (configuration-layer//filter-packages-with-deps
+                  '(a b c)
+                  (lambda (pkg)
+                    (setq calls (1+ calls))
+                    (memq pkg '(a d e))))))
+        (should (= 5 calls))
+        (should (equal (sort (copy-sequence res) #'string<) '(a d e)))))))

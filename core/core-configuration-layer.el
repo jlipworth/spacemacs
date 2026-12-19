@@ -1877,10 +1877,16 @@ RNAME is the name symbol of another existing layer."
     (checked-packages pkg-names filter &optional use-archive)
   "Return a filtered PKG-NAMES list where each elements satisfies FILTER."
   (when pkg-names
-    (let (result)
+    (let ((visited (if (hash-table-p checked-packages)
+                       checked-packages
+                     (let ((tbl (make-hash-table :test 'eq)))
+                       (dolist (p checked-packages)
+                         (puthash p t tbl))
+                       tbl)))
+          result)
       (dolist (pkg-name pkg-names)
-        (when (not (memq pkg-name checked-packages))
-          (push pkg-name checked-packages)
+        (unless (gethash pkg-name visited)
+          (puthash pkg-name t visited)
           ;; recursively check dependencies
           (let* ((deps
                   (if use-archive
@@ -1889,7 +1895,7 @@ RNAME is the name symbol of another existing layer."
                     (configuration-layer//get-package-deps-from-alist pkg-name)))
                  (install-deps
                   (when deps (configuration-layer//filter-packages-with-deps-recur
-                              checked-packages
+                              visited
                               (mapcar 'car deps) filter))))
             (when install-deps
               (setq result (append install-deps result))))
@@ -1901,7 +1907,7 @@ RNAME is the name symbol of another existing layer."
     (pkg-names filter &optional use-archive)
   "Return a filtered PKG-NAMES list where each elements satisfies FILTER."
   (configuration-layer//filter-packages-with-deps-recur
-   nil pkg-names filter use-archive))
+   (make-hash-table :test 'eq) pkg-names filter use-archive))
 
 (defun configuration-layer//get-to-install-packages (pkg-names)
   "Return a filtered list of PKG-NAMES to install."
