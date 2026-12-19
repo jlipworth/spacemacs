@@ -194,6 +194,24 @@ dependencies in a pipenv environment, you'll want to set the ~python-pipenv-acti
 config variable to ~t~. This activates your pipenv before enabling the
 lsp backend. The same applies for ~python-poetry-activate~.
 
+To use Ruff with =pylsp=, install =python-lsp-ruff= in the same environment as
+=python-lsp-server=. Configure the built-in =lsp-pylsp= options in
+=dotspacemacs/user-config=. For example, to report =D212= as information
+when your Ruff configuration enables that rule:
+
+#+BEGIN_SRC elisp
+  (with-eval-after-load 'lsp-pylsp
+    (setq lsp-pylsp-plugins-ruff-enabled t
+          lsp-pylsp-plugins-ruff-format-enabled t
+          lsp-pylsp-plugins-ruff-severities '((D212 . "I"))))
+#+END_SRC
+
+Use symbols for rule codes in this alist. A string key such as ="D212"= can
+prevent =lsp-mode= from sending the entire =workspace/didChangeConfiguration=
+notification. Check =*Messages*= for a =Sending to process failed= error.
+To inspect the settings, enable =lsp-log-io=, run =M-x lsp-workspace-restart=,
+then look for that notification in =M-x lsp-workspace-show-log=.
+
 *** Microsoft pyright language server
 [[https://github.com/microsoft/pyright][Pyright]] is a language server by Microsoft rewritten from scratch. It can be
 installed via pip, yarn or npm as follows:
