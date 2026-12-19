@@ -33,7 +33,6 @@
 (require 'subr-x nil 'noerror) ;; Useful string and list functions.
 (require 'core-versions)
 (require 'core-load-paths)
-(require 'core-emacs-backports)
 (require 'core-env)
 (require 'core-hooks)
 (require 'core-debug)
