@@ -65,7 +65,8 @@
   (require 'core-spacemacs)
   (configuration-layer/load-lock-file)
   (spacemacs/init)
-  (configuration-layer/stable-elpa-init)
+  (when dotspacemacs-use-spacelpa
+    (configuration-layer/stable-elpa-init))
   (configuration-layer/load)
   (spacemacs-buffer/display-startup-note)
   (spacemacs/setup-startup-hook)
