@@ -82,14 +82,18 @@ may hold the keys to be removed. The variable may be unbound."
   "Map transient state name to deferred hint-formatting closures.")
 
 (defvar spacemacs--transient-state-initialized (make-hash-table :test 'eq)
-  "Set of transient state names whose `defhydra' has been compiled.")
+  "Map transient state name to initialization status (`initializing' or t).")
+
+(defvar spacemacs--transient-state-stubs (make-hash-table :test 'eq)
+  "Map transient state name to the list of stub symbols installed for it.")
 
 (defun spacemacs//transient-state-head-name (head func)
   "Return the Hydra command symbol for HEAD in transient state FUNC."
   (let* ((cmd (cadr head))
          (tail (cddr head))
          (plist (if (keywordp (car tail)) tail (cdr tail)))
-         (exit (plist-get plist :exit))
+         (exit (or (plist-get plist :exit)
+                   (memq (plist-get plist :color) '(blue teal))))
          (str (format "%S/%s" func
                       (cond ((symbolp cmd) cmd)
                             ((and (consp cmd) (eq (car cmd) 'function))
@@ -103,29 +107,112 @@ may hold the keys to be removed. The variable may be unbound."
   "Compile transient state NAME with `defhydra' if not already compiled."
   (unless (gethash name spacemacs--transient-state-initialized)
     (when-let* ((init-fn (gethash name spacemacs--transient-state-initializers)))
-      (remhash name spacemacs--transient-state-initializers)
-      (puthash name t spacemacs--transient-state-initialized)
-      (require 'hydra)
-      (funcall init-fn)
-      (dolist (hint-fn (nreverse (gethash name spacemacs--transient-state-hint-hooks)))
-        (funcall hint-fn))
-      (remhash name spacemacs--transient-state-hint-hooks))))
+      (let ((completed nil))
+        (puthash name 'initializing spacemacs--transient-state-initialized)
+        (unwind-protect
+            (progn
+              (require 'hydra)
+              (funcall init-fn)
+              (dolist (hint-fn (reverse (gethash name spacemacs--transient-state-hint-hooks)))
+                (funcall hint-fn))
+              (setq completed t))
+          (if completed
+              (progn
+                (puthash name t spacemacs--transient-state-initialized)
+                (remhash name spacemacs--transient-state-initializers))
+            (remhash name spacemacs--transient-state-initialized)))))))
 
 (defun spacemacs//transient-state-install-stubs (name func body-func bindings)
   "Install lazy-loading interactive stubs for transient state NAME."
   (let ((syms (cons body-func
                     (mapcar (lambda (h)
                               (spacemacs//transient-state-head-name h func))
-                            bindings))))
+                            bindings)))
+        (prev-syms (gethash name spacemacs--transient-state-stubs)))
+    (dolist (old prev-syms)
+      (unless (memq old syms)
+        (fmakunbound old)))
+    (puthash name syms spacemacs--transient-state-stubs)
     (dolist (sym syms)
-      (let ((target sym))
-        (fset target
+      (let* ((target sym)
+             (stub nil))
+        (setq stub
               (lambda (&rest args)
+                "Lazy-load and invoke transient state command."
                 (interactive)
                 (spacemacs//transient-state-ensure-initialized name)
+                (when (eq (symbol-function target) stub)
+                  (error "Transient state %S did not define command %S"
+                         name target))
                 (if (called-interactively-p 'any)
                     (call-interactively target)
-                  (apply target args))))))))
+                  (apply target args))))
+        (fset target stub)))))
+
+(defun spacemacs//transient-state-register-lazy
+    (name func body-func hint-var bindings remove-bindings add-bindings
+          hydra-prefix title hint-doc-p dyn-hint foreign-keys)
+  "Register lazy `defhydra' compilation and stubs for transient state NAME."
+  (let ((adjusted-bindings
+         (spacemacs//transient-state-adjust-bindings
+          bindings remove-bindings add-bindings)))
+    (remhash name spacemacs--transient-state-initialized)
+    (puthash name
+             (lambda ()
+               (eval (append hydra-prefix adjusted-bindings))
+               (when (fboundp 'evil-declare-ignore-repeat)
+                 (evil-declare-ignore-repeat body-func))
+               (when title
+                 (let ((guide (concat "[" (propertize "KEY" 'face 'hydra-face-blue)
+                                      "] exits state  ["
+                                      (if foreign-keys
+                                          (propertize "KEY" 'face 'hydra-face-pink)
+                                        (propertize "KEY" 'face 'hydra-face-red))
+                                      "] will not exit")))
+                   (add-face-text-property 0 (length guide) 'italic t guide)
+                   (set hint-var
+                        (list 'concat
+                              (when dotspacemacs-show-transient-state-title
+                                (concat
+                                 (propertize
+                                  title
+                                  'face 'spacemacs-transient-state-title-face)
+                                 (if hint-doc-p " " "\n")))
+                              (symbol-value hint-var)
+                              dyn-hint
+                              (when dotspacemacs-show-transient-state-color-guide
+                                (concat "\n" guide)))))))
+             spacemacs--transient-state-initializers)
+    (spacemacs//transient-state-install-stubs
+     name func body-func adjusted-bindings)
+    (when (fboundp 'evil-declare-ignore-repeat)
+      (evil-declare-ignore-repeat body-func))))
+
+(defun spacemacs//transient-state-register-hint
+    (name var props-var-sym hint optional-heads)
+  "Register or immediately apply hint formatting for transient state NAME."
+  (let ((format-fn
+         (lambda ()
+           (let* ((props-var (symbol-value props-var-sym))
+                  (prop-hint (cadr (assq 'hint props-var)))
+                  (prop-columns (cadr (assq 'columns props-var)))
+                  (prop-foreign-keys (cadr (assq 'foreign-keys props-var)))
+                  (prop-entry-sexp (cadr (assq 'entry-sexp props-var)))
+                  (prop-exit-sexp (cadr (assq 'exit-sexp props-var))))
+             (set var (spacemacs//transient-state-make-doc
+                       name
+                       hint
+                       `(nil
+                         nil
+                         :hint ,prop-hint
+                         :columns ,prop-columns
+                         :foreign-keys ,prop-foreign-keys
+                         :body-pre ,prop-entry-sexp
+                         :before-exit ,prop-exit-sexp)
+                       optional-heads))))))
+    (push format-fn (gethash name spacemacs--transient-state-hint-hooks))
+    (when (eq (gethash name spacemacs--transient-state-initialized) t)
+      (funcall format-fn))))
 
 (defun spacemacs//transient-state-make-doc
     (transient-state docstring &optional body optional-heads)
@@ -143,9 +230,9 @@ may hold the keys to be removed. The variable may be unbound."
 
 BINDINGS should be a list of Hydra head definitions. See `defhydra'.
 
-Since a transient state initializes its Hydra right after
-the `dotspacemacs/user-config', this function will have no
-effect if called after that point."
+Since a transient state collects its bindings right after
+`dotspacemacs/user-config' (and compiles its Hydra lazily on first use),
+this function will have no effect if called after that point."
   (declare (indent defun))
   (let ((var-name (spacemacs//transient-state-add-bindings-name name)))
     (or (boundp var-name)
@@ -157,9 +244,9 @@ effect if called after that point."
 
 KEYS should be a list of strings.
 
-Since a transient state initializes its Hydra right after
-the `dotspacemacs/user-config', this function will have no
-effect if called after that point."
+Since a transient state collects its bindings right after
+`dotspacemacs/user-config' (and compiles its Hydra lazily on first use),
+this function will have no effect if called after that point."
   (declare (indent defun))
   (let ((var-name (spacemacs//transient-state-remove-bindings-name name)))
     (or (boundp var-name)
@@ -173,29 +260,9 @@ OPTIONAL-HEADS is a list of keys which may optionally be added to
 the transient state for some package.  If they are not added,
 mentions of them are removed from HINT."
   (declare (indent 1))
-  `(let ((format-fn
-          (lambda ()
-            (let* ((props-var ,(spacemacs//transient-state-props-var-name
-                                name))
-                   (prop-hint (cadr (assq 'hint props-var)))
-                   (prop-columns (cadr (assq 'columns props-var)))
-                   (prop-foreign-keys (cadr (assq 'foreign-keys props-var)))
-                   (prop-entry-sexp (cadr (assq 'entry-sexp props-var)))
-                   (prop-exit-sexp (cadr (assq 'exit-sexp props-var))))
-              (setq ,var (spacemacs//transient-state-make-doc
-                          ',name
-                          ,hint
-                          `(nil
-                            nil
-                            :hint ,prop-hint
-                            :columns ,prop-columns
-                            :foreign-keys ,prop-foreign-keys
-                            :body-pre ,prop-entry-sexp
-                            :before-exit ,prop-exit-sexp)
-                          ,optional-heads))))))
-     (if (gethash ',name spacemacs--transient-state-initialized)
-         (funcall format-fn)
-       (push format-fn (gethash ',name spacemacs--transient-state-hint-hooks)))))
+  `(spacemacs//transient-state-register-hint
+    ',name ',var ',(spacemacs//transient-state-props-var-name name)
+    ,hint ,optional-heads))
 
 (defface spacemacs-transient-state-title-face
   `((t :inherit mode-line))
@@ -288,52 +355,20 @@ used."
        (add-to-list ',props-var '(exit-sexp ,exit-sexp))
        (spacemacs/defer-until-after-user-config
         (lambda ()
-          (let ((adjusted-bindings
-                 (spacemacs//transient-state-adjust-bindings
-                  ',bindings ',remove-bindings ',add-bindings)))
-            (remhash ',name spacemacs--transient-state-initialized)
-            (puthash ',name
-                     (lambda ()
-                       (eval
-                        (append
-                         '(defhydra ,func
-                            (nil nil
-                                 :hint ,hint
-                                 :columns ,columns
-                                 :timeout ,timeout
-                                 :idle ,idle
-                                 :foreign-keys ,foreign-keys
-                                 :body-pre ,entry-sexp
-                                 :before-exit ,exit-sexp)
-                            ,doc)
-                         adjusted-bindings))
-                       (when (fboundp 'evil-declare-ignore-repeat)
-                         (evil-declare-ignore-repeat ',body-func))
-                       (when ,title
-                         (let ((guide (concat "[" (propertize "KEY" 'face 'hydra-face-blue)
-                                              "] exits state  ["
-                                              (if ',foreign-keys
-                                                  (propertize "KEY" 'face 'hydra-face-pink)
-                                                (propertize "KEY" 'face 'hydra-face-red))
-                                              "] will not exit")))
-                           ;; (add-face-text-property 0 (length guide) '(:height 0.9) t guide)
-                           (add-face-text-property 0 (length guide) 'italic t guide)
-                           (setq ,hint-var
-                                 (list 'concat
-                                       (when dotspacemacs-show-transient-state-title
-                                         (concat
-                                          (propertize
-                                           ,title
-                                           'face 'spacemacs-transient-state-title-face)
-                                          (if ,hint-doc-p " " "\n"))) ,hint-var
-                                       ',dyn-hint
-                                       (when dotspacemacs-show-transient-state-color-guide
-                                         (concat "\n" guide)))))))
-                     spacemacs--transient-state-initializers)
-            (spacemacs//transient-state-install-stubs
-             ',name ',func ',body-func adjusted-bindings)
-            (when (fboundp 'evil-declare-ignore-repeat)
-              (evil-declare-ignore-repeat ',body-func)))
+          (spacemacs//transient-state-register-lazy
+           ',name ',func ',body-func ',hint-var
+           ',bindings ',remove-bindings ',add-bindings
+           '(defhydra ,func
+              (nil nil
+                   :hint ,hint
+                   :columns ,columns
+                   :timeout ,timeout
+                   :idle ,idle
+                   :foreign-keys ,foreign-keys
+                   :body-pre ,entry-sexp
+                   :before-exit ,exit-sexp)
+              ,doc)
+           ,title ,hint-doc-p ',dyn-hint ',foreign-keys)
           ,@bindkeys)))))
 
 (provide 'core-transient-state)
