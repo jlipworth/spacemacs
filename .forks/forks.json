@@ -6,6 +6,12 @@
       "upstream": "milkypostman/powerline",
       "upstreamBranch": "master",
       "files": ["layers/+spacemacs/spacemacs-modeline/packages.el"]
+    },
+    {
+      "fork": "jlipworth/smartparens",
+      "upstream": "Fuco1/smartparens",
+      "upstreamBranch": "master",
+      "files": ["layers/+spacemacs/spacemacs-editing/packages.el"]
     }
   ]
 }
