@@ -323,44 +323,30 @@ This functions is aimed to be used with `spacemacs-space-doc-modificators'."
    "\\|")
   "Combined regexp matching unconditional `space-doc' meta tags in group 1.")
 
-(defvar spacemacs--space-doc-tags-regexp-cache nil
-  "Cached `(KEY . REGEXP)' for `spacemacs//space-doc-tags-fontify'.")
-
-(defun spacemacs//space-doc-tags-regexp ()
-  "Return the compiled meta-tag regexp for current org block face backgrounds."
-  (let ((key (cons (null (face-background 'org-block-begin-line))
-                   (null (face-background 'org-block-end-line)))))
-    (if (equal key (car spacemacs--space-doc-tags-regexp-cache))
-        (cdr spacemacs--space-doc-tags-regexp-cache)
-      (let* ((parts (list spacemacs--space-doc-base-tags-regexp))
-             (parts (if (car key)
-                        (cons "\n\\(?1:\n\\)[ \t]*#\\+begin_src.*$" parts)
-                      parts))
-             (parts (if (cdr key)
-                        (cons "^[ \t]*#\\+end_src.*\n\\(?1:\n\\)[^\\*]" parts)
-                      parts))
-             (re (mapconcat #'identity (nreverse parts) "\\|")))
-        (setq spacemacs--space-doc-tags-regexp-cache (cons key re))
-        re))))
-
 (defsubst spacemacs//space-doc-tags-fontify (startish endish)
   "Fontify `org-mode' tags in the fuzzy region that starts
  before STARTISH and end after ENDISH."
-  (let ((re (spacemacs//space-doc-tags-regexp))
+  (let ((patterns
+         (delq nil
+               (list spacemacs--space-doc-base-tags-regexp
+                     ;; Keep block-delimiter passes separate so adjacent metadata
+                     ;; (e.g. `#+end_src' followed by `#+CAPTION:') can overlap.
+                     (unless (face-background 'org-block-begin-line)
+                       "\n\\(\n\\)[ \t]*#\\+begin_src.*$")
+                     (unless (face-background 'org-block-end-line)
+                       "^[ \t]*#\\+end_src.*\n\\(\n\\)[^\\*]"))))
         (start (save-excursion (goto-char (or startish (point-min)))
                                (line-beginning-position -2)))
         (end   (save-excursion (goto-char (or endish (point-max)))
                                (line-end-position 2))))
-    ;; Make `org-mode' meta tags invisible in a single scan.
-    (save-excursion
-      (goto-char start)
-      (while (re-search-forward re end t)
-        (let ((beg (match-beginning 1))
-              (fin (match-end 1)))
+    (dolist (re patterns)
+      (save-excursion
+        (goto-char start)
+        (while (re-search-forward re end t)
           (add-text-properties
-           beg fin '(invisible spacemacs--space-doc-invisible-marker))
-          (when (< fin (point))
-            (goto-char fin)))))))
+           (match-beginning 1)
+           (match-end 1)
+           '(invisible spacemacs--space-doc-invisible-marker)))))))
 
 (defun spacemacs//space-doc-font-lock-fontify-region-function
     (start end &optional verbose)
