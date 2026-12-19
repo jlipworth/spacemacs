@@ -29,6 +29,40 @@
   "List of additional states enabled in `evil-iedit-insert-state' when
 `hybrid-mode' is active.")
 
+(defun spacemacs//evil-collection-merge-bindings (map changes)
+  "Use CHANGES in MAP only outside Emacs state."
+  ;; Section maps apply at point, so choosing a binding on state entry
+  ;; would miss subsequent movement between sections.  Filter at lookup.
+  (map-keymap
+   (lambda (event binding)
+     (let* ((key (vector event))
+            (original (lookup-key map key)))
+       (define-key map key
+         `(menu-item "" ,binding :filter
+                     (lambda (command)
+                       (if (or (null evil-state) (evil-emacs-state-p))
+                           ',original
+                         command))))))
+   changes))
+
+(defun spacemacs//evil-collection-magit-section-bindings (setup)
+  "Keep native Magit section bindings in Emacs state."
+  (let ((files (make-sparse-keymap))
+        (hunks (make-sparse-keymap)))
+    (let ((magit-file-section-map files)
+          (magit-hunk-section-map hunks))
+      (funcall setup))
+    (spacemacs//evil-collection-merge-bindings magit-file-section-map files)
+    (spacemacs//evil-collection-merge-bindings magit-hunk-section-map hunks)))
+
+(defun spacemacs//evil-collection-ediff-bindings (setup)
+  "Keep native Ediff control bindings in Emacs state."
+  (let ((changes (make-sparse-keymap)))
+    (let ((ediff-mode-map changes))
+      (funcall setup))
+    (spacemacs//evil-collection-merge-bindings ediff-mode-map changes)
+    (evil-normalize-keymaps)))
+
 (defun spacemacs//enable-hs-minor-mode ()
   "Enable hs-minor-mode for code folding."
   (ignore-errors

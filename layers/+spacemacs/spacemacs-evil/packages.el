@@ -110,6 +110,12 @@
     :config
     (setq evil-collection-mode-list spacemacs-evil-collection-allowed-list)
     (setq evil-collection-want-unimpaired-p nil)
+    (when (memq 'magit evil-collection-mode-list)
+      (advice-add 'evil-collection-magit-adjust-section-bindings :around
+                  #'spacemacs//evil-collection-magit-section-bindings))
+    (when (memq 'ediff evil-collection-mode-list)
+      (advice-add 'evil-collection-ediff-startup-hook :around
+                  #'spacemacs//evil-collection-ediff-bindings))
     ;; The simple integration unbinds these keys in the shared map,
     ;; which also removes them in Emacs state.  Limit the blacklist to
     ;; simple so that other integrations can still bind these keys.
