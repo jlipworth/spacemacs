@@ -24,9 +24,6 @@
 (require 'core-load-paths)
 (require 'core-customization)
 
-(when (version<= emacs-version "28")
-  (autoload 'if-let* "subr-x"))
-
 (defconst dotspacemacs-directory
   (file-name-as-directory
    (or (getenv "SPACEMACSDIR")
