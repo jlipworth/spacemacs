@@ -243,6 +243,10 @@
       (spacemacs/find-dotfile))
     :config
     (spacemacs|hide-lighter persp-mode)
+    ;; A desktop cannot restore the live buffers in a perspective.
+    ;; Leave layout restoration to persp-mode.
+    (with-eval-after-load 'frameset
+      (add-to-list 'frameset-filter-alist '(persp . :never)))
     (define-advice persp-activate (:before (&rest _) spacemacs//save-toggle-layout)
       (setq spacemacs--last-selected-layout persp-last-persp-name))
     (add-hook 'persp-mode-hook 'spacemacs//layout-autosave)
