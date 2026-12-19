@@ -23,14 +23,32 @@
 
 (autoload 'projectile-project-p "projectile")
 
+(defun spacemacs//scala-tree-sitter-p ()
+  "Return non-nil when the layer can use scala-ts-mode."
+  (and scala-enable-tree-sitter
+       (fboundp 'treesit-available-p)
+       (treesit-available-p)
+       (treesit-language-available-p 'scala)
+       ;; Emacs 30 with tree-sitter 0.27 rejects the :match predicates
+       ;; used by scala-ts-mode, even with a working Scala parser.
+       (condition-case nil
+           (progn
+             (treesit-query-compile 'scala '(((identifier) @id (:match "x" @id))) t)
+             t)
+         (treesit-query-error
+          (display-warning 'scala "Scala font-lock queries failed. Using scala-mode.")
+          nil))))
+
 (defun spacemacs//scala-setup-metals ()
   "Setup LSP metals for Scala."
-  (add-hook 'scala-mode-hook #'lsp))
+  (dolist (mode scala--modes)
+    (add-hook (intern (format "%s-hook" mode)) #'lsp)))
 
 (defun spacemacs//scala-setup-dap ()
   "Setup DAP in metals for Scala."
   (when (spacemacs//scala-backend-metals-p)
-    (add-hook 'scala-mode-hook #'dap-mode)))
+    (dolist (mode scala--modes)
+      (add-hook (intern (format "%s-hook" mode)) #'dap-mode))))
 
 (defun spacemacs//scala-display-sbt-at-bottom (buffer args)
   "Display a short buffer in a dedicated window at frame bottom.
