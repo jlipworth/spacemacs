@@ -8,6 +8,7 @@
 - [[#description][Description]]
   - [[#features][Features:]]
 - [[#layer-installation][Layer Installation]]
+  - [[#tree-sitter-support][Tree-sitter support]]
 - [[#backends][Backends]]
   - [[#metals][Metals]]
 - [[#scalastyle][Scalastyle]]
@@ -40,6 +41,22 @@ file.
 + To turn on the Metals tree view side bar, set =scala-auto-treeview= to =t=.
 + To display SBT in a small buffer at the bottom of the frame, set the
   =scala-sbt-window-position= layer variable to =bottom=.
+
+** Tree-sitter support
+To use [[https://github.com/KaranAhlawat/scala-ts-mode][scala-ts-mode]], install the [[https://github.com/tree-sitter/tree-sitter-scala][Scala grammar]] (0.26.1 or newer) in
+Emacs 29.1 or later with tree-sitter support. Then set the following in
+=dotspacemacs-configuration-layers= and restart Emacs.
+
+#+BEGIN_SRC emacs-lisp
+  (scala :variables scala-enable-tree-sitter t)
+#+END_SRC
+
+The layer defaults to =scala-mode= when the option is off or the grammar
+is unavailable. It also falls back to =scala-mode= if the tree-sitter library
+rejects the highlighting queries, as with Emacs 30.2 and tree-sitter 0.27.
+Both modes share the SBT bindings and Metals integration.
+The custom ~J~ and ~RET~ commands use =scala-mode= indentation functions
+and apply only to that mode.
 
 * Backends
 The only currently supported language backend is =scala-metals=. Support for

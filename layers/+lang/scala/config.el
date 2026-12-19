@@ -23,6 +23,18 @@
 
 (spacemacs|define-jump-handlers scala-mode)
 
+(defvar scala-enable-tree-sitter nil
+  "If non-nil, prefer scala-ts-mode when the Scala grammar is available.")
+
+(defconst scala--modes
+  (if (spacemacs//scala-tree-sitter-p)
+      '(scala-mode scala-ts-mode)
+    '(scala-mode))
+  "Major modes enabled in the Scala layer.")
+
+(when (memq 'scala-ts-mode scala--modes)
+  (spacemacs|define-jump-handlers scala-ts-mode))
+
 (defvar scala-enable-gtags nil
   "If non-nil then gtags is enabled in the scala layer.")
 

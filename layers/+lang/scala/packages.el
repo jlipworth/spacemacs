@@ -30,13 +30,16 @@
     flyspell
     ggtags
     sbt-mode
-    scala-mode))
+    scala-mode
+    (scala-ts-mode :toggle (memq 'scala-ts-mode scala--modes))))
 
 (defun scala/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'scala-mode))
+  (dolist (mode scala--modes)
+    (spacemacs/enable-flycheck mode)))
 
 (defun scala/post-init-flyspell ()
-  (spell-checking/add-flyspell-hook 'scala-mode))
+  (dolist (mode scala--modes)
+    (spell-checking/add-flyspell-hook (intern (format "%s-hook" mode)))))
 
 (defun scala/init-sbt-mode ()
   (use-package sbt-mode
@@ -51,21 +54,30 @@
     ;; sbt-supershell kills sbt-mode:  https://github.com/hvesalai/emacs-sbt-mode/issues/152
     (setq sbt:program-options '("-Dsbt.supershell=false"))
     :init
-    (spacemacs/declare-prefix-for-mode 'scala-mode "mb" "sbt")
-    (spacemacs/declare-prefix-for-mode 'scala-mode "mg" "goto")
-    (spacemacs/set-leader-keys-for-major-mode 'scala-mode
-      "b." 'sbt-hydra
-      "bb" 'sbt-command
-      "bc" #'spacemacs/scala-sbt-compile
-      "bt" #'spacemacs/scala-sbt-test
-      "bI" #'spacemacs/scala-sbt-compile-it
-      "bT" #'spacemacs/scala-sbt-compile-test
-      "b=" #'spacemacs/scala-sbt-scalafmt-all)))
+    (when (eq scala-sbt-window-position 'bottom)
+      (setq sbt:display-buffer-action
+            (list #'spacemacs//scala-display-sbt-at-bottom)))
+    (dolist (mode scala--modes)
+      (spacemacs/declare-prefix-for-mode mode "mb" "sbt")
+      (spacemacs/declare-prefix-for-mode mode "mg" "goto")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "b." 'sbt-hydra
+        "bb" 'sbt-command
+        "bc" #'spacemacs/scala-sbt-compile
+        "bt" #'spacemacs/scala-sbt-test
+        "bI" #'spacemacs/scala-sbt-compile-it
+        "bT" #'spacemacs/scala-sbt-compile-test
+        "b=" #'spacemacs/scala-sbt-scalafmt-all))))
 
 (defun scala/init-scala-mode ()
   (use-package scala-mode
     :defer t
     :init
+    ;; A previously installed scala-ts-mode registers its own file patterns.
+    (when (and scala-enable-tree-sitter
+               (boundp 'major-mode-remap-alist)
+               (not (memq 'scala-ts-mode scala--modes)))
+      (add-to-list 'major-mode-remap-alist '(scala-ts-mode . scala-mode)))
     (dolist (ext '(".cfe" ".cfs" ".si" ".gen" ".lock"))
       (add-to-list 'completion-ignored-extensions ext))
     :config
@@ -81,19 +93,22 @@
 
     (evil-define-key 'normal scala-mode-map "J" 'spacemacs/scala-join-line)
 
-    (when (eq scala-sbt-window-position 'bottom)
-      (setq sbt:display-buffer-action
-            (list #'spacemacs//scala-display-sbt-at-bottom)))
-
     ;; Compatibility with `aggressive-indent'
     (setq scala-indent:align-forms t
           scala-indent:align-parameters t
           scala-indent:default-run-on-strategy
           scala-indent:operator-strategy)))
 
+(defun scala/init-scala-ts-mode ()
+  (use-package scala-ts-mode
+    :defer t
+    :init
+    (add-to-list 'major-mode-remap-alist '(scala-mode . scala-ts-mode))))
+
 (defun scala/pre-init-dap-mode ()
   (when (spacemacs//scala-backend-metals-p)
-    (add-to-list 'spacemacs--dap-supported-modes 'scala-mode))
+    (dolist (mode scala--modes)
+      (add-to-list 'spacemacs--dap-supported-modes mode)))
   (spacemacs//scala-setup-dap))
 
 (defun scala/post-init-lsp-mode ()
@@ -108,4 +123,6 @@
 
 (defun scala/post-init-ggtags ()
   (when scala-enable-gtags
-    (add-hook 'scala-mode-local-vars-hook #'spacemacs/ggtags-mode-enable)))
+    (dolist (mode scala--modes)
+      (add-hook (intern (format "%s-local-vars-hook" mode))
+                #'spacemacs/ggtags-mode-enable))))
