@@ -482,6 +482,12 @@
 
 (defun spacemacs-editing/init-string-inflection ()
   (use-package string-inflection
+    :commands (string-inflection-all-cycle
+               string-inflection-camelcase
+               string-inflection-kebab-case
+               string-inflection-lower-camelcase
+               string-inflection-underscore
+               string-inflection-upcase)
     :init
     (spacemacs|define-transient-state string-inflection
       :title "String Inflection Transient State"
