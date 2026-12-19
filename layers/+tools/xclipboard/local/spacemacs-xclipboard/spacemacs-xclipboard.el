@@ -34,8 +34,11 @@
         (cond
          ((string-match "^-DISPLAY$" out)
           (setq tmux-unset t))
-         ((string-match "^DISPLAY=\\(.+\\)" out)
-          (setq tmux-display (match-string 1 out))))))
+         ((string-match "^DISPLAY=\\(.*\\)$" out)
+          (let ((val (match-string 1 out)))
+            (if (string-empty-p val)
+                (setq tmux-unset t)
+              (setq tmux-display val)))))))
     (cond
      ((and tmux-display (not (string-empty-p tmux-display))) tmux-display)
      (tmux-unset ":0")
