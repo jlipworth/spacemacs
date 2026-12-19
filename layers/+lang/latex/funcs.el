@@ -23,9 +23,12 @@
 
 (defun spacemacs//latex-setup-company ()
   "Conditionally setup company based on backend."
-  ;; Always activate auctex and reftex backends so that they're
-  ;; accessible via company-other-backend even when using lsp.
-  (when (configuration-layer/package-used-p 'company-auctex)
+  ;; Only register auctex and math backends when not using lsp, avoiding eager
+  ;; loads of `company-math'/`math-symbol-lists'/`company-auctex' and idle
+  ;; fallthrough scans in lsp buffers.  Keep reftex backends registered so
+  ;; they remain accessible via `company-other-backend' even when using lsp.
+  (when (and (not (eq latex-backend 'lsp))
+             (configuration-layer/package-used-p 'company-auctex))
     (if (configuration-layer/package-used-p 'company-math)
         (spacemacs|add-company-backends
           :backends (company-math-symbols-unicode

@@ -6,11 +6,19 @@
 (require 'tex)
 (require 'latex)
 
+(defvar latex-test--recorded-company-backends nil)
+
+(defmacro spacemacs|add-company-backends (&rest props)
+  `(push ',props latex-test--recorded-company-backends))
+
 (defmacro spacemacs|define-jump-handlers (mode)
   `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) nil))
 
 (unless (fboundp 'configuration-layer/layer-used-p)
   (defun configuration-layer/layer-used-p (_layer) nil))
+
+(unless (fboundp 'configuration-layer/package-used-p)
+  (defun configuration-layer/package-used-p (_pkg) t))
 
 (let ((layer (expand-file-name "../../../../layers/+lang/latex/"
                                (file-name-directory (or load-file-name buffer-file-name)))))
@@ -93,3 +101,26 @@
     ;; Explicit negative arg disables it.
     (latex/auto-fill-mode -1)
     (should-not auto-fill-function)))
+
+(ert-deftest latex-setup-company-omits-auctex-and-math-under-lsp ()
+  (let ((latex-backend 'lsp)
+        (latex-test--recorded-company-backends nil))
+    (cl-letf (((symbol-function 'configuration-layer/package-used-p) (lambda (_) t)))
+      (spacemacs//latex-setup-company))
+    (let ((flat (flatten-tree latex-test--recorded-company-backends)))
+      (should (memq 'company-capf flat))
+      (should (memq 'company-reftex-labels flat))
+      (should (memq 'company-reftex-citations flat))
+      (should-not (memq 'company-auctex-macros flat))
+      (should-not (memq 'company-math-symbols-unicode flat)))))
+
+(ert-deftest latex-setup-company-includes-auctex-and-math-without-lsp ()
+  (let ((latex-backend 'company-auctex)
+        (latex-test--recorded-company-backends nil))
+    (cl-letf (((symbol-function 'configuration-layer/package-used-p) (lambda (_) t)))
+      (spacemacs//latex-setup-company))
+    (let ((flat (flatten-tree latex-test--recorded-company-backends)))
+      (should-not (memq 'company-capf flat))
+      (should (memq 'company-reftex-labels flat))
+      (should (memq 'company-auctex-macros flat))
+      (should (memq 'company-math-symbols-unicode flat)))))
