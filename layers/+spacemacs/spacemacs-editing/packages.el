@@ -40,7 +40,11 @@
     password-generator
     (persistent-scratch :toggle dotspacemacs-scratch-buffer-persistent)
     pcre2el
-    (smartparens :toggle dotspacemacs-activate-smartparens-mode)
+    (smartparens :location (recipe
+                            :fetcher github
+                            :repo "jlipworth/smartparens"
+                            :commit "5fd8cb9252263c1a25dbe3fa66a7ec40c91fd82c")
+                 :toggle dotspacemacs-activate-smartparens-mode)
     (evil-swap-keys :toggle dotspacemacs-swap-number-row)
     (spacemacs-whitespace-cleanup :location (recipe :fetcher local))
     string-edit-at-point
