@@ -110,12 +110,18 @@
     :config
     (setq evil-collection-mode-list spacemacs-evil-collection-allowed-list)
     (setq evil-collection-want-unimpaired-p nil)
-    (evil-collection-init)
-    ;; evil-collection >= 3.0 binds `g r' in `special-mode-map' for normal
-    ;; state only, but Spacemacs opens `special-mode' buffers in motion state.
-    ;; Restore the direct binding for `special-mode-map' alone: overriding the
-    ;; `refresh' entry globally breaks dired, where `g' is not a prefix key.
-    (evil-collection-define-key nil 'special-mode-map "gr" 'revert-buffer)
+    ;; The simple integration unbinds these keys in the shared map,
+    ;; which also removes them in Emacs state.  Limit the blacklist to
+    ;; simple so that other integrations can still bind these keys.
+    (when (memq 'simple evil-collection-mode-list)
+      (let ((evil-collection-key-blacklist
+             (append '("g" "h" "?" "0") evil-collection-key-blacklist)))
+        (evil-collection-init '(simple))))
+    (let ((evil-collection-mode-list (remq 'simple evil-collection-mode-list)))
+      (evil-collection-init))
+    ;; Spacemacs opens special-mode buffers in motion state.  Keep the
+    ;; Emacs binding of g to revert-buffer intact.
+    (evil-collection-define-key 'motion 'special-mode-map "gr" 'revert-buffer)
     ;; replace `dired-goto-file' with equivalent helm and ivy functions:
     ;; `spacemacs/helm-find-files' fuzzy matching and other features
     ;; `spacemacs/counsel-find-file' more `M-o' actions
