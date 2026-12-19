@@ -138,8 +138,13 @@ returned by `buffer-list'."
                         (and (file-name-absolute-p name)
                              (not (file-remote-p name))
                              (file-directory-p name)))
-                    (let ((file-name-handler-alist nil))
-                      (file-name-nondirectory (directory-file-name name)))
+                    (let* ((file-name-handler-alist nil)
+                           (trimmed (directory-file-name name))
+                           (base (file-name-nondirectory trimmed)))
+                      (if (or (string-empty-p base)
+                              (string-suffix-p ":" trimmed))
+                          name
+                        base))
                   name))
             name))
          (string-name (if (stringp layout-name) layout-name (format "%s" layout-name)))
@@ -957,8 +962,7 @@ FRAME defaults to the current frame."
   "Update the buffer's name in the eyebrowse window-configs of all perspectives."
   (let* ((old (buffer-name))
          (new (funcall orig-fn newname unique)))
-    (unless (or (equal old new)
-                (string-prefix-p " " old))
+    (unless (equal old new)
       (dolist (persp (persp-persps))
         (dolist (window-config
                  (persp-parameter 'gui-eyebrowse-window-configs persp))
