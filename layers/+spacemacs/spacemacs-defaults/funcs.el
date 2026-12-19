@@ -1620,9 +1620,11 @@ This can be used to temporarily show the scroll bar when mouse wheel scrolling.
 The advice can be removed with:
 \(advice-remove 'mwheel-scroll #'spacemacs//scroll-bar-show-delayed-hide)"
   (if (not dotspacemacs-scroll-bar-while-scrolling)
-      (when (timerp spacemacs--scroll-bar-hide-timer)
-        (cancel-timer spacemacs--scroll-bar-hide-timer)
-        (setq spacemacs--scroll-bar-hide-timer nil))
+      (progn
+        (when (timerp spacemacs--scroll-bar-hide-timer)
+          (cancel-timer spacemacs--scroll-bar-hide-timer)
+          (setq spacemacs--scroll-bar-hide-timer nil))
+        (spacemacs//scroll-bar-hide))
     (unless scroll-bar-mode
       (scroll-bar-mode 1)
       (setq spacemacs--scroll-bar-temp-active t))
