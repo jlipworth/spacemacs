@@ -2823,3 +2823,17 @@
                     (memq pkg '(a d e))))))
         (should (= 5 calls))
         (should (equal (sort (copy-sequence res) #'string<) '(a d e)))))))
+
+(ert-deftest test-get-package-deps-from-archive--dedups-orders-and-handles-cycles ()
+  "Archive dependency resolution deduplicates diamonds, keeps leaf-first order, and handles cycles."
+  (let ((package-archive-contents
+         (list
+          (list 'root (package-desc-create :name 'root :reqs '((b (1 0)) (c (1 0)))))
+          (list 'b (package-desc-create :name 'b :reqs '((shared (1 0)))))
+          (list 'c (package-desc-create :name 'c :reqs '((shared (2 0)) (root (1 0)))))
+          (list 'shared (package-desc-create :name 'shared :reqs '((leaf (1 0)))))
+          (list 'leaf (package-desc-create :name 'leaf :reqs nil)))))
+    (let ((deps (configuration-layer//get-package-deps-from-archive 'root)))
+      (should (equal (mapcar #'car deps) '(leaf shared b c)))
+      ;; Keeps the higher minimum version constraint for `shared'
+      (should (equal (cadr (assq 'shared deps)) '(2 0))))))
