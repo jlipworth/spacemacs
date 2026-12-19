@@ -35,7 +35,7 @@
     (let* ((directory (file-name-directory buffer-file-name))
            (files (seq-filter
                    (lambda (f)
-                     (and (not (file-directory-p f))
+                     (and (file-regular-p f)
                           (not (string-match-p
                                 "\\`\\.?#" (file-name-nondirectory f)))))
                    (directory-files directory t)))
