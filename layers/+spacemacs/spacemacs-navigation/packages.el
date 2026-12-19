@@ -417,6 +417,7 @@
     (spacemacs|define-transient-state symbol-overlay
       :title "Symbol Overlay Transient State"
       :hint-is-doc t
+      :on-enter (require 'symbol-overlay)
       :dynamic-hint (spacemacs//symbol-overlay-ts-doc)
       :bindings
       ("b" symbol-overlay-switch-backward)
