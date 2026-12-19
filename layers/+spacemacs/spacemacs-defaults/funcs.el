@@ -1597,9 +1597,14 @@ using a visual block/rectangle selection."
   (spacemacs/sort-lines-by-column -1))
 
 ;; Show scroll bar when using the mouse wheel
+(defvar spacemacs--scroll-bar-hide-timer nil
+  "Idle timer for hiding the scroll bar after scrolling.")
+
 (defun spacemacs//scroll-bar-hide ()
   "Hide the scroll bar."
-  (scroll-bar-mode -1))
+  (setq spacemacs--scroll-bar-hide-timer nil)
+  (when scroll-bar-mode
+    (scroll-bar-mode -1)))
 
 (defun spacemacs//scroll-bar-show-delayed-hide (&rest _ignore)
   "Show the scroll bar for a couple of seconds, before hiding it.
@@ -1609,13 +1614,17 @@ This can be used to temporarily show the scroll bar when mouse wheel scrolling.
 
 The advice can be removed with:
 \(advice-remove 'mwheel-scroll #'spacemacs//scroll-bar-show-delayed-hide)"
-  (scroll-bar-mode 1)
-  (run-with-idle-timer
-   (if (numberp dotspacemacs-scroll-bar-while-scrolling)
-       dotspacemacs-scroll-bar-while-scrolling
-     3)
-   nil
-   #'spacemacs//scroll-bar-hide))
+  (unless scroll-bar-mode
+    (scroll-bar-mode 1))
+  (when (timerp spacemacs--scroll-bar-hide-timer)
+    (cancel-timer spacemacs--scroll-bar-hide-timer))
+  (setq spacemacs--scroll-bar-hide-timer
+        (run-with-idle-timer
+         (if (numberp dotspacemacs-scroll-bar-while-scrolling)
+             dotspacemacs-scroll-bar-while-scrolling
+           3)
+         nil
+         #'spacemacs//scroll-bar-hide)))
 (when (and (fboundp 'scroll-bar-mode)
            dotspacemacs-scroll-bar-while-scrolling)
   (advice-add 'mwheel-scroll :after #'spacemacs//scroll-bar-show-delayed-hide))
