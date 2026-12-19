@@ -206,3 +206,27 @@
                          (string-search "Recent Files:" text))))))
       (when (get-buffer spacemacs-buffer-name)
         (kill-buffer spacemacs-buffer-name)))))
+
+(ert-deftest test-recent-files-by-project--slices-projects-and-stops-early ()
+  "Recent files by project limits projects, caps per-project files, and hoists expand."
+  (let* ((recentf-list '("/tmp/p1/a.el"
+                         "/tmp/p1/b.el"
+                         "/tmp/p2/x.el"
+                         "/tmp/p1/c.el"
+                         "/tmp/p2/y.el"
+                         "/tmp/p3/z.el"
+                         "/tmp/p1/d.el"))
+         (expand-calls 0)
+         (count-expand (lambda (&rest _) (setq expand-calls (1+ expand-calls)))))
+    (advice-add 'expand-file-name :before count-expand)
+    (unwind-protect
+        (cl-letf (((symbol-function 'projectile-known-projects)
+                   (lambda () '("/tmp/p1/" "/tmp/p2/" "/tmp/p3/"))))
+          (let ((res (spacemacs-buffer//recent-files-by-project '(2 . 2))))
+            (should (= 2 (length res)))
+            (should (equal (mapcar (lambda (g) (cons (car g) (reverse (cdr g)))) res)
+                           '(("/tmp/p1/" "a.el" "b.el")
+                             ("/tmp/p2/" "x.el" "y.el"))))
+            ;; 2 projects + first 5 recentf entries before early exit (stops at /tmp/p2/y.el)
+            (should (= 7 expand-calls))))
+      (advice-remove 'expand-file-name count-expand))))
