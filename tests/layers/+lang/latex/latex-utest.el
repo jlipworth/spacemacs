@@ -1,0 +1,95 @@
+;;; latex-utest.el --- Unit tests for the LaTeX layer -*- lexical-binding: t; -*-
+
+;; Run in an isolated batch Emacs with AUCTeX on `load-path'.
+(require 'cl-lib)
+(require 'ert)
+(require 'tex)
+(require 'latex)
+
+(defmacro spacemacs|define-jump-handlers (mode)
+  `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) nil))
+
+(unless (fboundp 'configuration-layer/layer-used-p)
+  (defun configuration-layer/layer-used-p (_layer) nil))
+
+(let ((layer (expand-file-name "../../../../layers/+lang/latex/"
+                               (file-name-directory (or load-file-name buffer-file-name)))))
+  (load (expand-file-name "config.el" layer) nil t)
+  (load (expand-file-name "funcs.el" layer) nil t))
+
+(ert-deftest latex-autofill-short-circuits-below-fill-column ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (setq-local fill-column 70)
+    (insert "\\begin{document}\nshort line ")
+    (let ((env-calls 0)
+          (fill-calls 0))
+      (cl-letf (((symbol-function 'LaTeX-backward-up-environment)
+                 (lambda (&rest _) (cl-incf env-calls) nil))
+                ((symbol-function 'do-auto-fill)
+                 (lambda () (cl-incf fill-calls))))
+        (latex//autofill))
+      (should (= env-calls 0))
+      (should (= fill-calls 0)))))
+
+(ert-deftest latex-autofill-fills-in-nested-fillable-envs ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (setq-local fill-column 40)
+    (insert "\\begin{document}\n"
+            "\\begin{itemize}\n"
+            "\\begin{enumerate}\n"
+            "\\item This is a long line that definitely exceeds forty columns here ")
+    (let ((fill-calls 0))
+      (cl-letf (((symbol-function 'do-auto-fill)
+                 (lambda () (cl-incf fill-calls))))
+        (latex//autofill))
+      (should (= fill-calls 1)))))
+
+(ert-deftest latex-autofill-inhibits-inside-nested-nofill-env ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (setq-local fill-column 40)
+    (insert "\\begin{document}\n"
+            "\\begin{equation}\n"
+            "\\begin{aligned}\n"
+            "a + b + c + d + e + f + g + h + i + j + k + l + m + n ")
+    (let ((fill-calls 0))
+      (cl-letf (((symbol-function 'do-auto-fill)
+                 (lambda () (cl-incf fill-calls))))
+        (latex//autofill))
+      (should (= fill-calls 0)))))
+
+(ert-deftest latex-autofill-subfile-without-document-env ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (setq-local fill-column 40)
+    (insert "\\begin{itemize}\n"
+            "\\item Long subfile line exceeding forty columns without begin document ")
+    (let ((fill-calls 0))
+      (cl-letf (((symbol-function 'do-auto-fill)
+                 (lambda () (cl-incf fill-calls))))
+        (latex//autofill))
+      (should (= fill-calls 1)))
+    (let ((latex-nofill-env '("document"))
+          (fill-calls 0))
+      (cl-letf (((symbol-function 'do-auto-fill)
+                 (lambda () (cl-incf fill-calls))))
+        (latex//autofill))
+      (should (= fill-calls 0)))))
+
+(ert-deftest latex-auto-fill-mode-toggles-on-and-off ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (should-not auto-fill-function)
+    ;; Hook-style call (no arg) enables it.
+    (latex/auto-fill-mode)
+    (should (eq auto-fill-function 'latex//autofill))
+    ;; Interactive call toggles it off, then back on.
+    (call-interactively #'latex/auto-fill-mode)
+    (should-not auto-fill-function)
+    (call-interactively #'latex/auto-fill-mode)
+    (should (eq auto-fill-function 'latex//autofill))
+    ;; Explicit negative arg disables it.
+    (latex/auto-fill-mode -1)
+    (should-not auto-fill-function)))

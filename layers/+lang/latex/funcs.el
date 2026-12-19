@@ -85,21 +85,37 @@
   "Check whether the pointer is currently inside one of the
 environments described in `latex-nofill-env' and if so, inhibits
 the automatic filling of the current paragraph."
-  (let ((do-auto-fill t)
-        (current-environment "")
-        (level 0))
-    (while (and do-auto-fill (not (string= current-environment "document")))
-      (setq level (1+ level)
-            current-environment (LaTeX-current-environment level)
-            do-auto-fill (not (member current-environment latex-nofill-env))))
-    (when do-auto-fill
-      (do-auto-fill))))
+  (let ((justify (current-justification))
+        (fc (current-fill-column)))
+    (unless (or (not justify)
+                (null fc)
+                (and (eq justify 'left)
+                     (<= (current-column) fc)))
+      (let ((do-auto-fill t)
+            (done nil))
+        (save-excursion
+          (let ((env-re (concat TeX-grop (LaTeX-environment-name-regexp) TeX-grcl)))
+            (while (and do-auto-fill (not done)
+                        (LaTeX-backward-up-environment 1))
+              (let ((env (save-excursion
+                           (when (re-search-forward env-re nil t)
+                             (match-string-no-properties 1)))))
+                (when (member env latex-nofill-env)
+                  (setq do-auto-fill nil))
+                (when (string= env "document")
+                  (setq done t))))))
+        (unless (or (not do-auto-fill) done)
+          (when (member "document" latex-nofill-env)
+            (setq do-auto-fill nil)))
+        (when do-auto-fill
+          (do-auto-fill))))))
 
-(defun latex/auto-fill-mode ()
+(defun latex/auto-fill-mode (&optional arg)
   "Toggle auto-fill-mode using the custom auto-fill function."
-  (interactive)
-  (auto-fill-mode)
-  (setq auto-fill-function 'latex//autofill))
+  (interactive (list (or current-prefix-arg 'toggle)))
+  (auto-fill-mode arg)
+  (when auto-fill-function
+    (setq auto-fill-function 'latex//autofill)))
 
 ;; Rebindings for TeX-font
 (defun latex/font-bold () (interactive) (TeX-font nil ?\C-b))
