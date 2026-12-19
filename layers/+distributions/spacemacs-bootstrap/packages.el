@@ -53,8 +53,9 @@
 (defun spacemacs-bootstrap/init-bind-key ())
 
 (defun spacemacs-bootstrap/init-diminish ()
-  (unless (configuration-layer/package-used-p 'spaceline)
-    (add-hook 'after-load-functions 'spacemacs/diminish-hook)))
+  (add-hook 'after-load-functions 'spacemacs/diminish-hook)
+  (spacemacs/defer-until-after-user-config
+   (lambda () (spacemacs//apply-diminish t))))
 
 (defun spacemacs-bootstrap/init-dotenv-mode ()
   (use-package dotenv-mode

@@ -115,21 +115,12 @@ Excluding which-key."
     (remove-hook 'spacemacs-post-user-config-hook
                  #'spacemacs//restore-buffers-powerline)))
 
-(defun spacemacs//prepare-diminish ()
-  (when (bound-and-true-p spaceline-minor-modes-p)
-    (let ((unicodep (dotspacemacs|symbol-value
-                     dotspacemacs-mode-line-unicode-symbols)))
-      (setq spaceline-minor-modes-separator
-            (if unicodep (if (display-graphic-p) "" " ") "|"))
-      (dolist (mm spacemacs--diminished-minor-modes)
-        (let ((mode (car mm)))
-          (when (and (boundp mode) (symbol-value mode))
-            (let* ((unicode (cadr mm))
-                   (ascii (caddr mm))
-                   (dim (if unicodep
-                            unicode
-                          (if ascii ascii unicode))))
-              (diminish mode dim))))))))
+(defun spacemacs//update-spaceline-minor-modes-separator (&optional frame)
+  "Update `spaceline-minor-modes-separator' for FRAME and unicode settings."
+  (let ((unicodep (dotspacemacs|symbol-value
+                   dotspacemacs-mode-line-unicode-symbols)))
+    (setq spaceline-minor-modes-separator
+          (if unicodep (if (display-graphic-p frame) "" " ") "|"))))
 
 
 ;; Vim powerline

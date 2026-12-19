@@ -108,7 +108,9 @@
                      dotspacemacs-mode-line-unicode-symbols)))
       (setq spaceline-window-numbers-unicode unicodep
             spaceline-workspace-numbers-unicode unicodep))
-    (add-hook 'spaceline-pre-hook 'spacemacs//prepare-diminish)
+    (spacemacs//update-spaceline-minor-modes-separator)
+    (add-hook 'after-make-frame-functions
+              #'spacemacs//update-spaceline-minor-modes-separator)
     ;; New spacemacs version segment
     (defpowerline spacemacs-powerline-new-version
                   (propertize
