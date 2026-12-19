@@ -26,15 +26,22 @@
 ;;; Code:
 
 (defun spacemacs/xclipboard-get-display ()
-  (let ((display (when (getenv "TMUX")
-                   (let ((out (shell-command-to-string "tmux show-environment DISPLAY")))
-                     (when (string-match "^DISPLAY=\\(.+\\)" out)
-                       (match-string 1 out))))))
-    (if (and display (not (string-empty-p display)))
-        display
-      (or (let ((env-display (getenv "DISPLAY")))
-            (and env-display (not (string-empty-p env-display)) env-display))
-          ":0"))))
+  (let ((tmux (getenv "TMUX"))
+        (tmux-display nil)
+        (tmux-unset nil))
+    (when (and tmux (not (string-empty-p tmux)))
+      (let ((out (shell-command-to-string "tmux show-environment DISPLAY")))
+        (cond
+         ((string-match "^-DISPLAY$" out)
+          (setq tmux-unset t))
+         ((string-match "^DISPLAY=\\(.+\\)" out)
+          (setq tmux-display (match-string 1 out))))))
+    (cond
+     ((and tmux-display (not (string-empty-p tmux-display))) tmux-display)
+     (tmux-unset ":0")
+     (t (or (let ((env-display (getenv "DISPLAY")))
+              (and env-display (not (string-empty-p env-display)) env-display))
+            ":0")))))
 
 (defun spacemacs//xclipboard-get-copy-command ()
   (or xclipboard-copy-command
@@ -68,12 +75,12 @@
         (message "Copied region to x-clipboard!")
         (call-interactively 'clipboard-kill-ring-save))
     (if (region-active-p)
-        (let ((display (spacemacs/xclipboard-get-display)))
+        (let ((display (spacemacs/xclipboard-get-display))
+              (process-environment (copy-sequence process-environment)))
+          (setenv "DISPLAY" display)
           (shell-command-on-region
            (region-beginning) (region-end)
-           (format "DISPLAY=%s %s"
-                   display
-                   (spacemacs//xclipboard-get-copy-command)))
+           (spacemacs//xclipboard-get-copy-command))
           (message "Copied region to clipboard \"%s\"!" display)
           (deactivate-mark))
       (message "No region active; can't copy to clipboard!"))))
@@ -84,12 +91,12 @@
   (if (display-graphic-p)
       (progn
         (clipboard-yank)
-        (message "graphics active"))
-    (let ((display (spacemacs/xclipboard-get-display)))
+        (message "Pasted from x-clipboard!"))
+    (let ((display (spacemacs/xclipboard-get-display))
+          (process-environment (copy-sequence process-environment)))
+      (setenv "DISPLAY" display)
       (insert (shell-command-to-string
-               (format "DISPLAY=%s %s"
-                       display
-                       (spacemacs//xclipboard-get-paste-command))))
+               (spacemacs//xclipboard-get-paste-command)))
       (message "Pasted from clipboard \"%s\"!" display))))
 
 (provide 'spacemacs-xclipboard)
