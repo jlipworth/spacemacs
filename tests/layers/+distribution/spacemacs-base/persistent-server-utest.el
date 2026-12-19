@@ -7,8 +7,10 @@
 
 (ert-deftest test-persistent-server-advises-only-save-buffers-kill-emacs ()
   ;; Advising the primitive makes native-comp install a trampoline at load time.
+  (should-not (advice-member-p 'kill-emacs@spacemacs-really-exit 'kill-emacs))
   (should-not (advice-member-p 'spacemacs-really-exit 'kill-emacs))
-  (should (advice-member-p 'spacemacs-really-exit 'save-buffers-kill-emacs)))
+  (should (advice-member-p 'save-buffers-kill-emacs@spacemacs-really-exit
+                           'save-buffers-kill-emacs)))
 
 (ert-deftest test-persistent-server-close-and-explicit-quit ()
   ;; Exercise the installed advice with a harmless exit function.  Never
