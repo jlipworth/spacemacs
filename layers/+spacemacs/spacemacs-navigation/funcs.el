@@ -243,7 +243,11 @@ in the window where the Symbol Highlight Transient State was closed."
   (let* ((overlay-list (ahs-overlay-list-window))
          (overlay-count (length overlay-list))
          (current-overlay (ahs-current-overlay-window))
-         (i (or (cl-position current-overlay overlay-list :test #'eq) 0))
+         (i (or (and current-overlay
+                     (cl-position (overlay-start current-overlay)
+                                  overlay-list
+                                  :key #'overlay-start))
+                overlay-count))
          (st (ahs-stat))
          (plighter (ahs-current-plugin-prop 'lighter))
          (plugin (format "%s"
