@@ -70,7 +70,12 @@
 
 (defun python/init-pet ()
   (use-package pet
-    :hook (python-base-mode . pet-mode)))
+    :hook (python-base-mode . pet-mode)
+    :config
+    ;; lsp-pyright uses the server name as a settings prefix too, so
+    ;; inherit the configured name instead of Pet's executable path.
+    (add-hook 'pet-after-buffer-local-vars-setup
+              (lambda () (kill-local-variable 'lsp-pyright-langserver-command)))))
 
 (defun python/init-anaconda-mode ()
   (use-package anaconda-mode
