@@ -201,8 +201,9 @@ Doge special text banner for dark themes can be reachable via `997',
 `doge-inverted' or `random*'.
 Cate special text banner can de reachable via `998', `cat' or `random*'.
 `random' ignore special banners whereas `random*' does not."
-  (spacemacs-buffer//insert-banner)
-  (spacemacs-buffer//insert-buttons)
+  (let ((buffer-read-only nil))
+    (spacemacs-buffer//insert-banner)
+    (spacemacs-buffer//insert-buttons))
   (spacemacs//redisplay))
 
 (defun spacemacs-buffer/display-startup-note ()
@@ -1722,13 +1723,17 @@ If a prefix argument is given, switch to it in an other, possibly new window."
         (setq spacemacs-buffer--resize-timer
               (run-with-idle-timer
                0.05 nil
-               (lambda ()
+               (lambda (win)
                  (setq spacemacs-buffer--resize-timer nil)
-                 (when-let* ((win (get-buffer-window spacemacs-buffer-name)))
-                   (when (and dotspacemacs-startup-buffer-responsive
-                              (not (window-minibuffer-p (frame-selected-window))))
-                     (with-selected-window win
-                       (spacemacs-buffer/goto-buffer)))))))))))
+                 (when (and dotspacemacs-startup-buffer-responsive
+                            (window-live-p win)
+                            (eq (window-buffer win)
+                                (get-buffer spacemacs-buffer-name))
+                            (not (window-minibuffer-p
+                                  (frame-selected-window (window-frame win)))))
+                   (with-selected-window win
+                     (spacemacs-buffer/goto-buffer nil t))))
+               home-buffer))))))
 
 (defun spacemacs-buffer/refresh ()
   "Force recreation of the spacemacs buffer."
