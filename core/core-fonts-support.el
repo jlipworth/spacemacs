@@ -28,6 +28,9 @@
 (defvar spacemacs--diminished-minor-modes nil
   "List of diminished modes to unicode or ascii values.")
 
+(defvar spacemacs--diminished-minor-modes-version 0
+  "Monotonic counter incremented whenever `spacemacs--diminished-minor-modes' changes.")
+
 (defun spacemacs/set-default-font (plists)
   "Set the font given the passed PLISTS.
 
@@ -121,7 +124,9 @@ the mode will not show in the mode line."
   `(let ((cell (assq ',mode spacemacs--diminished-minor-modes)))
      (if cell
          (setcdr cell '(,unicode ,ascii))
-       (push '(,mode ,unicode ,ascii) spacemacs--diminished-minor-modes))))
+       (push '(,mode ,unicode ,ascii) spacemacs--diminished-minor-modes))
+     (setq spacemacs--diminished-minor-modes-version
+           (1+ spacemacs--diminished-minor-modes-version))))
 
 (defun spacemacs/diminish-undo (mode)
   "Restore the diminished lighter."
@@ -136,6 +141,8 @@ the mode will not show in the mode line."
   (setq spacemacs--diminished-minor-modes
         (delq nil (mapcar (lambda (x) (unless (eq (car x) mode) x))
                           spacemacs--diminished-minor-modes)))
+  (setq spacemacs--diminished-minor-modes-version
+        (1+ spacemacs--diminished-minor-modes-version))
   (diminish-undo mode))
 
 (defmacro spacemacs|hide-lighter (mode)
