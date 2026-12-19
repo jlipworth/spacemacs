@@ -94,22 +94,28 @@ and if not, try to get the corresponding
         (puthash coding-system res pl--vim-coding-cache)
         res)))
 
-(defmacro pl/vim-face (name state)
-  `(let ((key (cons ,name ,state)))
-     (or (gethash key pl--vim-face-cache)
-         (puthash key (pl/get-vim-face (format "powerline-%s-%s" ,name ,state))
-                  pl--vim-face-cache))))
+(defun pl/vim-face (name state)
+  "Return the cached vim-powerline face symbol for NAME and STATE."
+  (let ((key (cons name state)))
+    (or (gethash key pl--vim-face-cache)
+        (puthash key (pl/get-vim-face (format "powerline-%s-%s" name state))
+                 pl--vim-face-cache))))
+
+(defun powerline-vimish-refresh-faces ()
+  "Clear cached vim-powerline face lookups and reapply mode-line attributes."
+  (clrhash pl--vim-face-cache)
+  (set-face-attribute 'mode-line nil :underline nil :overline nil :box nil)
+  (set-face-attribute 'mode-line-inactive nil
+                      :background (face-background (pl/vim-face "SPLIT" "inactive"))
+                      :underline nil :overline nil :box nil))
 
 (require 'vim-colors)
 (defun powerline-vimish-theme ()
   "Setup the default mode-line."
   ;; Populate our faces
-  (clrhash pl--vim-face-cache)
   (mapcar 'eval  (powerline--generate-facedefs powerline-vim-colors-alist))
-  (set-face-attribute 'mode-line nil :underline nil :overline nil :box nil)
-  (set-face-attribute 'mode-line-inactive nil
-                      :background (face-background (pl/vim-face "SPLIT" "inactive")) :underline nil
-                      :overline nil :box nil)
+  (powerline-vimish-refresh-faces)
+  (add-hook 'spacemacs-post-theme-change-hook #'powerline-vimish-refresh-faces)
   (interactive)
   (setq-default mode-line-format
                 '("%e"
