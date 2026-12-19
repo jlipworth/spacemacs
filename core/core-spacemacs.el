@@ -107,55 +107,79 @@ loses its autoloads nor aborts the remaining packages."
                 (format "Cannot regenerate autoloads for %s: %s"
                         pkg-dir (error-message-string err)))))))))))
 
+(defvar load-hints)
+
+(defvar spacemacs--load-hints-table nil
+  "Hash table mapping library basenames to directory paths from `load-hints'.")
+
+(defvar spacemacs--load-hints-head nil
+  "Head cons cell of `load-hints' when `spacemacs--load-hints-table' was synced.")
+
+(defun spacemacs//rebuild-load-hints-table ()
+  "Rebuild `spacemacs--load-hints-table' from `load-hints', preserving precedence."
+  (let ((table (make-hash-table :test 'equal :size 1024)))
+    (dolist (row load-hints)
+      (when-let* ((dir (car-safe row)))
+        (dolist (base (cdr row))
+          (unless (gethash base table)
+            (puthash base dir table)))))
+    (setq spacemacs--load-hints-table table
+          spacemacs--load-hints-head load-hints)
+    table))
+
 ;; Lookup load hints for a given file.
 (defsubst spacemacs//lookup-load-hints (file)
   "Find out the `load-hints' item for the FILE.
 Returns the directory path from load-hints where FILE is found."
-  (unless (file-name-absolute-p file)
-    (car-safe (seq-find (lambda (row) (member file (cdr row))) load-hints))))
+  (when (and (bound-and-true-p load-hints) (not (file-name-absolute-p file)))
+    (let ((table (if (and spacemacs--load-hints-table
+                          (eq load-hints spacemacs--load-hints-head))
+                     spacemacs--load-hints-table
+                   (spacemacs//rebuild-load-hints-table))))
+      (gethash file table))))
 
 ;; Activate load hints support for Spacemacs.
 (defun spacemacs//activate-load-hints ()
   "Enable the `load-hints' support for Spacemacs.
 This helps Emacs locate files more efficiently by maintaining a mapping
 of directories to file basenames."
-  (setq load-hints
-        (mapcar
-         (lambda (path)
-           (when-let* (((file-directory-p path))
-                       (files (seq-difference
-                               (directory-files path) '("." "..")
-                               #'string=))
-                       ;; Remove load-suffixes from file basenames.
-                       (bases
-                        (mapcar
-                         (lambda (f)
-                           (seq-some
-                            (lambda (s)
-                              (if-let* ((n (length s))
-                                        ((length> f n))
-                                        ((string= s (substring f (- n)))))
-                                  (substring f 0 (- n))))
-                            (get-load-suffixes)))
-                         files)))
-             (cons path (seq-uniq (remove nil bases) 'string-equal))))
-         load-path))
+  (let* ((suffixes (get-load-suffixes))
+         (suffix-re (concat (regexp-opt suffixes) "\\'"))
+         (table (make-hash-table :test 'equal :size 2048))
+         hints)
+    (dolist (path load-path)
+      (when (and (stringp path) (file-directory-p path))
+        (let ((seen (make-hash-table :test 'equal))
+              bases)
+          (dolist (f (directory-files path nil suffix-re t))
+            (when (string-match suffix-re f)
+              (let ((base (substring f 0 (match-beginning 0))))
+                (unless (or (string-empty-p base) (gethash base seen))
+                  (puthash base t seen)
+                  (push base bases)
+                  (unless (gethash base table)
+                    (puthash base path table))))))
+          (when bases
+            (push (cons path (nreverse bases)) hints)))))
+    (setq load-hints (nreverse hints)
+          spacemacs--load-hints-table table
+          spacemacs--load-hints-head load-hints))
 
   ;; Advice for `require' to use load-hints when loading features.
   (defun require@LOAD-HINTS (args)
     "Advice for `require' to use load-hints for locating files."
-    (let ((feature (nth 0 args))
-          (filename (nth 1 args))
-          (noerror (nth 2 args)))
-      (when-let* (((not filename))
-                  (name (symbol-name feature))
+    (let ((feature (car args))
+          (filename (cadr args)))
+      (if (or filename (featurep feature))
+          args
+        (if-let* ((name (symbol-name feature))
                   (path (spacemacs//lookup-load-hints name))
                   ;; Hints go stale when packages are added, updated or
                   ;; removed in-session; only honor a hint whose file still
                   ;; exists, otherwise fall back to the `load-path' search.
                   (file (locate-file name (list path) (get-load-suffixes))))
-        (setq filename file))
-      (list feature filename noerror)))
+            (list feature file (caddr args))
+          args))))
 
   (advice-add #'require :filter-args #'require@LOAD-HINTS '((depth . -99)))
 
