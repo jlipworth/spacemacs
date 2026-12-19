@@ -142,7 +142,7 @@ returned by `buffer-list'."
                            (trimmed (directory-file-name name))
                            (base (file-name-nondirectory trimmed)))
                       (if (or (string-empty-p base)
-                              (string-suffix-p ":" trimmed))
+                              (string-match-p "\\`/[^/:]+:[^/:]*:\\'" trimmed))
                           name
                         base))
                   name))
