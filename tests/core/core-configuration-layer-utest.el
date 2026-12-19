@@ -2851,4 +2851,8 @@
     (let ((deps (configuration-layer//get-package-deps-from-archive 'root)))
       (should (equal (mapcar #'car deps) '(leaf shared b c)))
       ;; Keeps the higher minimum version constraint for `shared'
-      (should (equal (cadr (assq 'shared deps)) '(2 0))))))
+      (should (equal (cadr (assq 'shared deps)) '(2 0)))
+      ;; In-place descriptor update (as done by `package--append-to-alist') is reflected
+      (setcdr (assq 'b package-archive-contents)
+              (list (package-desc-create :name 'b :reqs '((fresh (1 0))))))
+      (should (assq 'fresh (configuration-layer//get-package-deps-from-archive 'root))))))
