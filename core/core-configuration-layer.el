@@ -2523,8 +2523,10 @@ Return nil when the package is built-in, and no other version is installed."
   "Cons cell `(HEAD . HASH-TABLE)' indexing `package-archive-contents'.")
 
 (defun configuration-layer//archive-contents-table ()
-  "Return an `eq' hash table mapping package names to archive descriptors.
-Rebuilds automatically whenever `package-archive-contents' changes."
+  "Return an `eq' hash table mapping package names to archive entries.
+Stores each `(PKG . DESCS)' entry cell so in-place descriptor updates via
+`package--append-to-alist' are reflected without rebuilding, and rebuilds
+automatically whenever `package-archive-contents' head changes."
   (if (and configuration-layer--archive-contents-cache
            (eq (car configuration-layer--archive-contents-cache)
                package-archive-contents))
@@ -2533,7 +2535,7 @@ Rebuilds automatically whenever `package-archive-contents' changes."
                                 :size (length package-archive-contents))))
       (dolist (entry package-archive-contents)
         (unless (gethash (car entry) tbl)
-          (puthash (car entry) (cadr entry) tbl)))
+          (puthash (car entry) entry tbl)))
       (setq configuration-layer--archive-contents-cache
             (cons package-archive-contents tbl))
       tbl)))
@@ -2549,7 +2551,8 @@ Rebuilds automatically whenever `package-archive-contents' changes."
           ((collect (name)
              (unless (gethash name visited)
                (puthash name t visited)
-               (when-let* ((desc (gethash name archive-table)))
+               (when-let* ((entry (gethash name archive-table))
+                           (desc (cadr entry)))
                  (dolist (req (package-desc-reqs desc))
                    (let ((dep-name (car req)))
                      (unless (eq dep-name pkg-name)
