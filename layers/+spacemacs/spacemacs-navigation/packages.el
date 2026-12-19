@@ -398,6 +398,7 @@
 
 (defun spacemacs-navigation/init-symbol-overlay ()
   (use-package symbol-overlay
+    :defer t
     :init
     (setq spacemacs--symbol-overlay-transient-state-doc "
 %s
@@ -408,7 +409,7 @@
     ;; since we are creating our own maps,
     ;; prevent the default keymap from getting created
     (setq symbol-overlay-map (make-sparse-keymap))
-    :config
+
     (spacemacs/set-leader-keys
       "so" 'spacemacs/symbol-overlay
       "sO" 'symbol-overlay-remove-all)
