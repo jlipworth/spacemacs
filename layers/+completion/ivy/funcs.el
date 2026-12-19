@@ -27,6 +27,7 @@
 ;;; async
 
 (defvar spacemacs--counsel-initial-cands-shown nil)
+(defvar spacemacs--counsel-async-line-count 0)
 
 (defun spacemacs//counsel-async-command (cmd)
   (let* ((counsel--process " *counsel*")
@@ -40,29 +41,32 @@
                 counsel--process
                 counsel--process
                 cmd))
-    (setq spacemacs--counsel-initial-cands-shown nil)
+    (setq spacemacs--counsel-initial-cands-shown nil
+          spacemacs--counsel-async-line-count 0)
     (setq counsel--async-time (current-time))
     (set-process-sentinel proc #'counsel--async-sentinel)
     (set-process-filter proc #'spacemacs//counsel-async-filter)))
 
 (defun spacemacs//counsel-async-filter (process str)
   (with-current-buffer (process-buffer process)
+    (goto-char (point-max))
     (insert str))
+  (setq spacemacs--counsel-async-line-count
+        (+ spacemacs--counsel-async-line-count (cl-count ?\n str)))
   (when (or (null spacemacs--counsel-initial-cands-shown)
             (time-less-p
              ;; 0.5s
              '(0 0 500000 0)
              (time-since counsel--async-time)))
-    (let (size display-now)
-      (with-current-buffer (process-buffer process)
-        (goto-char (point-min))
-        (setq size (- (buffer-size) (forward-line (buffer-size))))
-        (when (and (null spacemacs--counsel-initial-cands-shown)
-                   (> size spacemacs--counsel-initial-number-cand))
+    (let ((size spacemacs--counsel-async-line-count)
+          display-now)
+      (when (and (null spacemacs--counsel-initial-cands-shown)
+                 (> size spacemacs--counsel-initial-number-cand))
+        (with-current-buffer (process-buffer process)
           (setq ivy--all-candidates
-                (split-string (buffer-string) "\n" t))
-          (setq display-now t)
-          (setq spacemacs--counsel-initial-cands-shown t)))
+                (split-string (buffer-string) "\n" t)))
+        (setq display-now t)
+        (setq spacemacs--counsel-initial-cands-shown t))
       (let ((ivy--prompt
              (ivy-add-prompt-count
               (format (ivy-state-prompt ivy-last)
