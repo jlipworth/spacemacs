@@ -307,54 +307,60 @@ This functions is aimed to be used with `spacemacs-space-doc-modificators'."
               600)))
     (org-display-inline-images)))
 
+(defconst spacemacs--space-doc-base-tags-regexp
+  (mapconcat
+   #'identity
+   '(;; Hide TITLE tag.
+     "\\(?1:[ \t]*#\\+TITLE:[ \t]*\\)"
+     ;; Hide CAPTION logo meta line.
+     "\\(?1:\n.*#\\+CAPTION:.*\\)"
+     ;; Hide PROPERTIES lines.
+     "\\(?1:\n.*:PROPERTIES:.*\\)"
+     "\\(?1:\n.*:CUSTOM_ID:.*\\)"
+     "\\(?1:\n.*:END:.*\\)"
+     ;; Hide TOC-ORG tag and spaces before it.
+     "\\(?1:[ \t]*:toc\\(?:[@_][0-9]\\(?:[@_][a-zA-Z]+\\)?\\)?:\\(?:$\\|[^ ]*:$\\)\\)")
+   "\\|")
+  "Combined regexp matching unconditional `space-doc' meta tags in group 1.")
+
+(defvar spacemacs--space-doc-tags-regexp-cache nil
+  "Cached `(KEY . REGEXP)' for `spacemacs//space-doc-tags-fontify'.")
+
+(defun spacemacs//space-doc-tags-regexp ()
+  "Return the compiled meta-tag regexp for current org block face backgrounds."
+  (let ((key (cons (null (face-background 'org-block-begin-line))
+                   (null (face-background 'org-block-end-line)))))
+    (if (equal key (car spacemacs--space-doc-tags-regexp-cache))
+        (cdr spacemacs--space-doc-tags-regexp-cache)
+      (let* ((parts (list spacemacs--space-doc-base-tags-regexp))
+             (parts (if (car key)
+                        (cons "\n\\(?1:\n\\)[ \t]*#\\+begin_src.*$" parts)
+                      parts))
+             (parts (if (cdr key)
+                        (cons "^[ \t]*#\\+end_src.*\n\\(?1:\n\\)[^\\*]" parts)
+                      parts))
+             (re (mapconcat #'identity (nreverse parts) "\\|")))
+        (setq spacemacs--space-doc-tags-regexp-cache (cons key re))
+        re))))
+
 (defsubst spacemacs//space-doc-tags-fontify (startish endish)
   "Fontify `org-mode' tags in the fuzzy region that starts
  before STARTISH and end after ENDISH."
-  ;; TODO add more types of tags or meta-line if needed.
-  (let ((invisible-org-meta-tags-list
-         `(;; Hide TITLE tag.
-           "\\([ \t]*\\#\\+TITLE\\:\[ \t]*\\)"
-           ;; Hide CAPTION logo meta line.
-           "\\(\n.*\\#\\+CAPTION\\:.*\\)"
-           ;; Hide PROPERTIES lines.
-           "\\(\n.*\\:PROPERTIES\\:.*\\)"
-           "\\(\n.*\\:CUSTOM_ID\\:.*\\)"
-           "\\(\n.*\\:END\\:.*\\)"
-           ;; Hide TOC-ORG tag and spaces before it.
-           ;; Use modified `toc-org-toc-org-regexp' because
-           ;; the original one matches whole string.
-           ,(concat "\\([ \t]*:toc\\([@_][0-9]\\|\\([@_][0-9]"
-                    "[@_][a-zA-Z]+\\)\\)?:\\($\\|[^ ]*:$\\)\\)")
-           ;; Hide empty line before #+BEGIN_SRC tag if
-           ;; background color of the `org-block-begin-line'
-           ;; face is unspecified.
-           ,(unless (face-background 'org-block-begin-line)
-              "\n\\(\n\\)[ \t]*\\#\\+begin_src.*$")
-           ;; Hide empty line after #+END_SRC tag if
-           ;; background color of the `org-block-end-line'
-           ;; face is unspecified and the next line isn't
-           ;;an org headline.
-           ,(unless (face-background 'org-block-end-line)
-              "^[ \t]*\\#\\+end_src.*\n\\(\n\\)[^\\*]")))
-        (start (save-excursion (goto-char (or startish
-                                              (point-min)))
+  (let ((re (spacemacs//space-doc-tags-regexp))
+        (start (save-excursion (goto-char (or startish (point-min)))
                                (line-beginning-position -2)))
-        (end   (save-excursion (goto-char (or endish
-                                              (point-max)))
+        (end   (save-excursion (goto-char (or endish (point-max)))
                                (line-end-position 2))))
-    ;; Remove nils.
-    (setq invisible-org-meta-tags-list
-          (remove nil invisible-org-meta-tags-list))
-    ;; Make `org-mode' meta tags invisible.
-    (dolist (tag invisible-org-meta-tags-list)
-      (save-excursion
-        (goto-char start)
-        (while (re-search-forward tag end t)
+    ;; Make `org-mode' meta tags invisible in a single scan.
+    (save-excursion
+      (goto-char start)
+      (while (re-search-forward re end t)
+        (let ((beg (match-beginning 1))
+              (fin (match-end 1)))
           (add-text-properties
-           (match-beginning 1)
-           (match-end 1)
-           (list 'invisible
-                 'spacemacs--space-doc-invisible-marker)))))))
+           beg fin '(invisible spacemacs--space-doc-invisible-marker))
+          (when (< fin (point))
+            (goto-char fin)))))))
 
 (defun spacemacs//space-doc-font-lock-fontify-region-function
     (start end &optional verbose)
@@ -457,16 +463,18 @@ NOTE: It can find only fontified regions."
   (let ((p-min (or start (point-min)))
         (p-max (or end (point-max)))
         (r-end nil)
-        (ret (list)))
-    (while (not (= p-min p-max))
+        (ret nil))
+    (while (< p-min p-max)
       (setq p-min (or (text-property-any p-min p-max property value)
-                      (point-max))
-            r-end (or (text-property-not-all p-min p-max property value)
-                      (point-max))
-            ret (append ret (unless (= p-min r-end)
-                              (list(list p-min r-end))))
-            p-min r-end))
-    ret))
+                      p-max)
+            r-end (if (< p-min p-max)
+                      (or (text-property-not-all p-min p-max property value)
+                          p-max)
+                    p-max))
+      (unless (= p-min r-end)
+        (push (list p-min r-end) ret))
+      (setq p-min r-end))
+    (nreverse ret)))
 
 (provide 'space-doc)
 ;;; space-doc.el ends here.
