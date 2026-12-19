@@ -55,8 +55,9 @@
           TeX-engine latex-build-engine
           TeX-auto-save t
           TeX-parse-self t
-          TeX-syntactic-comment t
-          ;; Synctex support
+          LaTeX-syntactic-comments t
+          ;; Synctex support (`TeX-mode' activates the global minor mode when non-nil)
+          TeX-source-correlate-mode t
           TeX-source-correlate-start-server nil
           ;; Don't insert line-break at inline math
           LaTeX-fill-break-at-separators nil)
@@ -65,7 +66,6 @@
     (when latex-enable-folding
       (add-hook 'LaTeX-mode-hook 'TeX-fold-mode))
     (add-hook 'LaTeX-mode-hook 'LaTeX-math-mode)
-    (add-hook 'LaTeX-mode-hook 'TeX-source-correlate-mode)
     (add-hook 'LaTeX-mode-hook 'TeX-PDF-mode)
     (add-hook 'LaTeX-mode-hook #'spacemacs//latex-setup-backend)
     (when latex-refresh-preview
@@ -204,7 +204,7 @@
   (use-package evil-tex
     :defer t
     :init
-    (add-hook 'LaTeX-mode-hook #'evil-tex-mode)
+    (add-hook 'LaTeX-mode-hook #'spacemacs//latex-enable-evil-tex)
     (setq evil-tex-toggle-override-m nil)
     (setq evil-tex-toggle-override-t nil)
     :config

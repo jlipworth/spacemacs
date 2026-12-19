@@ -20,10 +20,12 @@
 (unless (fboundp 'configuration-layer/package-used-p)
   (defun configuration-layer/package-used-p (_pkg) t))
 
-(let ((layer (expand-file-name "../../../../layers/+lang/latex/"
-                               (file-name-directory (or load-file-name buffer-file-name)))))
-  (load (expand-file-name "config.el" layer) nil t)
-  (load (expand-file-name "funcs.el" layer) nil t))
+(defconst latex-test--layer-dir
+  (expand-file-name "../../../../layers/+lang/latex/"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(load (expand-file-name "config.el" latex-test--layer-dir) nil t)
+(load (expand-file-name "funcs.el" latex-test--layer-dir) nil t)
 
 (ert-deftest latex-autofill-short-circuits-below-fill-column ()
   (with-temp-buffer
@@ -124,3 +126,61 @@
       (should (memq 'company-reftex-labels flat))
       (should (memq 'company-auctex-macros flat))
       (should (memq 'company-math-symbols-unicode flat)))))
+
+(ert-deftest latex-config-short-circuits-xetex-executable-find ()
+  (let ((config-file (expand-file-name "config.el" latex-test--layer-dir))
+        (probed nil))
+    (let ((latex-build-engine nil))
+      (makunbound 'latex-build-engine)
+      (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'ignore)
+                ((symbol-function 'executable-find)
+                 (lambda (cmd &rest _)
+                   (push cmd probed)
+                   nil)))
+        (load config-file nil t)
+        (should (eq latex-build-engine 'default))
+        (should-not (member "xetex" probed))))))
+
+(ert-deftest latex-enable-evil-tex-avoids-global-text-object-pollution ()
+  (let ((script (make-temp-file "latex-evil-tex-test-" nil ".el"))
+        (state (make-temp-file "latex-evil-tex-state-" t))
+        (funcs-file (expand-file-name "funcs.el" latex-test--layer-dir)))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (prin1
+             `(progn
+                (setq load-path ',load-path
+                      user-emacs-directory ,(file-name-as-directory state)
+                      native-comp-jit-compilation nil)
+                (require 'ert)
+                (require 'evil)
+                (require 'tex)
+                (require 'latex)
+                (defmacro spacemacs|add-company-backends (&rest _) nil)
+                (defun configuration-layer/package-used-p (pkg)
+                  (eq pkg 'evil-surround))
+                (load ,funcs-file nil t)
+                (load "evil-tex-autoloads" nil t)
+                (should-not (featurep 'evil-surround))
+                (should-not (featurep 'evil-tex))
+                (with-temp-buffer
+                  (LaTeX-mode)
+                  (spacemacs//latex-enable-evil-tex)
+                  (should (featurep 'evil-surround))
+                  (should (featurep 'evil-tex))
+                  (should evil-tex-mode)
+                  ;; Global Evil text-object map must not be polluted by evil-tex.
+                  (should-not (eq (lookup-key evil-inner-text-objects-map "e")
+                                  'evil-tex-inner-env))
+                  (should (eq (lookup-key evil-tex-inner-text-objects-map "e")
+                              'evil-tex-inner-env))))
+             (current-buffer)))
+          (with-temp-buffer
+            (let ((status (call-process
+                           (expand-file-name invocation-name invocation-directory)
+                           nil t nil "-Q" "--batch" "-l" script)))
+              (ert-info ((buffer-string))
+                (should (eql status 0))))))
+      (delete-file script)
+      (delete-directory state t))))

@@ -52,6 +52,14 @@
       :backends company-capf
       :modes LaTeX-mode)))
 
+(defun spacemacs//latex-enable-evil-tex ()
+  "Enable `evil-tex-mode', loading `evil-surround' first when used.
+`evil-tex' checks at load time whether `evil-surround' is loaded and falls back
+to binding its text objects into the global Evil maps if not."
+  (when (configuration-layer/package-used-p 'evil-surround)
+    (require 'evil-surround nil t))
+  (evil-tex-mode 1))
+
 (defun spacemacs//latex-setup-backend ()
   "Conditionally setup latex backend."
   (when (eq latex-backend 'lsp)
