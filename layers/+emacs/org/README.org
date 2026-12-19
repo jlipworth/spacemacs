@@ -36,6 +36,7 @@
   - [[#valign-support][Valign support]]
   - [[#org-modern-support][Org-modern support]]
   - [[#org-appear-support][Org-appear support]]
+  - [[#org-sidebar-support][Org-sidebar support]]
   - [[#transclusion-support][Transclusion support]]
   - [[#verb-support][Verb support]]
   - [[#asciidoc-support][AsciiDoc support]]
@@ -592,6 +593,14 @@ To install [[https://github.com/awth13/org-appear][org-appear]], which toggles v
 
 If you set =org-appear-trigger= to =manual= and your editing style is =vim= or =hybrid=,
 =org-appear= is turned on in insert mode but not in normal mode.
+
+** Org-sidebar support
+To toggle a tree of the current buffer's headings with ~SPC m T s~, enable
+[[https://github.com/alphapapa/org-sidebar][org-sidebar]] in the =org= entry of =dotspacemacs-configuration-layers=.
+
+#+BEGIN_SRC emacs-lisp
+  (org :variables org-enable-sidebar-support t)
+#+END_SRC
 
 ** Transclusion support
 To install [[https://github.com/nobiot/org-transclusion][org-transclusion]], which allows you to include a view of another file
