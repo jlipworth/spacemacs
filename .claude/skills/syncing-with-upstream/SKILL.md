@@ -23,6 +23,20 @@ not to merge the two.
    git rev-parse develop working   # note both SHAs: old_develop, old_working
    ```
    Other local branches (`pr-*-review`, worktree branches) are out of scope.
+
+   **Make sure local `working` is not behind the remote.** Another session or
+   machine may have pushed (possibly already rebased) commits to
+   `origin/working`. `--force-with-lease` won't catch this in step 8: it only
+   compares against the tracking ref, and a fetch makes that ref current.
+   ```sh
+   git fetch origin
+   git log --oneline working..origin/working   # must be empty
+   ```
+   If it isn't empty: when `working` is an ancestor of `origin/working`, run
+   `git merge --ff-only origin/working` (the remote may already be synced, in
+   which case `git log working..develop` after step 2 is empty and the
+   rebase is a no-op). If they have diverged, stop and ask the user which
+   commits to keep. Re-record `old_working` afterwards.
 2. **Fast-forward develop without leaving working:**
    ```sh
    git fetch syl20bnr develop:develop
