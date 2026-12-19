@@ -141,8 +141,10 @@ the mode will not show in the mode line."
                 nil t nil 'diminish-history-symbols))))
   ;; remove the `mode' entry from spacemacs own list
   (setq spacemacs--diminished-minor-modes
-        (delq nil (mapcar (lambda (x) (unless (eq (car x) mode) x))
-                          spacemacs--diminished-minor-modes)))
+        (if (eq mode 'diminished-modes)
+            nil
+          (delq nil (mapcar (lambda (x) (unless (eq (car x) mode) x))
+                            spacemacs--diminished-minor-modes))))
   (setq spacemacs--diminished-minor-modes-version
         (1+ spacemacs--diminished-minor-modes-version))
   (diminish-undo mode))
