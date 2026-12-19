@@ -103,8 +103,10 @@
            (find-file file)))))
 
 ;;;###autoload
-(defun compleseus-spacemacs-help-docs (&optional _arg)
+(defun compleseus-spacemacs-help-docs (&optional arg)
   (interactive "P")
+  (when arg
+    (compleseus-spacemacs-help//init arg))
   (compleseus-spacemacs-help//documentation-action-open-file
    (let ((candidates (compleseus-spacemacs-help//documentation-candidates)))
      (assoc
@@ -188,6 +190,8 @@ If EDIT is false, open org files in view mode."
 ;;;###autoload
 (defun compleseus-spacemacs-help-layers ()
   (interactive)
+  (unless (configuration-layer/get-layers-list)
+    (configuration-layer/discover-layers 'refresh-index))
   (compleseus-spacemacs-help//layer-action-open-readme
    (completing-read
     "Spacemacs Layers: "
