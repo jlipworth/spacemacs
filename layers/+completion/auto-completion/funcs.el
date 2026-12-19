@@ -342,7 +342,20 @@ MODE parameter must match the :modes values used in the call to
 ;; Yasnippet
 
 (defun spacemacs/load-yasnippet ()
-  (unless yas-global-mode (yas-global-mode 1))
+  (unless (bound-and-true-p yas-global-mode)
+    ;; Loading `yasnippet' triggers `eval-after-load' hooks such as
+    ;; `yasnippet-snippets-initialize', which call `yas--load-snippet-dirs'
+    ;; right before `yas-global-mode' runs `yas-reload-all' (wiping all tables
+    ;; and scanning every snippet directory a second time).  Suppress the
+    ;; throwaway first scan while letting after-load hooks register their
+    ;; directories in `yas-snippet-dirs'.
+    (unless (featurep 'yasnippet)
+      (advice-add 'yas--load-snippet-dirs :override #'ignore
+                  '((name . spacemacs-load-yasnippet-suppress)))
+      (unwind-protect
+          (require 'yasnippet)
+        (advice-remove 'yas--load-snippet-dirs 'spacemacs-load-yasnippet-suppress)))
+    (yas-global-mode 1))
   (yas-minor-mode 1))
 
 (defun spacemacs/force-yasnippet-off ()
