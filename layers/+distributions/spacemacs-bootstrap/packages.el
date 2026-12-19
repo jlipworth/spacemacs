@@ -319,6 +319,14 @@
                 (cond ((configuration-layer/layer-used-p 'helm) 'spacemacs/helm-find-files)
                       ((configuration-layer/layer-used-p 'ivy) 'spacemacs/counsel-find-file))))
 
+  ;; In superword-mode, Evil can get stuck on the last character of a
+  ;; hyphenated symbol at end of line.  Use symbol boundaries consistently.
+  (define-advice forward-evil-word
+      (:around (orig-fun &optional count) spacemacs//respect-superword-mode)
+    (if (bound-and-true-p superword-mode)
+        (forward-evil-symbol count)
+      (funcall orig-fun count)))
+
   ;; support smartparens-strict-mode
   (when (configuration-layer/package-used-p 'smartparens)
     (define-advice evil-delete-backward-char-and-join
