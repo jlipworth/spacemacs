@@ -1698,6 +1698,9 @@ If a prefix argument is given, switch to it in an other, possibly new window."
                       'spacemacs-buffer//resize-on-hook)
             (spacemacs-buffer//resize-on-hook)))
 
+(defvar spacemacs-buffer--resize-timer nil
+  "Idle timer used to debounce `spacemacs-buffer//resize-on-hook'.")
+
 (defun spacemacs-buffer//resize-on-hook ()
   "Hook run on window resize events to redisplay the home buffer."
   ;; prevent spacemacs buffer redisplay in the filetree window
@@ -1714,8 +1717,18 @@ If a prefix argument is given, switch to it in an other, possibly new window."
       (when (and dotspacemacs-startup-buffer-responsive
                  home-buffer
                  (not (window-minibuffer-p frame-win)))
-        (with-selected-window home-buffer
-          (spacemacs-buffer/goto-buffer))))))
+        (when (timerp spacemacs-buffer--resize-timer)
+          (cancel-timer spacemacs-buffer--resize-timer))
+        (setq spacemacs-buffer--resize-timer
+              (run-with-idle-timer
+               0.05 nil
+               (lambda ()
+                 (setq spacemacs-buffer--resize-timer nil)
+                 (when-let* ((win (get-buffer-window spacemacs-buffer-name)))
+                   (when (and dotspacemacs-startup-buffer-responsive
+                              (not (window-minibuffer-p (frame-selected-window))))
+                     (with-selected-window win
+                       (spacemacs-buffer/goto-buffer)))))))))))
 
 (defun spacemacs-buffer/refresh ()
   "Force recreation of the spacemacs buffer."
