@@ -282,15 +282,6 @@ OWNER REPO."
                                  (line-end-position))))
           (kill-buffer proc-buffer))))))
 
-(defun spacemacs//git-checkout (branch)
-  "Checkout the given BRANCH. Return t if there is no error."
-  (let ((proc-buffer "git-checkout")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1
-        (eq 0 (process-file "git" nil proc-buffer nil
-                            "checkout" branch))
-      (kill-buffer proc-buffer))))
-
 (defun spacemacs//git-get-current-branch ()
   "Return the current branch. Return nil if an error occurred."
   (let ((proc-buffer "git-get-current-branch")
