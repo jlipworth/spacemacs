@@ -40,8 +40,7 @@
         (smooth-scrolling :location built-in)
         symbol-overlay
         (transient-cycles
-         :toggle (and dotspacemacs-enable-cycling
-                      (version<= "29.1" emacs-version)))
+         :toggle dotspacemacs-enable-cycling)
         winum
         disable-mouse))
 
