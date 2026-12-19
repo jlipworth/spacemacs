@@ -78,14 +78,35 @@ and if not, try to get the corresponding
           (t (report-wrong-prefix)))))
 
 
+(defvar pl--vim-face-cache (make-hash-table :test 'equal)
+  "Cache mapping `(NAME . STATE)' to resolved vim-powerline face symbols.")
+
+(defvar pl--vim-coding-cache (make-hash-table :test 'eq)
+  "Cache mapping `buffer-file-coding-system' symbols to `(PLATFORM . ENCODING)'.")
+
+(defun pl//vim-coding-info (coding-system)
+  "Return `(PLATFORM . ENCODING)' for CODING-SYSTEM, cached by symbol."
+  (or (gethash coding-system pl--vim-coding-cache)
+      (let* ((input (split-string (symbol-name coding-system) "-"))
+             (platform (check-in-list input '("mac" "unix" "dos")))
+             (encoding (mapconcat 'identity (delete platform input) "-"))
+             (res (cons platform encoding)))
+        (puthash coding-system res pl--vim-coding-cache)
+        res)))
+
 (defmacro pl/vim-face (name state)
-  `(pl/get-vim-face (format "powerline-%s-%s" ,name ,state)))
+  `(let ((key (cons ,name ,state)))
+     (or (gethash key pl--vim-face-cache)
+         (puthash key (pl/get-vim-face (format "powerline-%s-%s" ,name ,state))
+                  pl--vim-face-cache))))
 
 (require 'vim-colors)
 (defun powerline-vimish-theme ()
   "Setup the default mode-line."
   ;; Populate our faces
+  (clrhash pl--vim-face-cache)
   (mapcar 'eval  (powerline--generate-facedefs powerline-vim-colors-alist))
+  (set-face-attribute 'mode-line nil :underline nil :overline nil :box nil)
   (set-face-attribute 'mode-line-inactive nil
                       :background (face-background (pl/vim-face "SPLIT" "inactive")) :underline nil
                       :overline nil :box nil)
@@ -126,9 +147,9 @@ and if not, try to get the corresponding
                           (scrollpercent-face   (pl/vim-face "scrollpercent" editor-state))
                           (lineinfo-face        (pl/vim-face "lineinfo" editor-state))
 
-                          (input (split-string (symbol-name buffer-file-coding-system) "-"))
-                          (platform (check-in-list input '("mac" "unix" "dos")))
-                          (encoding (mapconcat 'identity (delete platform input) "-"))
+                          (coding-info (pl//vim-coding-info buffer-file-coding-system))
+                          (platform (car coding-info))
+                          (encoding (cdr coding-info))
 
                           ;; Left hand side
                           (lhs (list
@@ -161,12 +182,6 @@ and if not, try to get the corresponding
                                 (powerline-raw ":" lineinfo-face 'lr)
                                 (powerline-raw "%c" lineinfo-face 'r))))
 
-                     (when active
-                       (set-face-attribute 'mode-line nil :underline nil :overline nil :box nil))
-                     (if (and (null powerline-default-separator)
-                              (null  (face-attribute 'powerline-SPLIT-normal :overline)))
-                         nil
-                       nil)
                      (concat (powerline-render lhs)
                              (powerline-fill split-face (powerline-width rhs))
                              (powerline-render rhs)))))))
