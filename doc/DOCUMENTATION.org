@@ -541,16 +541,16 @@ The very first time Spacemacs starts up, it will ask you several questions
 and then install the =.spacemacs= file in your =HOME= directory.
 
 ** Alternative dotdirectory
-A dotdirectory =~/.spacemacs.d/= can be used instead of a dotfile.
-If you want to use this option, move =~/.spacemacs= to =~/.spacemacs.d/init.el=.
+To use a configuration directory, move =~/.spacemacs= to
+=~/.spacemacs.d/init.el=. Spacemacs prefers this file over =~/.spacemacs=.
 
-It is also possible to override the location of =~/.spacemacs.d/= using the
-environment variable =SPACEMACSDIR=. Of course, you can also use symlinks to
-change the location of this directory.
+If you set =XDG_CONFIG_HOME= before starting Emacs, Spacemacs looks for
+=$XDG_CONFIG_HOME/spacemacs/init.el= first. For example, with
+=XDG_CONFIG_HOME=$HOME/.config=, use =~/.config/spacemacs/init.el=.
 
-*Note*: =~/.spacemacs= will always take priority over =~/.spacemacs.d/init.el=,
-so =~/.spacemacs= must not exist for =~/.spacemacs.d/init.el= to be used by
-Spacemacs.
+To override both directory choices, set =SPACEMACSDIR= to the directory
+containing your =init.el=. These variables select the configuration directory
+only. Spacemacs still stores its cache under =user-emacs-directory=.
 
 ** Synchronization of dotfile changes
 To apply the modifications made in =~/.spacemacs= press ~SPC f e R~. It will

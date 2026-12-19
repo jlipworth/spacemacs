@@ -441,15 +441,10 @@ For example, if you've cloned Spacemacs to `"${HOME}/Spacemacs"`, and if you use
    [general documentation][DOCUMENTATION.org] and
    [quick start guide][QUICK_START.org] for more information.
 
-5. In case you want to store your `dotspacemacs` at another location, say
-   under `"${HOME}/.spacemacs.d"`:
-
-   - First set the environment variable `SPACEMACSDIR` to
-   `"${HOME}/.spacemacs.d"`.
-   - Move `"${HOME}/.spacemacs"` to `"${HOME}/.spacemacs.d/init.el"`.
-
-   In other word, set `SPACEMACSDIR` to the parent directory of your
-   `dotspacemacs`, and move `dotspacemacs` to the said directory.
+5. To keep your configuration in a directory, move `~/.spacemacs` to
+   `~/.spacemacs.d/init.el`. If you have set `XDG_CONFIG_HOME`, you can use
+   `$XDG_CONFIG_HOME/spacemacs/init.el` instead. To choose another directory,
+   set `SPACEMACSDIR` to the directory containing your `init.el`.
 
 ## Spacemacs logo
 
