@@ -1655,7 +1655,7 @@ Punctuation is ignored."
         (let ((word (match-string-no-properties 0)))
           (puthash word (1+ (gethash word table 0)) table))))
     (maphash (lambda (word count)
-               (push (cons (intern word) count) words))
+               (push (cons word count) words))
              table)
     (setq words (sort words
                       (lambda (a b)
