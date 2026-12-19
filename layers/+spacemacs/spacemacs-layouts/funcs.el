@@ -957,11 +957,15 @@ FRAME defaults to the current frame."
   "Update the buffer's name in the eyebrowse window-configs of all perspectives."
   (let* ((old (buffer-name))
          (new (funcall orig-fn newname unique)))
-    (dolist (persp (persp-persps))
-      (dolist (window-config
-               (append (persp-parameter 'gui-eyebrowse-window-configs persp)
-                       (persp-parameter 'term-eyebrowse-window-configs persp)))
-        (eyebrowse--rename-window-config-buffers window-config old new)))
+    (unless (or (equal old new)
+                (string-prefix-p " " old))
+      (dolist (persp (persp-persps))
+        (dolist (window-config
+                 (persp-parameter 'gui-eyebrowse-window-configs persp))
+          (eyebrowse--rename-window-config-buffers window-config old new))
+        (dolist (window-config
+                 (persp-parameter 'term-eyebrowse-window-configs persp))
+          (eyebrowse--rename-window-config-buffers window-config old new))))
     new))
 
 
