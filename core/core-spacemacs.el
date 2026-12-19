@@ -84,25 +84,24 @@ loses its autoloads nor aborts the remaining packages."
     (when (file-directory-p dir)
       (dolist (pkg-dir (directory-files dir t "\\`[^.]"))
         (when (file-directory-p pkg-dir)
-          (let ((default-directory pkg-dir)
-                backups)
+          (let ((default-directory (file-name-as-directory pkg-dir)))
             (condition-case err
-                (when-let* ((pkg-desc (package-load-descriptor pkg-dir)))
-                  ;; Move existing autoload files aside before regenerating.
-                  ;; `loaddefs-generate' skips output files newer than the
-                  ;; sources, so they cannot simply be left in place; but
-                  ;; deleting them outright loses them if generation fails.
-                  (dolist (f (file-expand-wildcards "*-autoloads.el"))
-                    (let ((backup (concat f ".bak")))
-                      (rename-file f backup t)
-                      (push (cons f backup) backups)))
-                  (package-generate-autoloads
-                   (package-desc-name pkg-desc) pkg-dir)
-                  (dolist (b backups) (delete-file (cdr b))))
+                (when-let* ((pkg-desc (package-load-descriptor pkg-dir))
+                            (name (package-desc-name pkg-desc))
+                            (file (expand-file-name (format "%s-autoloads.el" name))))
+                  ;; Move only the generated file aside.  A newer output
+                  ;; would otherwise cause loaddefs-generate to skip it.
+                  (if (not (file-exists-p file))
+                      (package-generate-autoloads name pkg-dir)
+                    (let ((backup (make-temp-name (concat file "."))))
+                      (rename-file file backup)
+                      (unwind-protect
+                          (progn
+                            (package-generate-autoloads name pkg-dir)
+                            (delete-file backup))
+                        (when (file-exists-p backup)
+                          (rename-file backup file t))))))
               (error
-               (dolist (b backups)
-                 (when (file-exists-p (cdr b))
-                   (rename-file (cdr b) (car b) t)))
                (display-warning
                 'spacemacs
                 (format "Cannot regenerate autoloads for %s: %s"
