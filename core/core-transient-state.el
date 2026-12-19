@@ -85,7 +85,7 @@ may hold the keys to be removed. The variable may be unbound."
   "Map transient state name to initialization status (`initializing' or t).")
 
 (defvar spacemacs--transient-state-stubs (make-hash-table :test 'eq)
-  "Map transient state name to the list of stub symbols installed for it.")
+  "Map transient state name to an alist of `(SYM . STUB)' pairs installed for it.")
 
 (defun spacemacs//transient-state-head-name (head func)
   "Return the Hydra command symbol for HEAD in transient state FUNC."
@@ -107,19 +107,27 @@ may hold the keys to be removed. The variable may be unbound."
   "Compile transient state NAME with `defhydra' if not already compiled."
   (unless (gethash name spacemacs--transient-state-initialized)
     (when-let* ((init-fn (gethash name spacemacs--transient-state-initializers)))
-      (let ((completed nil))
+      (let ((completed nil)
+            (stubs (gethash name spacemacs--transient-state-stubs))
+            (body-func (spacemacs//transient-state-body-func-name name)))
         (puthash name 'initializing spacemacs--transient-state-initialized)
         (unwind-protect
             (progn
               (require 'hydra)
               (funcall init-fn)
-              (dolist (hint-fn (reverse (gethash name spacemacs--transient-state-hint-hooks)))
-                (funcall hint-fn))
+              (let ((body-stub (cdr (assq body-func stubs))))
+                (when (and body-stub (eq (symbol-function body-func) body-stub))
+                  (error "Transient state %S failed to compile `%S'"
+                         name body-func)))
+              (dolist (entry (reverse (gethash name spacemacs--transient-state-hint-hooks)))
+                (funcall (cdr entry)))
               (setq completed t))
           (if completed
               (progn
                 (puthash name t spacemacs--transient-state-initialized)
                 (remhash name spacemacs--transient-state-initializers))
+            (dolist (pair stubs)
+              (fset (car pair) (cdr pair)))
             (remhash name spacemacs--transient-state-initialized)))))))
 
 (defun spacemacs//transient-state-install-stubs (name func body-func bindings)
@@ -128,11 +136,13 @@ may hold the keys to be removed. The variable may be unbound."
                     (mapcar (lambda (h)
                               (spacemacs//transient-state-head-name h func))
                             bindings)))
-        (prev-syms (gethash name spacemacs--transient-state-stubs)))
-    (dolist (old prev-syms)
-      (unless (memq old syms)
-        (fmakunbound old)))
-    (puthash name syms spacemacs--transient-state-stubs)
+        (prev-stubs (gethash name spacemacs--transient-state-stubs))
+        (new-stubs nil))
+    (dolist (old prev-stubs)
+      (unless (memq (car old) syms)
+        (when (and (fboundp (car old))
+                   (eq (symbol-function (car old)) (cdr old)))
+          (fmakunbound (car old)))))
     (dolist (sym syms)
       (let* ((target sym)
              (stub nil))
@@ -147,7 +157,9 @@ may hold the keys to be removed. The variable may be unbound."
                 (if (called-interactively-p 'any)
                     (call-interactively target)
                   (apply target args))))
-        (fset target stub)))))
+        (fset target stub)
+        (push (cons target stub) new-stubs)))
+    (puthash name (nreverse new-stubs) spacemacs--transient-state-stubs)))
 
 (defun spacemacs//transient-state-register-lazy
     (name func body-func hint-var bindings remove-bindings add-bindings
@@ -210,7 +222,12 @@ may hold the keys to be removed. The variable may be unbound."
                          :body-pre ,prop-entry-sexp
                          :before-exit ,prop-exit-sexp)
                        optional-heads))))))
-    (push format-fn (gethash name spacemacs--transient-state-hint-hooks))
+    (let* ((hooks (gethash name spacemacs--transient-state-hint-hooks))
+           (existing (assq var hooks)))
+      (if existing
+          (setcdr existing format-fn)
+        (puthash name (cons (cons var format-fn) hooks)
+                 spacemacs--transient-state-hint-hooks)))
     (when (eq (gethash name spacemacs--transient-state-initialized) t)
       (funcall format-fn))))
 
