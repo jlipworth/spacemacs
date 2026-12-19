@@ -68,6 +68,7 @@
     (valign :toggle org-enable-valign
             :location (recipe :fetcher github :repo "casouri/valign"))
     (org-appear :toggle org-enable-appear-support)
+    (org-sidebar :toggle org-enable-sidebar-support)
     (org-transclusion :toggle org-enable-transclusion-support)
     helm
     (ox-asciidoc :toggle org-enable-asciidoc-support)))
@@ -1074,6 +1075,13 @@ Headline^^            Visit entry^^               Filter^^                    Da
                     (add-hook 'evil-hybrid-state-entry-hook #'org-appear-manual-start nil t)
                     (add-hook 'evil-hybrid-state-exit-hook #'org-appear-manual-stop nil t)
                     ))))))
+
+(defun org/init-org-sidebar ()
+  (use-package org-sidebar
+    :commands org-sidebar-tree-toggle
+    :init
+    (spacemacs/set-leader-keys-for-major-mode 'org-mode
+      "Ts" #'org-sidebar-tree-toggle)))
 
 (defun org/init-org-transclusion ()
   (use-package org-transclusion
