@@ -248,7 +248,7 @@ in the window where the Symbol Highlight Transient State was closed."
                                   overlay-list
                                   :key #'overlay-start))
                 overlay-count))
-         (st (ahs-stat))
+         (st (when current-overlay (ahs-stat)))
          (plighter (ahs-current-plugin-prop 'lighter))
          (plugin (format "%s"
                          (cond ((string= plighter "HS")  "Display")
@@ -258,7 +258,7 @@ in the window where the Symbol Highlight Transient State was closed."
                      ((string= plighter "HSA") ahs-plugin-whole-buffer-face)
                      ((string= plighter "HSD") ahs-plugin-bod-face))))
     (let* ((x/y (format "[%s/%s]" (- overlay-count i) overlay-count))
-           (hidden (if (< 0 (- overlay-count (nth 4 st))) "*" "")))
+           (hidden (if (and st (< 0 (- overlay-count (nth 4 st)))) "*" "")))
       (concat
        (propertize (format " %s " plugin) 'face face)
        (propertize (format " %s%s " x/y hidden) 'face
