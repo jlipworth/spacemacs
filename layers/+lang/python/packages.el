@@ -75,7 +75,7 @@
     ;; lsp-pyright uses the server name as a settings prefix too, so
     ;; inherit the configured name instead of Pet's executable path.
     (add-hook 'pet-after-buffer-local-vars-setup
-              (lambda () (kill-local-variable 'lsp-pyright-langserver-command)))))
+              #'spacemacs//python-pet-restore-pyright)))
 
 (defun python/init-anaconda-mode ()
   (use-package anaconda-mode
@@ -512,7 +512,16 @@
 
 (defun python/init-lsp-pyright ()
   (use-package lsp-pyright
-    :defer t))
+    :defer t
+    :config
+    (when (eq python-virtualenv-management 'pet)
+      ;; Resolve the executable in the current project, keeping the server
+      ;; name used for settings and the usual system and npm fallbacks.
+      (lsp-dependency 'pyright
+                      '(:system spacemacs//python-pet-pyright-server)
+                      `(:npm :package ,lsp-pyright-langserver-command
+                             :path ,(concat lsp-pyright-langserver-command
+                                            "-langserver"))))))
 
 (defun python/post-init-window-purpose ()
   (purpose-set-extension-configuration
