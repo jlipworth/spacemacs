@@ -57,7 +57,7 @@ States:
     (setq state nil)
     (remhash dir spacemacs--dir-byte-compile-status)
     ;; Prepare list of possible file suffixes (.el, .el.gz, .elc, .elc.gz)
-    (let ((afiles '())
+    (let ((afiles (make-hash-table :test 'equal))
           (slist (mapcan
                   (lambda (x)
                     (mapcar (lambda (y) (concat x y)) load-file-rep-suffixes))
@@ -65,11 +65,8 @@ States:
       ;; Scan directory for all .el and .elc files
       (cl-dolist (file (directory-files-recursively dir "\\.elc?\\(\\.gz\\)?$"))
         (let* ((name (file-name-sans-extension file))
-               (paths (alist-get name afiles nil nil 'equal)))
-          ;; Initialize paths for each base filename
-          (unless paths
-            (setq paths (list nil nil nil nil))
-            (push (cons name paths) afiles))
+               (paths (or (gethash name afiles)
+                          (puthash name (list nil nil nil nil) afiles))))
           ;; Assign file to correct slot based on suffix
           (if-let* ((idx (cl-loop for i from 0
                                   for s in slist
@@ -77,21 +74,23 @@ States:
                                   finally return i)))
               (setf (nth idx paths) file))))
       ;; For each file group, determine state
-      (cl-dolist (item (mapcar 'cdr afiles))
-        (let ((el (or (nth 0 item) (nth 1 item)))   ;; .el or .el.gz file
-              (elc (or (nth 2 item) (nth 3 item)))) ;; .elc or .elc.gz file
-          (pcase nil
-            ((guard (null el))            ;; Source file missing
-             (puthash dir -1 spacemacs--dir-byte-compile-status)
-             (cl-return-from spacemacs//dir-byte-compile-state -1))
-            ((guard (null elc))           ;; Compiled file missing
-             (when (null state)
-               (setq state 0)))
-            ((guard (file-newer-than-file-p el elc)) ;; Compiled file outdated
-             (puthash dir -1 spacemacs--dir-byte-compile-status)
-             (cl-return-from spacemacs//dir-byte-compile-state -1))
-            (_
-             (setq state 1)))))
+      (maphash
+       (lambda (_ item)
+         (let ((el (or (nth 0 item) (nth 1 item)))   ;; .el or .el.gz file
+               (elc (or (nth 2 item) (nth 3 item)))) ;; .elc or .elc.gz file
+           (pcase nil
+             ((guard (null el))            ;; Source file missing
+              (puthash dir -1 spacemacs--dir-byte-compile-status)
+              (cl-return-from spacemacs//dir-byte-compile-state -1))
+             ((guard (null elc))           ;; Compiled file missing
+              (when (null state)
+                (setq state 0)))
+             ((guard (file-newer-than-file-p el elc)) ;; Compiled file outdated
+              (puthash dir -1 spacemacs--dir-byte-compile-status)
+              (cl-return-from spacemacs//dir-byte-compile-state -1))
+             (_
+              (setq state 1)))))
+       afiles)
       ;; Cache and return the determined state
       (puthash dir state spacemacs--dir-byte-compile-status)
       state)))
