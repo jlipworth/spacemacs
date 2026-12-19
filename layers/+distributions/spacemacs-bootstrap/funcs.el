@@ -235,6 +235,12 @@ Example: (evil-map visual \"<\" \"<gv\")"
 (defvar spacemacs--diminish-minor-mode-alist-head nil
   "Last `minor-mode-alist' cons head processed by `spacemacs//apply-diminish'.")
 
+(defvar spacemacs--minor-mode-alist-version 0
+  "Monotonic counter incremented whenever `add-minor-mode' updates `minor-mode-alist'.")
+
+(defvar spacemacs--diminish-alist-version -1
+  "Last `spacemacs--minor-mode-alist-version' processed by `spacemacs//apply-diminish'.")
+
 (defvar spacemacs--diminish-specs-head nil
   "Last `spacemacs--diminished-minor-modes' head indexed by `spacemacs//apply-diminish'.")
 
@@ -245,42 +251,73 @@ Example: (evil-map visual \"<\" \"<gv\")"
   "Last unicode setting processed by `spacemacs//apply-diminish'.")
 
 (defvar spacemacs--diminish-specs-table (make-hash-table :test 'eq)
-  "Hash table mapping mode symbols to `(UNICODE . ASCII)' diminish specs.")
+  "Hash table mapping mode symbols to `(UNICODE ASCII)' diminish specs.")
+
+(defun spacemacs//note-minor-mode-alist-change (&rest _)
+  "Record that `add-minor-mode' modified `minor-mode-alist'."
+  (setq spacemacs--minor-mode-alist-version
+        (1+ spacemacs--minor-mode-alist-version)))
+
+(defun spacemacs//diminish-enabled-p ()
+  "Return non-nil if Spacemacs should apply minor-mode lighters."
+  (or (not (boundp 'spaceline-minor-modes-p))
+      spaceline-minor-modes-p))
+
+(defun spacemacs//diminish-normalize-lighter (lighter)
+  "Normalize LIGHTER to match the value `diminish' stores in `minor-mode-alist'."
+  (let ((val (or lighter "")))
+    (if (and (stringp val) (> (length val) 1) (not (= (aref val 0) ?\ )))
+        (concat " " val)
+      val)))
+
+(defun spacemacs//diminish-apply-mode (mode unicode ascii)
+  "Apply a single `spacemacs|diminish' spec for MODE if already registered."
+  (puthash mode (list unicode ascii) spacemacs--diminish-specs-table)
+  (when (spacemacs//diminish-enabled-p)
+    (when-let* ((entry (assq mode minor-mode-alist)))
+      (let* ((unicodep (dotspacemacs|symbol-value
+                        dotspacemacs-mode-line-unicode-symbols))
+             (expected (if unicodep unicode (or ascii unicode)))
+             (normalized (spacemacs//diminish-normalize-lighter expected)))
+        (unless (equal (cadr entry) normalized)
+          (diminish mode expected))))))
 
 (defun spacemacs//apply-diminish (&optional force)
-  "Apply `spacemacs--diminished-minor-modes' incrementally to `minor-mode-alist'.
+  "Apply `spacemacs--diminished-minor-modes' to `minor-mode-alist'.
+Skips work in O(1) when neither `minor-mode-alist' nor diminish specs changed.
 When FORCE is non-nil, rescan `minor-mode-alist' in full."
-  (let* ((unicodep (dotspacemacs|symbol-value
-                    dotspacemacs-mode-line-unicode-symbols))
-         (specs-version (bound-and-true-p spacemacs--diminished-minor-modes-version))
-         (specs-changed (or force
-                            (not (eql spacemacs--diminish-specs-version specs-version))
-                            (not (eq spacemacs--diminish-specs-head
-                                     spacemacs--diminished-minor-modes))
-                            (not (eq spacemacs--diminish-unicode-state unicodep))))
-         (alist-changed (not (eq spacemacs--diminish-minor-mode-alist-head
-                                 minor-mode-alist))))
-    (when (or specs-changed alist-changed)
-      (when specs-changed
-        (clrhash spacemacs--diminish-specs-table)
-        (dolist (entry spacemacs--diminished-minor-modes)
-          (puthash (car entry) (cdr entry) spacemacs--diminish-specs-table))
-        (setq spacemacs--diminish-specs-version specs-version
-              spacemacs--diminish-specs-head spacemacs--diminished-minor-modes
-              spacemacs--diminish-unicode-state unicodep))
-      (unless (zerop (hash-table-count spacemacs--diminish-specs-table))
-        (let ((stop (unless specs-changed
-                      spacemacs--diminish-minor-mode-alist-head))
-              (cursor minor-mode-alist))
-          (while (and cursor (not (eq cursor stop)))
-            (let* ((mode (caar cursor))
-                   (spec (gethash mode spacemacs--diminish-specs-table)))
-              (when spec
-                (let ((uni (car spec))
-                      (nouni (cadr spec)))
-                  (diminish mode (if unicodep uni (or nouni uni))))))
-            (setq cursor (cdr cursor)))))
-      (setq spacemacs--diminish-minor-mode-alist-head minor-mode-alist))))
+  (when (spacemacs//diminish-enabled-p)
+    (let* ((unicodep (dotspacemacs|symbol-value
+                      dotspacemacs-mode-line-unicode-symbols))
+           (specs-version (bound-and-true-p spacemacs--diminished-minor-modes-version))
+           (specs-changed (or force
+                              (not (eql spacemacs--diminish-specs-version specs-version))
+                              (not (eq spacemacs--diminish-specs-head
+                                       spacemacs--diminished-minor-modes))
+                              (not (eq spacemacs--diminish-unicode-state unicodep))))
+           (alist-changed (or (not (eq spacemacs--diminish-minor-mode-alist-head
+                                       minor-mode-alist))
+                              (not (eql spacemacs--diminish-alist-version
+                                        spacemacs--minor-mode-alist-version)))))
+      (when (or specs-changed alist-changed)
+        (when specs-changed
+          (clrhash spacemacs--diminish-specs-table)
+          (dolist (entry spacemacs--diminished-minor-modes)
+            (puthash (car entry) (cdr entry) spacemacs--diminish-specs-table))
+          (setq spacemacs--diminish-specs-version specs-version
+                spacemacs--diminish-specs-head spacemacs--diminished-minor-modes
+                spacemacs--diminish-unicode-state unicodep))
+        (unless (zerop (hash-table-count spacemacs--diminish-specs-table))
+          (dolist (entry minor-mode-alist)
+            (when-let* ((spec (gethash (car entry) spacemacs--diminish-specs-table)))
+              (let* ((uni (car spec))
+                     (nouni (cadr spec))
+                     (expected (if unicodep uni (or nouni uni)))
+                     (normalized (spacemacs//diminish-normalize-lighter expected)))
+                (unless (equal (cadr entry) normalized)
+                  (diminish (car entry) expected))))))
+        (setq spacemacs--diminish-minor-mode-alist-head minor-mode-alist
+              spacemacs--diminish-alist-version spacemacs--minor-mode-alist-version)))))
 
 (defun spacemacs/diminish-hook (&optional _)
   "Display diminished lighter in mode-line after files are loaded."
