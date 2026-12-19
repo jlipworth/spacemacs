@@ -317,11 +317,13 @@ This functions is aimed to be used with `spacemacs-space-doc-modificators'."
      ;; Hide PROPERTIES lines.
      "\\(?1:\n.*:PROPERTIES:.*\\)"
      "\\(?1:\n.*:CUSTOM_ID:.*\\)"
-     "\\(?1:\n.*:END:.*\\)"
-     ;; Hide TOC-ORG tag and spaces before it.
-     "\\(?1:[ \t]*:toc\\(?:[@_][0-9]\\(?:[@_][a-zA-Z]+\\)?\\)?:\\(?:$\\|[^ ]*:$\\)\\)")
+     "\\(?1:\n.*:END:.*\\)")
    "\\|")
-  "Combined regexp matching unconditional `space-doc' meta tags in group 1.")
+  "Combined regexp matching unconditional line-based `space-doc' meta tags in group 1.")
+
+(defconst spacemacs--space-doc-toc-tag-regexp
+  "\\([ \t]*:toc\\(?:[@_][0-9]\\(?:[@_][a-zA-Z]+\\)?\\)?:\\(?:$\\|[^ ]*:$\\)\\)"
+  "Regexp matching `toc-org' tags in group 1.")
 
 (defsubst spacemacs//space-doc-tags-fontify (startish endish)
   "Fontify `org-mode' tags in the fuzzy region that starts
@@ -329,8 +331,9 @@ This functions is aimed to be used with `spacemacs-space-doc-modificators'."
   (let ((patterns
          (delq nil
                (list spacemacs--space-doc-base-tags-regexp
-                     ;; Keep block-delimiter passes separate so adjacent metadata
-                     ;; (e.g. `#+end_src' followed by `#+CAPTION:') can overlap.
+                     ;; Keep `:toc:' and block-delimiter passes separate so
+                     ;; overlapping constructs match identically.
+                     spacemacs--space-doc-toc-tag-regexp
                      (unless (face-background 'org-block-begin-line)
                        "\n\\(\n\\)[ \t]*#\\+begin_src.*$")
                      (unless (face-background 'org-block-end-line)
