@@ -128,13 +128,22 @@ returned by `buffer-list'."
   (setq spacemacs--layouts-ts-full-hint-toggle
         (not spacemacs--layouts-ts-full-hint-toggle)))
 
-(defun spacemacs//layout-format-name (name pos)
+(defun spacemacs//layout-format-name (name pos &optional current-name)
   "Format the layout name given by NAME for display in mode-line."
-  (let* ((layout-name (if (file-directory-p name)
-                          (file-name-nondirectory (directory-file-name name))
-                        name))
-         (string-name (format "%s" layout-name))
-         (current (equal name (spacemacs//current-layout-name)))
+  (let* ((layout-name
+          (if (stringp name)
+              (let ((is-dir-name (let ((file-name-handler-alist nil))
+                                   (directory-name-p name))))
+                (if (or is-dir-name
+                        (and (file-name-absolute-p name)
+                             (not (file-remote-p name))
+                             (file-directory-p name)))
+                    (let ((file-name-handler-alist nil))
+                      (file-name-nondirectory (directory-file-name name)))
+                  name))
+            name))
+         (string-name (if (stringp layout-name) layout-name (format "%s" layout-name)))
+         (current (equal name (or current-name (spacemacs//current-layout-name))))
          (caption (concat (number-to-string (if (eq 9 pos) 0 (1+ pos)))
                           ":" string-name)))
     (if current
@@ -145,11 +154,15 @@ returned by `buffer-list'."
   "Return a one liner string containing all the layout names."
   (let* ((persp-list (or (persp-names-current-frame-fast-ordered)
                          (list persp-nil-name)))
+         (current-name (spacemacs//current-layout-name))
+         (pos 0)
          (formatted-persp-list
           (concat " "
                   (mapconcat (lambda (persp)
-                               (spacemacs//layout-format-name
-                                persp (cl-position persp persp-list)))
+                               (prog1
+                                   (spacemacs//layout-format-name
+                                    persp pos current-name)
+                                 (setq pos (1+ pos))))
                              persp-list " | "))))
     (concat
      formatted-persp-list
