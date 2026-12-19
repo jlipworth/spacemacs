@@ -110,8 +110,10 @@
            (find-file file)))))
 
 ;;;###autoload
-(defun ivy-spacemacs-help-docs (&optional _arg)
+(defun ivy-spacemacs-help-docs (&optional arg)
   (interactive "P")
+  (when arg
+    (ivy-spacemacs-help//init arg))
   (ivy-read "Spacemacs Documentation: "
             (ivy-spacemacs-help//documentation-candidates)
             :action #'ivy-spacemacs-help//documentation-action-open-file))
@@ -190,6 +192,8 @@ If EDIT is false, open org files in view mode."
 ;;;###autoload
 (defun ivy-spacemacs-help-layers ()
   (interactive)
+  (unless (configuration-layer/get-layers-list)
+    (configuration-layer/discover-layers 'refresh-index))
   (ivy-read "Spacemacs Layers: "
             (ivy-spacemacs-help//layer-candidates)
             :action 'ivy-spacemacs-help//layer-action-open-readme
