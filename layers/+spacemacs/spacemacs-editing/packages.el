@@ -130,7 +130,6 @@
     :defer t
     :init
     (spacemacs|diminish drag-stuff-mode)
-    (drag-stuff-mode t)
     (spacemacs|define-transient-state drag-stuff
       :title "Drag Stuff Transient State"
       :doc "
