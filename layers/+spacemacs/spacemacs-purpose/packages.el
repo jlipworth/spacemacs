@@ -125,6 +125,15 @@
       "rP" 'purpose-set-window-purpose)
     :config
     (purpose-mode)
+    ;; Purpose bypasses NeoTree's most recently used window selection
+    ;; when a file button is clicked without a prefix argument.
+    (with-eval-after-load 'neotree
+      (define-key neotree-file-button-keymap [mouse-2]
+        (lambda (event arg)
+          (interactive "e\nP")
+          (mouse-set-point event)
+          (without-purpose (neotree-enter arg)))))
+
     ;; fix around window-purpose not respecting -other-window requirement
     ;; of clone-indirect-buffer-other-window
     ;; see https://github.com/bmag/emacs-purpose/issues/122
