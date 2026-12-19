@@ -53,9 +53,9 @@ If `nil' then 'company-auctex` is the default backend unless `lsp' layer is used
 (defvar latex-build-command (if (executable-find "latexmk") "LatexMk" "LaTeX")
   "The default command to use with `SPC m b'")
 
-(defvar latex-build-engine (if (and (executable-find "xetex")
-                                    (or (configuration-layer/layer-used-p 'chinese)
-                                        (configuration-layer/layer-used-p 'japanese)))
+(defvar latex-build-engine (if (and (or (configuration-layer/layer-used-p 'chinese)
+                                        (configuration-layer/layer-used-p 'japanese))
+                                    (executable-find "xetex"))
                                'xetex
                              'default)
   "The default TeX engine to use with `SPC m b'. It's set to `xetex' when `xetex' is found on PATH
