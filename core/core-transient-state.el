@@ -75,9 +75,62 @@ may hold the keys to be removed. The variable may be unbound."
             (replace-match (make-string (- (length (match-string 0)) 2) ?\s) t t)))))
     (buffer-string)))
 
+(defvar spacemacs--transient-state-initializers (make-hash-table :test 'eq)
+  "Map transient state name to its deferred `defhydra' compiler closure.")
+
+(defvar spacemacs--transient-state-hint-hooks (make-hash-table :test 'eq)
+  "Map transient state name to deferred hint-formatting closures.")
+
+(defvar spacemacs--transient-state-initialized (make-hash-table :test 'eq)
+  "Set of transient state names whose `defhydra' has been compiled.")
+
+(defun spacemacs//transient-state-head-name (head func)
+  "Return the Hydra command symbol for HEAD in transient state FUNC."
+  (let* ((cmd (cadr head))
+         (tail (cddr head))
+         (plist (if (keywordp (car tail)) tail (cdr tail)))
+         (exit (plist-get plist :exit))
+         (str (format "%S/%s" func
+                      (cond ((symbolp cmd) cmd)
+                            ((and (consp cmd) (eq (car cmd) 'function))
+                             (cadr cmd))
+                            (t (concat "lambda-" (car head)))))))
+    (when (and exit (not (memq cmd '(body nil))))
+      (setq str (concat str "-and-exit")))
+    (intern str)))
+
+(defun spacemacs//transient-state-ensure-initialized (name)
+  "Compile transient state NAME with `defhydra' if not already compiled."
+  (unless (gethash name spacemacs--transient-state-initialized)
+    (when-let* ((init-fn (gethash name spacemacs--transient-state-initializers)))
+      (remhash name spacemacs--transient-state-initializers)
+      (puthash name t spacemacs--transient-state-initialized)
+      (require 'hydra)
+      (funcall init-fn)
+      (dolist (hint-fn (nreverse (gethash name spacemacs--transient-state-hint-hooks)))
+        (funcall hint-fn))
+      (remhash name spacemacs--transient-state-hint-hooks))))
+
+(defun spacemacs//transient-state-install-stubs (name func body-func bindings)
+  "Install lazy-loading interactive stubs for transient state NAME."
+  (let ((syms (cons body-func
+                    (mapcar (lambda (h)
+                              (spacemacs//transient-state-head-name h func))
+                            bindings))))
+    (dolist (sym syms)
+      (let ((target sym))
+        (fset target
+              (lambda (&rest args)
+                (interactive)
+                (spacemacs//transient-state-ensure-initialized name)
+                (if (called-interactively-p 'any)
+                    (call-interactively target)
+                  (apply target args))))))))
+
 (defun spacemacs//transient-state-make-doc
     (transient-state docstring &optional body optional-heads)
   "Use `hydra' internal function to format and apply DOCSTRING."
+  (spacemacs//transient-state-ensure-initialized transient-state)
   (let* ((heads (spacemacs//transient-state-heads-name transient-state))
          (docstring (spacemacs//transient-state-remove-missing-optional-heads
                      docstring (symbol-value heads) optional-heads)))
@@ -120,27 +173,29 @@ OPTIONAL-HEADS is a list of keys which may optionally be added to
 the transient state for some package.  If they are not added,
 mentions of them are removed from HINT."
   (declare (indent 1))
-  `(add-hook 'spacemacs-post-user-config-hook
-             (lambda ()
-               (let* ((props-var ,(spacemacs//transient-state-props-var-name
-                                   name))
-                      (prop-hint (cadr (assq 'hint props-var)))
-                      (prop-columns (cadr (assq 'columns props-var)))
-                      (prop-foreign-keys (cadr (assq 'foreign-keys props-var)))
-                      (prop-entry-sexp (cadr (assq 'entry-sexp props-var)))
-                      (prop-exit-sexp (cadr (assq 'exit-sexp props-var))))
-                 (setq ,var (spacemacs//transient-state-make-doc
-                             ',name
-                             ,hint
-                             `(nil
-                               nil
-                               :hint ,prop-hint
-                               :columns ,prop-columns
-                               :foreign-keys ,prop-foreign-keys
-                               :body-pre ,prop-entry-sexp
-                               :before-exit ,prop-exit-sexp)
-                             ,optional-heads))))
-             'append))
+  `(let ((format-fn
+          (lambda ()
+            (let* ((props-var ,(spacemacs//transient-state-props-var-name
+                                name))
+                   (prop-hint (cadr (assq 'hint props-var)))
+                   (prop-columns (cadr (assq 'columns props-var)))
+                   (prop-foreign-keys (cadr (assq 'foreign-keys props-var)))
+                   (prop-entry-sexp (cadr (assq 'entry-sexp props-var)))
+                   (prop-exit-sexp (cadr (assq 'exit-sexp props-var))))
+              (setq ,var (spacemacs//transient-state-make-doc
+                          ',name
+                          ,hint
+                          `(nil
+                            nil
+                            :hint ,prop-hint
+                            :columns ,prop-columns
+                            :foreign-keys ,prop-foreign-keys
+                            :body-pre ,prop-entry-sexp
+                            :before-exit ,prop-exit-sexp)
+                          ,optional-heads))))))
+     (if (gethash ',name spacemacs--transient-state-initialized)
+         (funcall format-fn)
+       (push format-fn (gethash ',name spacemacs--transient-state-hint-hooks)))))
 
 (defface spacemacs-transient-state-title-face
   `((t :inherit mode-line))
@@ -233,41 +288,52 @@ used."
        (add-to-list ',props-var '(exit-sexp ,exit-sexp))
        (spacemacs/defer-until-after-user-config
         (lambda ()
-          (eval
-           (append
-            '(defhydra ,func
-               (nil nil
-                    :hint ,hint
-                    :columns ,columns
-                    :timeout ,timeout
-                    :idle ,idle
-                    :foreign-keys ,foreign-keys
-                    :body-pre ,entry-sexp
-                    :before-exit ,exit-sexp)
-               ,doc)
-            (spacemacs//transient-state-adjust-bindings
-             ',bindings ',remove-bindings ',add-bindings)))
-          (evil-declare-ignore-repeat ',body-func)
-          (when ,title
-            (let ((guide (concat "[" (propertize "KEY" 'face 'hydra-face-blue)
-                                 "] exits state  ["
-                                 (if ',foreign-keys
-                                     (propertize "KEY" 'face 'hydra-face-pink)
-                                   (propertize "KEY" 'face 'hydra-face-red))
-                                 "] will not exit")))
-              ;; (add-face-text-property 0 (length guide) '(:height 0.9) t guide)
-              (add-face-text-property 0 (length guide) 'italic t guide)
-              (setq ,hint-var
-                    (list 'concat
-                          (when dotspacemacs-show-transient-state-title
-                            (concat
-                             (propertize
-                              ,title
-                              'face 'spacemacs-transient-state-title-face)
-                             (if ,hint-doc-p " " "\n"))) ,hint-var
-                          ',dyn-hint
-                          (when dotspacemacs-show-transient-state-color-guide
-                            (concat "\n" guide))))))
+          (let ((adjusted-bindings
+                 (spacemacs//transient-state-adjust-bindings
+                  ',bindings ',remove-bindings ',add-bindings)))
+            (remhash ',name spacemacs--transient-state-initialized)
+            (puthash ',name
+                     (lambda ()
+                       (eval
+                        (append
+                         '(defhydra ,func
+                            (nil nil
+                                 :hint ,hint
+                                 :columns ,columns
+                                 :timeout ,timeout
+                                 :idle ,idle
+                                 :foreign-keys ,foreign-keys
+                                 :body-pre ,entry-sexp
+                                 :before-exit ,exit-sexp)
+                            ,doc)
+                         adjusted-bindings))
+                       (when (fboundp 'evil-declare-ignore-repeat)
+                         (evil-declare-ignore-repeat ',body-func))
+                       (when ,title
+                         (let ((guide (concat "[" (propertize "KEY" 'face 'hydra-face-blue)
+                                              "] exits state  ["
+                                              (if ',foreign-keys
+                                                  (propertize "KEY" 'face 'hydra-face-pink)
+                                                (propertize "KEY" 'face 'hydra-face-red))
+                                              "] will not exit")))
+                           ;; (add-face-text-property 0 (length guide) '(:height 0.9) t guide)
+                           (add-face-text-property 0 (length guide) 'italic t guide)
+                           (setq ,hint-var
+                                 (list 'concat
+                                       (when dotspacemacs-show-transient-state-title
+                                         (concat
+                                          (propertize
+                                           ,title
+                                           'face 'spacemacs-transient-state-title-face)
+                                          (if ,hint-doc-p " " "\n"))) ,hint-var
+                                       ',dyn-hint
+                                       (when dotspacemacs-show-transient-state-color-guide
+                                         (concat "\n" guide)))))))
+                     spacemacs--transient-state-initializers)
+            (spacemacs//transient-state-install-stubs
+             ',name ',func ',body-func adjusted-bindings)
+            (when (fboundp 'evil-declare-ignore-repeat)
+              (evil-declare-ignore-repeat ',body-func)))
           ,@bindkeys)))))
 
 (provide 'core-transient-state)
