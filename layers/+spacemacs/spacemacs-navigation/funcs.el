@@ -240,11 +240,10 @@ in the window where the Symbol Highlight Transient State was closed."
 
 ;; transient state
 (defun spacemacs//symbol-highlight-doc ()
-  (let* ((i 0)
-         (overlay-list (ahs-overlay-list-window))
+  (let* ((overlay-list (ahs-overlay-list-window))
          (overlay-count (length overlay-list))
-         (overlay (format "%s" (nth i overlay-list)))
-         (current-overlay (format "%s" (ahs-current-overlay-window)))
+         (current-overlay (ahs-current-overlay-window))
+         (i (or (cl-position current-overlay overlay-list :test #'eq) 0))
          (st (ahs-stat))
          (plighter (ahs-current-plugin-prop 'lighter))
          (plugin (format "%s"
@@ -254,9 +253,6 @@ in the window where the Symbol Highlight Transient State was closed."
          (face (cond ((string= plighter "HS")  ahs-plugin-default-face)
                      ((string= plighter "HSA") ahs-plugin-whole-buffer-face)
                      ((string= plighter "HSD") ahs-plugin-bod-face))))
-    (while (not (string= overlay current-overlay))
-      (setq i (1+ i))
-      (setq overlay (format "%s" (nth i overlay-list))))
     (let* ((x/y (format "[%s/%s]" (- overlay-count i) overlay-count))
            (hidden (if (< 0 (- overlay-count (nth 4 st))) "*" "")))
       (concat
