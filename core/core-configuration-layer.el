@@ -1896,7 +1896,7 @@ RNAME is the name symbol of another existing layer."
                  (install-deps
                   (when deps (configuration-layer//filter-packages-with-deps-recur
                               visited
-                              (mapcar 'car deps) filter))))
+                              (mapcar 'car deps) filter use-archive))))
             (when install-deps
               (setq result (append install-deps result))))
           (when (funcall filter pkg-name)

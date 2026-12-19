@@ -2824,6 +2824,21 @@
         (should (= 5 calls))
         (should (equal (sort (copy-sequence res) #'string<) '(a d e)))))))
 
+(ert-deftest test-filter-packages-with-deps--propagates-use-archive ()
+  "Archive traversal does not drop archive deps when installed graph links to another root."
+  (let ((archive-deps '((a . ((b (1))))
+                        (b . nil)
+                        (c . ((d (1))))
+                        (d . nil)))
+        (installed-deps '((b . ((c (1)))))))
+    (cl-letf (((symbol-function 'configuration-layer//get-package-deps-from-archive)
+               (lambda (pkg) (cdr (assq pkg archive-deps))))
+              ((symbol-function 'configuration-layer//get-package-deps-from-alist)
+               (lambda (pkg) (cdr (assq pkg installed-deps)))))
+      (let ((res (configuration-layer//filter-packages-with-deps
+                  '(a c) (lambda (_) t) t)))
+        (should (equal (sort (copy-sequence res) #'string<) '(a b c d)))))))
+
 (ert-deftest test-get-package-deps-from-archive--dedups-orders-and-handles-cycles ()
   "Archive dependency resolution deduplicates diamonds, keeps leaf-first order, and handles cycles."
   (let ((package-archive-contents
