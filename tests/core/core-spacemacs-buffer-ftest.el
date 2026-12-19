@@ -12,6 +12,29 @@
 (setq-default fill-column 80
 	      spacemacs-buffer--window-width 75)
 
+(ert-deftest test-startup-lists--remote-project-without-connection ()
+  (require 'projectile)
+  (require 'tramp-sh)
+  (let* ((project "/ssh:startup.invalid:~/repo/")
+         (projectile-known-projects (list project))
+         (projectile-auto-cleanup-known-projects nil)
+         (projectile-auto-discover-projects nil)
+         (spacemacs-initialized t)
+         (dotspacemacs-startup-lists '(projects))
+         (dotspacemacs-startup-buffer-show-icons nil)
+         (spacemacs-buffer--startup-list-nr 1)
+         (non-essential nil))
+    (with-temp-buffer
+      ;; A remote tilde can require a shell to resolve the home directory.
+      ;; Stop before TRAMP starts that shell, even if it catches errors.
+      (should-not
+       (catch 'connection-attempt
+         (cl-letf (((symbol-function 'make-process)
+                    (lambda (&rest _) (throw 'connection-attempt t))))
+           (spacemacs-buffer//do-insert-startupify-lists)
+           nil)))
+      (should (string-search project (buffer-string))))))
+
 ;; ---------------------------------------------------------------------------
 ;; spacemacs-buffer//notes-render-framed-text
 ;; ---------------------------------------------------------------------------
