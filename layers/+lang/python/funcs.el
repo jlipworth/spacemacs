@@ -92,6 +92,20 @@
 
 ;; lsp
 
+(defun spacemacs//python-pet-restore-pyright ()
+  "Restore the configured server name after Pet sets up a buffer."
+  ;; Pet also clears local settings when switching environments.
+  (let ((name (alist-get 'lsp-pyright-langserver-command file-local-variables-alist)))
+    (if (member name '("pyright" "basedpyright"))
+        (setq-local lsp-pyright-langserver-command name)
+      (kill-local-variable 'lsp-pyright-langserver-command))))
+
+(defun spacemacs//python-pet-pyright-server ()
+  "Find the configured language server in the current Pet environment."
+  (let ((server (concat lsp-pyright-langserver-command "-langserver")))
+    (or (and (bound-and-true-p pet-mode) (pet-executable-find server))
+        server)))
+
 (defun spacemacs//python-setup-lsp ()
   "Setup lsp backend."
   (if (configuration-layer/layer-used-p 'lsp)
