@@ -1,9 +1,9 @@
-;;; evil-unimpaired.el --- Pairs of handy bracket mappings.  -*- lexical-binding: nil; -*-
+;;; evil-unimpaired.el --- Pairs of handy bracket mappings.  -*- lexical-binding: t; -*-
 
 ;; Author: Sylvain Benner <sylvain.benner@gmail.com>
 ;; Keywords: evil, vim-unimpaired, spacemacs
 ;; Version: 0.1
-;; Package-Requires: ((dash "2.12.0") (f "0.18.0"))
+;; Package-Requires: ((emacs "29.1"))
 
 ;; This file is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -28,27 +28,30 @@
 
 ;;; Code:
 
-(require 'dash)
-(require 'f)
+(require 'cl-lib)
 
 (defun evil-unimpaired//find-relative-filename (offset)
   (when buffer-file-name
-    (let* ((directory (f-dirname buffer-file-name))
-           (files (f--files directory (not (s-matches? "^\\.?#" it))))
-           (index (+ (-elem-index buffer-file-name files) offset))
-           (file (and (>= index 0) (nth index files))))
-      (when file
-        (f-expand file directory)))))
+    (let* ((directory (file-name-directory buffer-file-name))
+           (files (seq-filter
+                   (lambda (f)
+                     (and (not (file-directory-p f))
+                          (not (string-match-p
+                                "\\`\\.?#" (file-name-nondirectory f)))))
+                   (directory-files directory t)))
+           (pos (cl-position buffer-file-name files :test #'equal))
+           (index (and pos (+ pos offset))))
+      (and index (>= index 0) (nth index files)))))
 
 (defun evil-unimpaired/previous-file ()
   (interactive)
-  (-if-let (filename (evil-unimpaired//find-relative-filename -1))
+  (if-let* ((filename (evil-unimpaired//find-relative-filename -1)))
       (find-file filename)
     (user-error "No previous file")))
 
 (defun evil-unimpaired/next-file ()
   (interactive)
-  (-if-let (filename (evil-unimpaired//find-relative-filename 1))
+  (if-let* ((filename (evil-unimpaired//find-relative-filename 1)))
       (find-file filename)
     (user-error "No next file")))
 
