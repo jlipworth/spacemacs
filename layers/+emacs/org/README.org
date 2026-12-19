@@ -480,7 +480,22 @@ To install org-roam support set the variable =org-enable-roam-support= to =t=.
          org-enable-roam-support t)))
 #+END_SRC
 
-More information about org-roam package (including manual) can be found at [[https://www.orgroam.com/][Org-roam]] website.
+To distinguish nodes with the same title when finding or inserting a node,
+add the following to =dotspacemacs/user-config=. It uses Org-roam's built-in
+fields to show the outline path and tags alongside the title.
+
+#+BEGIN_SRC emacs-lisp
+  (setq org-roam-node-display-template "${title} ${olp} ${tags}")
+#+END_SRC
+
+The template only affects completion candidates. To wrap long lines in the
+backlinks buffer (~SPC m r l~), add this hook to =dotspacemacs/user-config=.
+
+#+BEGIN_SRC emacs-lisp
+  (add-hook 'org-roam-mode-hook #'visual-line-mode)
+#+END_SRC
+
+See the [[https://www.orgroam.com/manual.html][Org-roam manual]] for more customization options.
 
 *** Org-roam-ui support
 To install support for [[https://github.com/org-roam/org-roam-ui][org-roam-ui]] set the variable =org-enable-roam-ui= to =t=.
