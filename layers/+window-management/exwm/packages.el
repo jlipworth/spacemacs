@@ -85,10 +85,14 @@
           `(
             ([?\M-m] . spacemacs-cmds)
             ([?\s-i] . exwm-input-toggle-keyboard)
+            ([?\s-h] . evil-window-left)
+            ([?\s-j] . evil-window-down)
+            ([?\s-k] . evil-window-up)
             ([?\s-l] . exwm/exwm-lock)
             ([?\s-r] . exwm-reset) ;; s-r: Reset (to line-mode).
 
             ([?\s-w] . exwm-workspace-switch) ;; s-w: Switch workspace.
+            ([s-tab] . exwm/jump-to-last-exwm)
             ([?\s-\t] . exwm/jump-to-last-exwm)
             ([?\s- ] . (lambda (cmd) ;; s-SPC: Launch application.
                          (interactive (list (read-shell-command "$ ")))
