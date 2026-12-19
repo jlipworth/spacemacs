@@ -83,12 +83,11 @@ loses its autoloads nor aborts the remaining packages."
   (dolist (dir (or path (list package-user-dir)))
     (when (file-directory-p dir)
       (dolist (pkg-dir (directory-files dir t "\\`[^.]"))
-        (when-let* (((file-directory-p pkg-dir))
-                    (pkg-desc (package-load-descriptor pkg-dir)))
+        (when (file-directory-p pkg-dir)
           (let ((default-directory pkg-dir)
                 backups)
             (condition-case err
-                (progn
+                (when-let* ((pkg-desc (package-load-descriptor pkg-dir)))
                   ;; Move existing autoload files aside before regenerating.
                   ;; `loaddefs-generate' skips output files newer than the
                   ;; sources, so they cannot simply be left in place; but
