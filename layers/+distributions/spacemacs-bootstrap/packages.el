@@ -349,9 +349,9 @@
   (evil-declare-ignore-repeat 'spacemacs/previous-error))
 
 (defun spacemacs-bootstrap/init-hydra ()
-  (require 'hydra)
-  (setq hydra-key-doc-function 'spacemacs//hydra-key-doc-function
-        hydra-head-format "[%s] "))
+  (with-eval-after-load 'hydra
+    (setq hydra-key-doc-function 'spacemacs//hydra-key-doc-function
+          hydra-head-format "[%s] ")))
 
 (defun spacemacs-bootstrap/init-use-package ()
   (spacemacs/use-package-extend))
