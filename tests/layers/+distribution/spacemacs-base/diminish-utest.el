@@ -59,7 +59,7 @@
             (should (equal calls '((alpha-mode . " a"))))
             ;; `add-minor-mode' inserting after another mode via `nconc'
             (setq calls nil)
-            (add-minor-mode 'beta-mode " Beta" nil nil 'alpha-mode)
+            (add-minor-mode 'beta-mode " Beta" nil 'alpha-mode)
             (spacemacs/diminish-hook "beta.el")
             (should (equal (cadr (assq 'beta-mode minor-mode-alist)) " β"))
             (should (equal calls '((beta-mode . " β"))))

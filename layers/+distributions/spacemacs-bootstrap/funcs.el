@@ -280,7 +280,7 @@ Example: (evil-map visual \"<\" \"<gv\")"
                         dotspacemacs-mode-line-unicode-symbols))
              (expected (if unicodep unicode (or ascii unicode)))
              (normalized (spacemacs//diminish-normalize-lighter expected)))
-        (unless (equal (cadr entry) normalized)
+        (unless (equal-including-properties (cadr entry) normalized)
           (diminish mode expected))))))
 
 (defun spacemacs//apply-diminish (&optional force)
@@ -315,7 +315,7 @@ When FORCE is non-nil, rescan `minor-mode-alist' in full."
                      (nouni (cadr spec))
                      (expected (if unicodep uni (or nouni uni)))
                      (normalized (spacemacs//diminish-normalize-lighter expected)))
-                (unless (equal (cadr entry) normalized)
+                (unless (equal-including-properties (cadr entry) normalized)
                   (diminish (car entry) expected))))))
         (setq spacemacs--diminish-minor-mode-alist-head minor-mode-alist
               spacemacs--diminish-alist-version spacemacs--minor-mode-alist-version)))))
