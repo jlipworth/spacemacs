@@ -83,7 +83,6 @@
 
 (defun compleseus-spacemacs-help//documentation-action-open-file (candidate)
   "Open documentation FILE."
-  (message (format "thanh %s" candidate))
   (let* ((candidate (cdr candidate))
          (file (if (string= candidate "CONTRIBUTING.org")
                    ;; CONTRIBUTING.org is a special case as it should be at the
