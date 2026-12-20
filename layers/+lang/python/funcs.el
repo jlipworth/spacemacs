@@ -114,7 +114,8 @@
 
 (defun spacemacs//python-setup-lsp-dap ()
   "Setup DAP integration."
-  (require 'dap-python))
+  (with-eval-after-load 'dap-mode
+    (require 'dap-python)))
 
 
 ;; others
