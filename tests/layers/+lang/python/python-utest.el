@@ -230,3 +230,25 @@
                        (lambda () (push 'sort order))))
               (run-hooks 'before-save-hook))))
         (should (equal (nreverse order) '(sort format)))))))
+
+(ert-deftest python-ruff-sort-imports-used-when-formatter-is-ruff ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      (cl-letf (((symbol-function 'configuration-layer/package-used-p)
+                 (lambda (pkg) (eq pkg 'ruff-format))))
+        (setq python-formatter 'ruff)
+        (python/init-ruff-format)
+        (with-temp-buffer
+          (let ((python-mode-hook nil)
+                (python-base-mode-hook nil))
+            (python-mode))
+          (insert "import sys\nimport os\n\nx = 1\n")
+          (let ((python-sort-imports-on-save t)
+                (isort-called nil))
+            (cl-letf (((symbol-function 'py-isort-before-save)
+                       (lambda () (setq isort-called t))))
+              (spacemacs//python-sort-imports)
+              (should-not isort-called)
+              (should (equal (buffer-string)
+                             "import os\nimport sys\n\nx = 1\n")))))))))
