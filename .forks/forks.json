@@ -30,6 +30,12 @@
       "upstream": "zk-phi/magic-latex-buffer",
       "upstreamBranch": "master",
       "files": ["layers/+lang/latex/packages.el"]
+    },
+    {
+      "fork": "jlipworth/ESS",
+      "upstream": "emacs-ess/ESS",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/ess/packages.el"]
     }
   ]
 }
