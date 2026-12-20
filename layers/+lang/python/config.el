@@ -61,7 +61,10 @@ and `python-lsp-server' is `pylsp' (pyright and ty do not support formatting).")
 
 (defvar python-test-runner 'pytest
   "Test runner to use. Possible values are `nose' or `pytest'.")
-(put 'python-test-runner 'safe-local-variable #'symbolp)
+(put 'python-test-runner 'safe-local-variable
+     (lambda (v)
+       (or (symbolp v)
+           (and (listp v) (not (memq nil (mapcar #'symbolp v)))))))
 
 (defvar python-save-before-test t
   "If non nil, current buffer will be save before call a test function")

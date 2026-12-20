@@ -68,7 +68,6 @@
     (define-key map "l"        'recenter)
     (define-key map "<"        'beginning-of-buffer)
     (define-key map ">"        'end-of-buffer)
-    (define-key map "v"        'scroll-down)
 
     map)
   "Keymap for `pylookup-mode-mode'.")
@@ -248,7 +247,8 @@
             (insert "\n"))
 
          ;; goto first entry
-         (goto-line 3)
+         (goto-char (point-min))
+         (forward-line 2)
 
          ;; turn mode on
          (pylookup-mode)

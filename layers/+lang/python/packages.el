@@ -205,11 +205,11 @@
                nosetests-pdb-one
                nosetests-all
                nosetests-pdb-all
+               nosetests-again
                nosetests-module
                nosetests-pdb-module
                nosetests-suite
                nosetests-pdb-suite)
-    :init (spacemacs//bind-python-testing-keys)
     :config
     (add-to-list 'nose-project-root-files "setup.cfg")
     (setq nose-use-verbose nil)))
@@ -402,14 +402,9 @@
     :commands (python-pytest
                python-pytest-file
                python-pytest-file-dwim
-               python-pytest-function
                python-pytest-last-failed
                python-pytest-repeat
                python-pytest-dispatch)
-    :init
-    ;; Reuse the generic testing bindings for a consistent UX.
-    (spacemacs//bind-python-testing-keys)
-
     :config
     (advice-add #'python-pytest--get-buffer :around #'spacemacs/around-python-pytest--get-buffer)
     (advice-add #'python-pytest--project-root :around #'spacemacs/around-python-pytest--project-root)))
@@ -423,6 +418,8 @@
                              'spacemacs/python-start-or-switch-repl "python")
     (spacemacs//bind-python-repl-keys)
     (spacemacs//bind-python-formatter-keys)
+    (when python-test-runner
+      (spacemacs//bind-python-testing-keys))
     (spacemacs//python-lsp-set-up-format-on-save)
     (add-hook 'python-mode-local-vars-hook 'spacemacs//python-setup-backend)
     (add-hook 'python-mode-hook 'spacemacs//python-default)
@@ -523,7 +520,7 @@
     (define-advice python-indent-dedent-line-backspace
         (:around (f &rest args) python/sp-backward-delete-char)
       (let ((pythonp (or (not smartparens-strict-mode)
-                         (char-equal (char-before) ?\s))))
+                         (eq (char-before) ?\s))))
         (if pythonp
             (apply f args)
           (call-interactively 'sp-backward-delete-char))))))
