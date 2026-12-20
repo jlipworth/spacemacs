@@ -22,7 +22,14 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(setq pdf-packages '(pdf-tools
+(setq pdf-packages '((pdf-tools :location (recipe
+                                           :fetcher github
+                                           :repo "jlipworth/pdf-tools"
+                                           :commit "0c4ab76e70e83a2b430e96acd11bce30dba8cb83"
+                                           :files (:defaults
+                                                   "README"
+                                                   ("build" "Makefile")
+                                                   ("build" "server"))))
                      pdf-view-restore))
 
 (defun pdf/init-pdf-tools ()

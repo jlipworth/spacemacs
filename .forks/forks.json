@@ -18,6 +18,12 @@
       "upstream": "TheBB/company-reftex",
       "upstreamBranch": "master",
       "files": ["layers/+lang/latex/packages.el"]
+    },
+    {
+      "fork": "jlipworth/pdf-tools",
+      "upstream": "vedang/pdf-tools",
+      "upstreamBranch": "master",
+      "files": ["layers/+readers/pdf/packages.el"]
     }
   ]
 }
