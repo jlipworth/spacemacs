@@ -24,7 +24,7 @@
 ;; variables
 
 (spacemacs|define-jump-handlers python-mode)
-(spacemacs|define-jump-handlers cython-mode anaconda-mode-goto)
+(spacemacs|define-jump-handlers cython-mode)
 
 (defvar python-backend (cond
                          ((configuration-layer/layer-used-p 'lsp) 'lsp)
@@ -39,9 +39,6 @@ If `nil' then `anaconda' is the default backend unless the `lsp' or `eglot' laye
   "Language server for lsp backend. Possible values are `pylsp', `pyright', `ty'")
 (put 'python-lsp-server 'safe-local-variable #'symbolp)
 
-(defvar python-lsp-git-root nil
-  "If non-nil, use a development version of the language server in this folder")
-
 (defvar python-pipenv-activate nil
   "If non-nil, activate pipenv before enabling backend")
 
@@ -49,13 +46,13 @@ If `nil' then `anaconda' is the default backend unless the `lsp' or `eglot' laye
   "If non-nil, activate poetry before enabling backend")
 
 (defvar python-formatter
-  (if (and (configuration-layer/layer-used-p 'lsp)
+  (if (and (eq python-backend 'lsp)
            ;; pyright and ty do not support formatting
            (eq python-lsp-server 'pylsp))
       'lsp
     'yapf)
   "The formatter to use. Possible values are `yapf', `black', `ruff' and `lsp'.
-The default formatter is `yapf' unless both the `lsp' layer is used,
+The default formatter is `yapf' unless `python-backend' is `lsp'
 and `python-lsp-server' is `pylsp' (pyright and ty do not support formatting).")
 
 (defvar python-format-on-save nil
@@ -121,7 +118,3 @@ Possible values:
 
 (defvar spacemacs--python-shell-interpreter-origin nil
   "Origin python-shell-interpreter value.")
-;; inferior-python-mode needs these variables to be defined.  The python
-;; package declares them but does not initialize them.
-(defvar python-shell--interpreter nil)
-(defvar python-shell--interpreter-args nil)

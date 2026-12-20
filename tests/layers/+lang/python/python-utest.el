@@ -252,3 +252,34 @@
               (should-not isort-called)
               (should (equal (buffer-string)
                              "import os\nimport sys\n\nx = 1\n")))))))))
+
+(ert-deftest python-keybinding-collisions-and-backend-guards ()
+  (python-test--run-isolated
+   `(let ((prefixes nil)
+          (bindings nil))
+      (cl-letf (((symbol-function 'spacemacs/declare-prefix-for-mode)
+                 (lambda (mode prefix name) (push (list mode prefix name) prefixes)))
+                ((symbol-function 'spacemacs/set-leader-keys-for-major-mode)
+                 (lambda (mode &rest kvs) (push (cons mode kvs) bindings))))
+        ;; `uv' uses major-mode prefix `"mu"', not minor-mode `"u"'.
+        (python/init-uv)
+        (should (member '(python-mode "mu" "UV") prefixes))
+        (should-not (member '(python-mode "u" "UV") prefixes))
+        ;; Under `eglot', formatter binds `"=="', `importmagic' binds `"rF"'.
+        (setq python-backend 'eglot
+              bindings nil)
+        (spacemacs//bind-python-formatter-keys)
+        (python/init-importmagic)
+        (should (member "==" (cdar (last bindings))))
+        (should (member "rF" (cdar bindings)))
+        ;; `cython-mode' jump handlers do not unconditionally include `anaconda-mode-goto'.
+        (should-not (memq 'anaconda-mode-goto spacemacs-jump-handlers-cython-mode))
+        ;; `spacemacs//bind-python-repl-keys' does not bind `pyvenv-*' unconditionally.
+        (setq bindings nil)
+        (spacemacs//bind-python-repl-keys)
+        (should-not (memq 'pyvenv-restart-python (cdar bindings)))
+        ;; Secondary test runner falls back to main when secondary isn't enabled.
+        (let ((python-test-runner 'pytest))
+          (should (eq (spacemacs//python-get-secondary-testrunner) 'pytest)))
+        (let ((python-test-runner '(pytest nose)))
+          (should (eq (spacemacs//python-get-secondary-testrunner) 'nose)))))))
