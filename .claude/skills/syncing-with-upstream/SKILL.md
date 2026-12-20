@@ -101,9 +101,38 @@ not to merge the two.
    For GUI verification follow the isolated-instance rules in `AGENTS.md`.
 8. **Push:** `git push --force-with-lease origin working`
    (`develop` needs no push — it just mirrors upstream).
-9. **Check fork pins:** look for open `fork-sync` issues and an open
-   `renovate/fork-pins` PR on jlipworth/spacemacs and handle them (see
-   *Fork pins* below). Renovate rebases its own PR after `working` moves.
+9. **Sync and verify fork pins:** pinned packages no longer track MELPA
+   directly, so actively check every fork in `.forks/forks.json` during each
+   sync rather than waiting for cron:
+   - Check open `fork-sync` issues and `renovate/fork-pins` PRs:
+     ```sh
+     gh issue list -R jlipworth/spacemacs --label fork-sync
+     gh pr list -R jlipworth/spacemacs --label fork-pins
+     ```
+   - Probe upstream drift across all listed forks (pushes nothing):
+     ```sh
+     DRY_RUN=1 bash .forks/sync.sh
+     ```
+     - **`would push spacemacs-pin`:** run `bash .forks/sync.sh` (or rebase
+       manually and check `git range-diff`) so `spacemacs-pin` stays current
+       with upstream/MELPA.
+     - **`CONFLICT`:** resolve via *Resolving a "needs a manual rebase" issue*.
+     - **`all patches are upstream`:** check MELPA's build timestamp and retire
+       the pin via *Retiring a pin*.
+   - **Check pin drift (`layers/**/packages.el` vs `spacemacs-pin`):**
+     `DRY_RUN=1 bash .forks/sync.sh` reporting `up to date` only means
+     `spacemacs-pin` contains upstream — `layers/**/packages.el` can still pin
+     an older SHA until Renovate's PR lands. Compare each fork's pinned
+     `:commit` against `git ls-remote https://github.com/<fork>.git refs/heads/spacemacs-pin`:
+     - If an open `renovate/fork-pins` PR covers it (Renovate rebases its PR
+       after `working` moves), review `git range-diff` on each bumped fork,
+       merge the PR, and fast-forward local `working`.
+     - To bump immediately without waiting for Renovate, check `git range-diff`,
+       ensure both old and new SHAs have `pin/<sha12>` tags, update `:commit`
+       in the listed layer file(s), commit on `working`, and push.
+   - Whenever any pin is bumped or retired, note the bumped package names so
+     the user knows to run `SPC f e U` or move `elpa/<ver>/develop/<pkg>-*`
+     out while Emacs is quit (restarting alone will not reinstall them).
 
 ## Fork pins
 
@@ -162,9 +191,11 @@ entry from `.forks/forks.json`, commit both together on `working`, and close
 the issue. Keep the fork and its tags; old checkouts may still reference them.
 
 **Adding a fork:** create `spacemacs-pin` on the fork at the commit to pin
-and tag it `pin/<sha12>`; pin the layer with the full 40-hex SHA in the
-`:repo … :commit …` order Renovate matches; add a `forks.json` entry; run
-`DRY_RUN=1 bash .forks/sync.sh`.
+and tag it `pin/<sha12>`; check `quelpa/melpa/recipes/<pkg>` for any custom
+`:files` spec (e.g., `pdf-tools` needs `Makefile` and `server`) and preserve
+it in the `:location (recipe …)` alongside the full 40-hex SHA in the
+`:repo … :commit …` order Renovate matches; add a `.forks/forks.json` entry;
+run `DRY_RUN=1 bash .forks/sync.sh`.
 
 ## Common mistakes
 
@@ -181,3 +212,10 @@ and tag it `pin/<sha12>`; pin the layer with the full 40-hex SHA in the
   pinned to pre-rebase commits; they don't block the rebase, but prune them
   (`git worktree prune` after deleting dirs) if branch cleanup errors mention
   them.
+- **Letting pinned forks drift behind MELPA** — only syncing `syl20bnr/develop`
+  leaves `.forks/forks.json` forks stale between cron runs; always run
+  `DRY_RUN=1 bash .forks/sync.sh` and compare pinned `:commit` SHAs against
+  `spacemacs-pin` in step 9.
+- **Dropping MELPA's `:files` spec when pinning a fork** — always inspect
+  `quelpa/melpa/recipes/<pkg>` before converting a package to a GitHub recipe
+  pin so build assets (like `pdf-tools`'s `Makefile`/`server`) are preserved.
