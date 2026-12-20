@@ -206,3 +206,27 @@
                        (setq seen-hooks (list python-mode-hook python-base-mode-hook)))))
             (spacemacs/python-shell-send-buffer)))
         (should (equal seen-hooks '(nil nil)))))))
+
+(ert-deftest python-sort-imports-runs-locally-before-formatters ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      (setq before-save-hook nil
+            python-mode-hook nil)
+      (python/init-py-isort)
+      ;; Global `before-save-hook' must remain untouched.
+      (should-not (memq 'spacemacs//python-sort-imports before-save-hook))
+      (should (memq #'spacemacs//python-setup-sort-imports-on-save python-mode-hook))
+      ;; Buffer-local save hook runs import sorting before depth-0 formatters.
+      (let ((order nil))
+        (with-temp-buffer
+          (let ((python-mode-hook nil)
+                (python-base-mode-hook nil))
+            (python-mode))
+          (add-hook 'before-save-hook (lambda () (push 'format order)) 0 t)
+          (spacemacs//python-setup-sort-imports-on-save)
+          (let ((python-sort-imports-on-save t))
+            (cl-letf (((symbol-function 'py-isort-before-save)
+                       (lambda () (push 'sort order))))
+              (run-hooks 'before-save-hook))))
+        (should (equal (nreverse order) '(sort format)))))))

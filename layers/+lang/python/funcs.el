@@ -547,6 +547,10 @@ to be called for each testrunner. "
 
 
 ;; Utils
+(defun spacemacs//python-setup-sort-imports-on-save ()
+  "Register buffer-local import sorting before formatters on `before-save-hook'."
+  (add-hook 'before-save-hook #'spacemacs//python-sort-imports -10 t))
+
 (defun spacemacs//python-sort-imports ()
   ;; py-isort-before-save checks the major mode as well, however we can prevent
   ;; it from loading the package unnecessarily by doing our own check

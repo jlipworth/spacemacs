@@ -309,7 +309,7 @@
   (use-package py-isort
     :defer t
     :init
-    (add-hook 'before-save-hook 'spacemacs//python-sort-imports)
+    (add-hook 'python-mode-hook #'spacemacs//python-setup-sort-imports-on-save)
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
       "rI" 'py-isort-buffer)))
 
