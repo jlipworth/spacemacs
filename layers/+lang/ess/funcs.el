@@ -42,18 +42,34 @@
 
 (defun spacemacs//ess-bind-keys-for-mode (mode)
   "Bind the keys in MODE."
-  (let ((doc-map (make-sparse-keymap)))
+  (let* ((smap (intern (format "spacemacs-%s-map" mode)))
+         (raw-h (and (boundp smap)
+                     (keymapp (symbol-value smap))
+                     (lookup-key (symbol-value smap) (kbd "h"))))
+         (existing-h (cond
+                      ((keymapp raw-h) raw-h)
+                      ((and (consp raw-h)
+                            (stringp (car raw-h))
+                            (keymapp (cdr raw-h)))
+                       (cdr raw-h))))
+         (doc-map (if (and existing-h (not (eq existing-h ess-doc-map)))
+                      existing-h
+                    (make-sparse-keymap)))
+         (pkg-dev-map (make-sparse-keymap)))
     (set-keymap-parent doc-map ess-doc-map)
+    (set-keymap-parent pkg-dev-map ess-r-package-dev-map)
+    (spacemacs/set-leader-keys-for-major-mode mode
+      "h" doc-map                   ;; help (isolated copy inheriting `ess-doc-map')
+      "d" 'ess-dev-map              ;; debug
+      "D" pkg-dev-map               ;; devtools
+      "E" 'ess-extra-map)           ;; extra
+    ;; Declare prefixes after binding keymaps so `which-key' labels are not
+    ;; overwritten by `define-key'.
     (spacemacs/declare-prefix-for-mode mode "md" "debug")
     (spacemacs/declare-prefix-for-mode mode "mD" "devtools")
     (spacemacs/declare-prefix-for-mode mode "mDc" "check")
     (spacemacs/declare-prefix-for-mode mode "mE" "extra")
-    (spacemacs/declare-prefix-for-mode mode "mh" "help")
-    (spacemacs/set-leader-keys-for-major-mode mode
-      "h" doc-map                   ;; help (isolated copy inheriting `ess-doc-map')
-      "d" 'ess-dev-map              ;; debug
-      "D" 'ess-r-package-dev-map    ;; devtools
-      "E" 'ess-extra-map)))         ;; extra
+    (spacemacs/declare-prefix-for-mode mode "mh" "help")))
 
 
 (defun spacemacs//ess-bind-repl-keys-for-mode (mode)
