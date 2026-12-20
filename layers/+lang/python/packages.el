@@ -99,7 +99,7 @@
   (use-package code-cells
     :defer t
     :commands (code-cells-mode)
-    :init (add-hook 'python-mode-hook 'code-cells-mode)
+    :init (add-hook 'python-mode-hook #'spacemacs//python-maybe-enable-code-cells)
     :config (spacemacs/set-leader-keys-for-minor-mode 'code-cells-mode
               "gB" 'code-cells-backward-cell
               "gF" 'code-cells-forward-cell
@@ -235,7 +235,7 @@
   (add-to-list 'spacemacs--python-pyenv-modes 'python-mode))
 (defun python/init-pyenv-mode ()
   (use-package pyenv-mode
-    :if (executable-find "pyenv")
+    :defer t
     :commands (pyenv-mode-versions)
     :init
     (pcase python-auto-set-local-pyenv-version
@@ -268,7 +268,15 @@
 
 (defun python/init-pip-requirements ()
   (use-package pip-requirements
-    :defer t))
+    :defer t
+    :config
+    ;; Avoid freezing Emacs by downloading and DOM-parsing all of PyPI on
+    ;; mode activation; callers can still invoke `pip-requirements-fetch-packages'
+    ;; directly if desired.
+    (define-advice pip-requirements-mode
+        (:around (orig-fn &rest args) spacemacs//pip-requirements-skip-auto-fetch)
+      (cl-letf (((symbol-function 'pip-requirements-fetch-packages) #'ignore))
+        (apply orig-fn args)))))
 
 (defun python/init-pippel ()
   (use-package pippel
@@ -309,12 +317,22 @@
   (use-package sphinx-doc
     :defer t
     :init
-    (add-hook 'python-mode-hook 'sphinx-doc-mode)
     (spacemacs/declare-prefix-for-mode 'python-mode "mS" "sphinx-doc")
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
       "Se" 'sphinx-doc-mode
       "Sd" 'sphinx-doc)
-    :config (spacemacs|hide-lighter sphinx-doc-mode)))
+    :config
+    (spacemacs|hide-lighter sphinx-doc-mode)
+    ;; `sphinx-doc-mode' only binds C-c M-d and sets `sphinx-doc-python-indent'
+    ;; to an integer (defaulting to `t', which breaks arithmetic if `sphinx-doc'
+    ;; is called without enabling the minor mode).
+    (define-advice sphinx-doc
+        (:before (&rest _) spacemacs//sphinx-doc-ensure-indent)
+      (unless (integerp sphinx-doc-python-indent)
+        (setq-local sphinx-doc-python-indent
+                    (if (bound-and-true-p python-indent-offset)
+                        python-indent-offset
+                      4))))))
 
 (defun python/init-pydoc ()
   (use-package pydoc
@@ -330,7 +348,6 @@
   (use-package pyvenv
     :defer t
     :init
-    (add-hook 'python-mode-hook #'pyvenv-tracking-mode)
     (pcase python-auto-set-local-pyvenv-virtualenv
       ('on-visit
        (dolist (m spacemacs--python-pyvenv-modes)
@@ -344,9 +361,11 @@
         "va" 'pyvenv-activate
         "vd" 'pyvenv-deactivate
         "vw" 'pyvenv-workon))
-    ;; setup shell correctly on environment switch
-    (dolist (func '(pyvenv-activate pyvenv-deactivate))
-      (advice-add func :after 'spacemacs/python-setup-everything))))
+    ;; Setup shell/checkers once on environment switch (`pyvenv-activate'
+    ;; calls `pyvenv-deactivate' internally, so suppress the nested call).
+    (advice-add 'pyvenv-activate :around #'spacemacs//python-around-pyvenv-activate)
+    (advice-add 'pyvenv-activate :after #'spacemacs/python-setup-everything)
+    (advice-add 'pyvenv-deactivate :after #'spacemacs//python-after-pyvenv-deactivate)))
 
 (defun python/init-pylookup ()
   (use-package pylookup
@@ -376,12 +395,10 @@
     :init
     ;; Reuse the generic testing bindings for a consistent UX.
     (spacemacs//bind-python-testing-keys)
-    ;; Make the override robust per-buffer, regardless of load order.
-    (add-hook 'python-mode-local-vars-hook
-              #'spacemacs//python-pytest-set-root-from-setup-cfg)
 
     :config
-    (advice-add #'python-pytest--get-buffer :around #'spacemacs/around-python-pytest--get-buffer)))
+    (advice-add #'python-pytest--get-buffer :around #'spacemacs/around-python-pytest--get-buffer)
+    (advice-add #'python-pytest--project-root :around #'spacemacs/around-python-pytest--project-root)))
 
 (defun python/init-python ()
   (use-package python
@@ -399,6 +416,16 @@
     ;; add support for `ahs-range-beginning-of-defun' for python-mode
     (with-eval-after-load 'auto-highlight-symbol
       (add-to-list 'ahs-plugin-bod-modes 'python-mode))
+
+    ;; Highlight breakpoint lines via font-lock once instead of running 4x
+    ;; `highlight-lines-matching-regexp' (`hi-lock') per buffer open.
+    (font-lock-add-keywords
+     'python-mode
+     '(("^.*\\(?:breakpoint()\\|import \\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\|\\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\.set_trace()\\|trepan\\.api\\.debug()\\).*$"
+        0 'font-lock-warning-face t)))
+
+    ;; make C-j work the same way as RET
+    (define-key python-mode-map (kbd "C-j") 'newline-and-indent)
 
     (spacemacs/declare-prefix-for-mode 'python-mode "mc" "execute")
     (spacemacs/declare-prefix-for-mode 'python-mode "md" "debug")
@@ -471,10 +498,11 @@
         (set-default-toplevel-value x (symbol-value x))))))
 
 (defun python/post-init-semantic ()
-  (when (configuration-layer/package-used-p 'anaconda-mode)
-    (add-hook 'python-mode-hook
-              'spacemacs//disable-semantic-idle-summary-mode t))
-  (add-hook 'python-mode-hook 'semantic-mode))
+  (unless (memq python-backend '(lsp eglot))
+    (when (configuration-layer/package-used-p 'anaconda-mode)
+      (add-hook 'python-mode-hook
+                'spacemacs//disable-semantic-idle-summary-mode t))
+    (add-hook 'python-mode-hook 'semantic-mode)))
 
 (defun python/pre-init-smartparens ()
   (spacemacs|use-package-add-hook smartparens
