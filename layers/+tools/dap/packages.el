@@ -50,11 +50,8 @@
                dap-step-in
                dap-step-out
                dap-switch-session
+               dap-switch-stack-frame
                dap-switch-thread)
-    :hook ((dap-ui-sessions-mode . evil-evilified-state)
-           (dap-ui-breakpoints-ui-list-mode . evil-evilified-state)
-           (dap-ui-locals-mode . evil-evilified-state)
-           (dap-ui-inspect-mode . evil-evilified-state))
     :init
     (autoload 'dap-ui-breakpoints "dap-ui" nil t)
     (autoload 'dap-ui-expressions-add "dap-ui" nil t)
@@ -100,22 +97,17 @@
                      "dee" #'dap-eval
                      "der" #'dap-eval-region
                      "det" #'dap-eval-thing-at-point
-                     "det" #'dap-ui-expressions-add
-                     ;; inspect
-                     "dIi" #'dap-ui-inspect
-                     "dIr" #'dap-ui-inspect-region
-                     "dIt" #'dap-ui-inspect-thing-at-point
+                     "dea" #'dap-ui-expressions-add
                      ;; stepping
                      "dc"  #'dap-continue
                      "di"  #'dap-step-in
                      "do"  #'dap-step-out
                      "dr"  #'dap-restart-frame
                      "ds"  #'dap-next
-                     "dv"  #'dap-ui-inspect-thing-at-point
                      ;; switching
                      "dSs" #'dap-switch-session
                      "dSt" #'dap-switch-thread
-                     "dSf" #'dap-switch-frame
+                     "dSf" #'dap-switch-stack-frame
                      ;; toggles
                      "dTm" 'spacemacs/toggle-dap-mouse
                      ;; windows
@@ -127,7 +119,6 @@
                       "db" "breakpoints"
                       "dd" "debugging"
                       "de" "eval"
-                      "dI" "inspect"
                       "dS" "switch"
                       "dT" "toggles"
                       "dw" "debug windows")))
@@ -158,6 +149,11 @@
           ;; Set bindings
           (apply #'spacemacs/set-leader-keys-for-major-mode mode bindings))))
     :config
+    (when (fboundp 'evil-evilified-state)
+      (dolist (hook '(dap-ui-sessions-mode-hook
+                      dap-ui-breakpoints-ui-list-mode-hook
+                      dap-ui-locals-mode-hook))
+        (add-hook hook #'evil-evilified-state)))
     (dap-mode 1)
     (dap-ui-mode 1)
     (when dap-enable-mouse-support
