@@ -31,6 +31,15 @@ follow that idiom rather than inventing a new approach — a one-off pattern is
 harder to maintain and to upstream. When unsure whether a change is justified, it
 usually isn't. Keep each fix to one atomic commit with an `Upstream: …#NNNNN` ref.
 
+## Performance & optimization workflow
+
+When auditing or optimizing a layer or subsystem:
+
+1. **Spacemacs first, dependencies second** — exhaust Spacemacs-side fixes (Track A: deferral, hook hygiene, redundant backends/subprocesses, dead code) before moving up to external ELPA packages (Track B: upstream PRs + temporary `.forks/forks.json` pins only for significant savings).
+2. **Isolated before/after benchmarks required** — record reproducible baseline and post-fix timings (median/p95 across multi-trial hot-path and fresh-process cold-load runs in an isolated runtime per `AGENTS.md`).
+3. **Atomic, upstream-shaped commits** — one topic per commit with focused isolated ERT tests, structured so each commit can be cherry-picked cleanly onto `syl20bnr/develop` (see `submitting-an-upstream-pr` skill; strip AI attribution upstream).
+4. **Tracking issues required** — open a tracking issue on `jlipworth/spacemacs` with baseline benchmarks, Track A/Track B checklists, and upstreaming notes, and reference it (`Refs #NN`) in each commit.
+
 Worked example — lsp keybindings: the lsp layer reserves these major-mode
 (`SPC m`) prefixes (see `layers/+tools/lsp/README.org`): `a` actions, `=` format,
 `g`/`G` goto/peek, `F` folder, `h` help, `b` backend, `r` refactor, `T` toggle,
