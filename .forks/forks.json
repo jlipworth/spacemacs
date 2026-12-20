@@ -12,6 +12,12 @@
       "upstream": "Fuco1/smartparens",
       "upstreamBranch": "master",
       "files": ["layers/+spacemacs/spacemacs-editing/packages.el"]
+    },
+    {
+      "fork": "jlipworth/company-reftex",
+      "upstream": "TheBB/company-reftex",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/latex/packages.el"]
     }
   ]
 }
