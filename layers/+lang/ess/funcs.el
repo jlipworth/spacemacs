@@ -32,7 +32,9 @@
 (defun spacemacs//ess-setup-r-lsp ()
   "Setup LSP backend."
   (if (configuration-layer/layer-used-p 'lsp)
-      (lsp-deferred)
+      (progn
+        (remove-hook 'eldoc-documentation-functions #'ess-r-eldoc-function t)
+        (lsp-deferred))
     (message "`lsp' layer is not installed, please add `lsp' layer to your dotfile.")))
 
 

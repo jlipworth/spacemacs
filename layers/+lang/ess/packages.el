@@ -47,7 +47,15 @@
       :modes ess-r-mode)))
 
 (defun ess/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'ess-r-mode))
+  ;; ESS enables `flymake-mode' in `ess-r-mode-hook' before
+  ;; `global-flycheck-mode' or `lsp-deferred' runs, leaving duplicate
+  ;; `ess-r-flymake' R subprocesses running alongside flycheck/LSP.
+  (setq ess-use-flymake nil)
+  ;; Under LSP, `lsp-diagnostics-flycheck-enable' enables `flycheck-mode'
+  ;; once attached; adding `ess-r-mode' to `flycheck-global-modes' eagerly
+  ;; runs `flycheck-r-has-lintr' synchronously before `lsp-deferred' attaches.
+  (unless (eq ess-r-backend 'lsp)
+    (spacemacs/enable-flycheck 'ess-r-mode)))
 
 (defun ess/init-ess ()
   (use-package ess
@@ -64,7 +72,7 @@
 
     (spacemacs/register-repl 'ess-r-mode #'spacemacs/ess-start-repl "ess")
 
-    (add-hook 'ess-r-mode-hook #'spacemacs//ess-may-setup-r-lsp)
+    (add-hook 'ess-r-mode-local-vars-hook #'spacemacs//ess-may-setup-r-lsp)
     (add-hook 'inferior-ess-mode-hook
               'spacemacs//ess-fix-read-only-inferior-ess-mode)
 
