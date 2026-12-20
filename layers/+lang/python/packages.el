@@ -311,15 +311,12 @@
 
 (defun python/init-py-isort ()
   (use-package py-isort
-    :defer t
-    :init
-    (add-hook 'python-mode-hook #'spacemacs//python-setup-sort-imports-on-save)
-    (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      "rI" #'spacemacs/python-sort-imports-buffer)))
+    :defer t))
 
 (defun python/init-sphinx-doc ()
   (use-package sphinx-doc
     :defer t
+    :commands (sphinx-doc sphinx-doc-mode)
     :init
     (spacemacs/declare-prefix-for-mode 'python-mode "mS" "sphinx-doc")
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
@@ -352,6 +349,9 @@
   (use-package pyvenv
     :defer t
     :init
+    (dolist (m spacemacs--python-pyvenv-modes)
+      (add-hook (intern (format "%s-local-vars-hook" m))
+                #'spacemacs//pyvenv-maybe-enable-tracking))
     (pcase python-auto-set-local-pyvenv-virtualenv
       ('on-visit
        (dolist (m spacemacs--python-pyvenv-modes)
@@ -421,17 +421,17 @@
     (spacemacs//python-lsp-set-up-format-on-save)
     (add-hook 'python-mode-local-vars-hook 'spacemacs//python-setup-backend)
     (add-hook 'python-mode-hook 'spacemacs//python-default)
+    (add-hook 'python-mode-hook #'spacemacs//python-setup-sort-imports-on-save)
     :config
     ;; add support for `ahs-range-beginning-of-defun' for python-mode
     (with-eval-after-load 'auto-highlight-symbol
       (add-to-list 'ahs-plugin-bod-modes 'python-mode))
 
-    ;; Highlight breakpoint lines via font-lock once instead of running 4x
-    ;; `highlight-lines-matching-regexp' (`hi-lock') per buffer open.
+    ;; Highlight breakpoint lines via font-lock once using an unanchored
+    ;; matcher instead of running 4x `highlight-lines-matching-regexp' per open.
     (font-lock-add-keywords
      'python-mode
-     '(("^.*\\(?:breakpoint()\\|import \\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\|\\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\.set_trace()\\|trepan\\.api\\.debug()\\).*$"
-        0 'font-lock-warning-face t)))
+     '((spacemacs//python-match-breakpoint-line 0 'font-lock-warning-face t)))
 
     ;; make C-j work the same way as RET
     (define-key python-mode-map (kbd "C-j") 'newline-and-indent)
@@ -451,6 +451,7 @@
       "cC" 'spacemacs/python-execute-file-focus
       "dt" 'spacemacs/python-toggle-breakpoint
       "gb" 'xref-go-back
+      "rI" #'spacemacs/python-sort-imports-buffer
       (if (eq python-backend 'eglot) "rU" "ri")
       'spacemacs/python-remove-unused-imports
       "sB" 'spacemacs/python-shell-send-buffer-switch
@@ -531,7 +532,7 @@
   (spacemacs|use-package-add-hook xcscope
     :post-init
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      (if (memq python-backend '(lsp eglot)) "gc" "gi")
+      (if (memq python-backend '(lsp eglot)) "gI" "gi")
       'cscope/run-pycscope)))
 
 (defun python/init-yapfify ()
@@ -554,7 +555,7 @@
       :program ruff-format-command
       :args (list "check" "--select" "I" "--fix" "--quiet"
                   "--stdin-filename" (or (buffer-file-name) input-file) "-")
-      :lighter " RuffSort"
+      :mode nil
       :group 'ruff-format)))
 
 (defun python/init-lsp-pyright ()

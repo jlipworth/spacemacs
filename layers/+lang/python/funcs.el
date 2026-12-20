@@ -131,13 +131,26 @@
 
   (setq-local comment-inline-offset 2))
 
+(defconst spacemacs--python-breakpoint-regexp
+  "\\<\\(?:breakpoint()\\|import \\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\|\\(?:pdb\\|ipdb\\|pudb\\|wdb\\)\\.set_trace()\\|trepan\\.api\\.debug()\\)"
+  "Regexp matching Python debugger breakpoint statements.")
+
+(defun spacemacs//python-match-breakpoint-line (limit)
+  "Font-lock matcher highlighting full lines containing a breakpoint up to LIMIT."
+  (when (re-search-forward spacemacs--python-breakpoint-regexp limit t)
+    (let ((beg (line-beginning-position))
+          (end (line-end-position)))
+      (set-match-data (list beg end))
+      (goto-char end)
+      t)))
+
 (defun spacemacs//python-maybe-enable-code-cells ()
   "Enable `code-cells-mode' only if the buffer contains cell markers."
   (save-excursion
     (save-restriction
       (widen)
       (goto-char (point-min))
-      (when (re-search-forward "^#\\s-*\\(?:%%\\|In\\[[0-9 ]*\\]:\\)"
+      (when (re-search-forward "^#+\\s-*\\(?:%%\\|In\\[[0-9 ]*\\]:\\)"
                                (min (point-max) 5000) t)
         (code-cells-mode 1)))))
 
@@ -256,6 +269,9 @@ Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
 (defvar spacemacs--python-pyvenv-activating nil
   "Non-nil while `pyvenv-activate' is running to suppress nested deactivate advice.")
 
+(defvar spacemacs--python-pyvenv-tracking-initialized nil
+  "Non-nil once Spacemacs has lazily enabled `pyvenv-tracking-mode'.")
+
 (defun spacemacs//python-around-pyvenv-activate (orig-fn &rest args)
   "Suppress redundant deactivate setup while `pyvenv-activate' runs."
   (let ((spacemacs--python-pyvenv-activating t))
@@ -266,10 +282,23 @@ Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
   (unless spacemacs--python-pyvenv-activating
     (spacemacs/python-setup-everything)))
 
+(defun spacemacs//pyvenv-maybe-enable-tracking ()
+  "Lazily enable `pyvenv-tracking-mode' when a buffer sets a local virtualenv."
+  (when (or (bound-and-true-p pyvenv-activate)
+            (bound-and-true-p pyvenv-workon))
+    (unless spacemacs--python-pyvenv-tracking-initialized
+      (setq spacemacs--python-pyvenv-tracking-initialized t)
+      (unless (bound-and-true-p pyvenv-tracking-mode)
+        (pyvenv-tracking-mode 1)))
+    (when (and (bound-and-true-p pyvenv-tracking-mode)
+               (fboundp 'pyvenv-track-virtualenv))
+      (pyvenv-track-virtualenv))))
+
 (defun spacemacs//pyenv-mode-set-local-version ()
   "Set pyenv version from \".python-version\" by looking in parent directories."
   (interactive)
-  (when-let* ((root-path (locate-dominating-file default-directory
+  (when-let* (((not (file-remote-p default-directory)))
+              (root-path (locate-dominating-file default-directory
                                                  ".python-version"))
               ((executable-find "pyenv"))
               (file-path (expand-file-name ".python-version" root-path))
@@ -279,12 +308,14 @@ Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
                  (nth 0 (split-string (buffer-substring-no-properties
                                        (line-beginning-position)
                                        (line-end-position)))))))
-    (unless (and (fboundp 'pyenv-mode-version)
-                 (equal version (pyenv-mode-version)))
-      (cond ((member version (pyenv-mode-versions))
-             (pyenv-mode-set version))
-            (t (message "pyenv: version `%s' is not installed (set by %s)"
-                        version file-path))))))
+    (let ((current-ver (or (and (fboundp 'pyenv-mode-version)
+                                (pyenv-mode-version))
+                           (getenv "PYENV_VERSION"))))
+      (unless (equal version current-ver)
+        (cond ((member version (pyenv-mode-versions))
+               (pyenv-mode-set version))
+              (t (message "pyenv: version `%s' is not installed (set by %s)"
+                          version file-path)))))))
 
 (defun spacemacs//pyvenv-mode-set-local-virtualenv ()
   "Set pyvenv virtualenv from \".venv\" by looking in parent directories.
@@ -292,7 +323,8 @@ Handle \".venv\" being a virtualenv directory or a file specifying either
 absolute or relative virtualenv path. Relative path is checked relative to
 location of \".venv\" file, then relative to pyvenv-workon-home()."
   (interactive)
-  (when-let* ((root-path (locate-dominating-file default-directory ".venv"))
+  (when-let* (((not (file-remote-p default-directory)))
+              (root-path (locate-dominating-file default-directory ".venv"))
               (file-path (expand-file-name ".venv" root-path)))
     (cond ((file-directory-p file-path)
            (unless (equal (file-name-as-directory file-path)
@@ -300,14 +332,13 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
              (pyvenv-activate file-path))
            (setq-local pyvenv-activate file-path))
           (t (let* ((virtualenv-path-in-file
-                     (with-temp-buffer
-                       (insert-file-contents-literally file-path)
-                       (buffer-substring-no-properties (line-beginning-position)
-                                                       (line-end-position))))
+                     (string-trim
+                      (with-temp-buffer
+                        (insert-file-contents-literally file-path)
+                        (buffer-substring-no-properties (line-beginning-position)
+                                                        (line-end-position)))))
                     (virtualenv-abs-path
-                     (if (file-name-absolute-p virtualenv-path-in-file)
-                         virtualenv-path-in-file
-                       (format "%s/%s" root-path virtualenv-path-in-file))))
+                     (expand-file-name virtualenv-path-in-file root-path)))
                (cond ((file-directory-p virtualenv-abs-path)
                       (unless (equal (file-name-as-directory virtualenv-abs-path)
                                      (bound-and-true-p pyvenv-virtual-env))
@@ -318,8 +349,7 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
                                      (bound-and-true-p pyvenv-virtual-env-name))
                         (pyvenv-workon virtualenv-path-in-file))
                       (setq-local pyvenv-workon virtualenv-path-in-file))))))
-    (unless (bound-and-true-p pyvenv-tracking-mode)
-      (pyvenv-tracking-mode 1))))
+    (spacemacs//pyvenv-maybe-enable-tracking)))
 
 
 ;; Tests
@@ -550,24 +580,27 @@ to be called for each testrunner. "
   "Register buffer-local import sorting before formatters on `before-save-hook'."
   (add-hook 'before-save-hook #'spacemacs//python-sort-imports -10 t))
 
+(defun spacemacs//python-use-ruff-sort-imports-p ()
+  "Return non-nil when Ruff should be used to sort Python imports."
+  (and (eq python-formatter 'ruff)
+       (configuration-layer/package-used-p 'ruff-format)))
+
 (defun spacemacs/python-sort-imports-buffer ()
   "Sort imports in the current Python buffer.
 Uses Ruff (`ruff check --select I --fix') when `python-formatter' is `ruff',
 otherwise falls back to `py-isort-buffer'."
   (interactive)
-  (if (and (eq python-formatter 'ruff)
-           (configuration-layer/package-used-p 'ruff-format))
+  (if (spacemacs//python-use-ruff-sort-imports-p)
       (progn
         (require 'ruff-format)
-        (spacemacs/python-ruff-sort-imports-buffer))
+        (call-interactively #'spacemacs/python-ruff-sort-imports-buffer))
     (py-isort-buffer)))
 
 (defun spacemacs//python-sort-imports ()
   ;; Check major mode here to avoid loading the sorter unnecessarily.
   (when (and python-sort-imports-on-save
              (derived-mode-p 'python-mode))
-    (if (and (eq python-formatter 'ruff)
-             (configuration-layer/package-used-p 'ruff-format))
+    (if (spacemacs//python-use-ruff-sort-imports-p)
         (progn
           (require 'ruff-format)
           (spacemacs/python-ruff-sort-imports-buffer))
