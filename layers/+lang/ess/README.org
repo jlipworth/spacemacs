@@ -57,12 +57,15 @@ It requires installing the external server via:
   install.packages('languageserver')
 #+END_SRC
 
-Enable the =lsp= layer to activate this backend as well as setting the layer
-variable =ess-r-backend=:
+When the =lsp= layer is enabled, =ess-r-backend= defaults to ='lsp=. Setting
+=ess-r-backend= explicitly to ='lsp= also enables the =lsp= layer automatically:
 
 #+BEGIN_SRC elisp
   (ess :variables ess-r-backend 'lsp)
 #+END_SRC
+
+To opt out and use the built-in ESS backend instead (or per-project via
+=.dir-locals.el=), set =ess-r-backend= to ='ess=.
 
 * Options
 Use a key binding to insert =<-=:
@@ -95,26 +98,25 @@ Send code to inferior process with these commands:
 | ~SPC m s Q~ | quit REPL                                            |
 | ~SPC m s r~ | send region and keep code buffer focused             |
 | ~SPC m s R~ | send region and focus REPL                           |
+| ~C-j~       | next item in REPL history (Vim editing style)        |
+| ~C-k~       | previous item in REPL history (Vim editing style)    |
 
 ** Help
 Get help and helpers for inspecting objects at point are available in R buffers only.
 
-| Key binding | Description                                                    |
-|-------------+----------------------------------------------------------------|
-| ~SPC m h a~ | help apropos                                                   |
-| ~SPC m h d~ | display help on object                                         |
-| ~SPC m h e~ | describe object                                                |
-| ~SPC m h h~ | display help on object                                         |
-| ~SPC m h i~ | display index for package                                      |
-| ~SPC m h m~ | manual lookup                                                  |
-| ~SPC m h o~ | display demos                                                  |
-| ~SPC m h p~ | view data under point using [ess-R-data-view][ess-R-data-view] |
-| ~SPC m h r~ | lookup reference                                               |
-| ~SPC m h t~ | view table using [ess-R-data-view][ess-R-data-view]            |
-| ~SPC m h v~ | display vignettes                                              |
-| ~SPC m h w~ | help web search                                                |
-| ~C-j~       | next item in REPL history                                      |
-| ~C-k~       | previous item in REPL history                                  |
+| Key binding | Description                                                                                      |
+|-------------+--------------------------------------------------------------------------------------------------|
+| ~SPC m h a~ | help apropos                                                                                     |
+| ~SPC m h d~ | display help on object                                                                           |
+| ~SPC m h e~ | describe object                                                                                  |
+| ~SPC m h h~ | display help on object (or =lsp-describe-thing-at-point= under LSP)                              |
+| ~SPC m h i~ | display index for package                                                                        |
+| ~SPC m h m~ | manual lookup                                                                                    |
+| ~SPC m h o~ | display demos                                                                                    |
+| ~SPC m h p~ | view data under point using [[https://github.com/myuhe/ess-R-data-view.el][ess-R-data-view]]                                        |
+| ~SPC m h t~ | view table using [[https://github.com/myuhe/ess-R-data-view.el][ess-R-data-view]]                                                   |
+| ~SPC m h v~ | display vignettes                                                                                |
+| ~SPC m h w~ | help web search                                                                                  |
 
 ** More interaction with the REPL
 Helpers that provide further interaction with the REPL.
@@ -139,11 +141,10 @@ Interaction with the =R= =devtools= package.
 |---------------+------------------------------------------|
 | ~SPC m D TAB~ | interface for =devtools::install()=      |
 | ~SPC m D a~   | ask for a devtools command and runs it   |
-| ~SPC m D c~   | interface for =devtools::check()=        |
+| ~SPC m D c~   | check submenu (=c= check, =w= winbuilder, =h= rhub) |
 | ~SPC m D d~   | interface for =devtools::document()=     |
 | ~SPC m D i~   | interface for =devtools::install()=      |
 | ~SPC m D l~   | interface for =devtools::load_all()=     |
-| ~SPC m D r~   | interface for =devtools::revdep_check()= |
 | ~SPC m D s~   | set a package for ESS r-package commands |
 | ~SPC m D t~   | interface for =devtools::tests()=        |
 | ~SPC m D u~   | interface for =devtools::unload()=       |
@@ -163,12 +164,12 @@ Tools for debugging
 | ~SPC m d i~  | jump to point where the last debugger or traceback event occurred |
 | ~SPC m d k~  | kill breakpoint                                                   |
 | ~SPC m d K~  | kill all breakpoints in buffer                                    |
-| ~SPC m d l~  | Set breakpoint logger                                             |
+| ~SPC m d l~  | load package (=ess-r-devtools-load-package=)                      |
+| ~SPC m d L~  | set breakpoint logger                                             |
 | ~SPC m d n~  | go to next breakpoint                                             |
-| ~SPC m d N~  | go to previous breakpoint                                         |
 | ~SPC m d p~  | go to previous breakpoint                                         |
 | ~SPC m d o~  | toggle breakpoint state                                           |
 | ~SPC m d s~  | set environment for evaluation                                    |
-| ~SPC m d t~  | toggle tracebug                                                   |
+| ~SPC m d T~  | toggle tracebug                                                   |
 | ~SPC m d u~  | unflag function for debug                                         |
 | ~SPC m d w~  | trigger ESS watch mode                                            |

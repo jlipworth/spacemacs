@@ -1,4 +1,4 @@
-;;; packages.el --- ESS (R) Layer packages File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; packages.el --- ESS (R) Layer packages File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -101,7 +101,9 @@
     :post-config
     (dolist (f '(ess-eval-buffer-and-go
                  ess-eval-function-and-go
-                 ess-eval-line-and-go))
+                 ess-eval-line-and-go
+                 ess-eval-region-and-go
+                 ess-switch-to-inferior-or-script-buffer))
       (add-to-list 'golden-ratio-extra-commands f))))
 
 (defun ess/pre-init-org ()

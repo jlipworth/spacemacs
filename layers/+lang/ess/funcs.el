@@ -1,4 +1,4 @@
-;;; funcs.el --- ESS Layer functions File  -*- lexical-binding: nil; -*-
+;;; funcs.el --- ESS Layer functions File  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -63,7 +63,7 @@
 ;; Key Bindings
 
 (defun spacemacs//ess-bind-keys-for-mode (mode)
-  "Bind the keys in MODE."
+  "Bind shared ESS help and extra keys in MODE."
   (let* ((smap (intern (format "spacemacs-%s-map" mode)))
          (raw-h (and (boundp smap)
                      (keymapp (symbol-value smap))
@@ -76,20 +76,13 @@
                        (cdr raw-h))))
          (doc-map (if (and existing-h (not (eq existing-h ess-doc-map)))
                       existing-h
-                    (make-sparse-keymap)))
-         (pkg-dev-map (make-sparse-keymap)))
+                    (make-sparse-keymap))))
     (set-keymap-parent doc-map ess-doc-map)
-    (set-keymap-parent pkg-dev-map ess-r-package-dev-map)
     (spacemacs/set-leader-keys-for-major-mode mode
       "h" doc-map                   ;; help (isolated copy inheriting `ess-doc-map')
-      "d" 'ess-dev-map              ;; debug
-      "D" pkg-dev-map               ;; devtools
       "E" 'ess-extra-map)           ;; extra
     ;; Declare prefixes after binding keymaps so `which-key' labels are not
     ;; overwritten by `define-key'.
-    (spacemacs/declare-prefix-for-mode mode "md" "debug")
-    (spacemacs/declare-prefix-for-mode mode "mD" "devtools")
-    (spacemacs/declare-prefix-for-mode mode "mDc" "check")
     (spacemacs/declare-prefix-for-mode mode "mE" "extra")
     (spacemacs/declare-prefix-for-mode mode "mh" "help")))
 
@@ -125,17 +118,29 @@
     (define-key inferior-ess-r-mode-map ess-assign-key #'ess-insert-assign))
 
   (spacemacs//ess-bind-keys-for-mode 'ess-r-mode)
+  (let ((pkg-dev-map (make-sparse-keymap)))
+    (set-keymap-parent pkg-dev-map ess-r-package-dev-map)
+    (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
+      "d" 'ess-dev-map              ;; debug
+      "D" pkg-dev-map)              ;; devtools
+    (spacemacs/declare-prefix-for-mode 'ess-r-mode "md" "debug")
+    (spacemacs/declare-prefix-for-mode 'ess-r-mode "mD" "devtools")
+    (spacemacs/declare-prefix-for-mode 'ess-r-mode "mDc" "check"))
   (spacemacs//ess-bind-repl-keys-for-mode 'ess-r-mode))
 
 (defun spacemacs/ess-bind-keys-for-inferior ()
-  (define-key inferior-ess-mode-map (kbd "C-j") #'comint-next-input)
-  (define-key inferior-ess-mode-map (kbd "C-k") #'comint-previous-input)
+  (when (eq (bound-and-true-p dotspacemacs-editing-style) 'vim)
+    (define-key inferior-ess-mode-map (kbd "C-j") #'comint-next-input)
+    (define-key inferior-ess-mode-map (kbd "C-k") #'comint-previous-input))
 
-  (dolist (mode '(inferior-ess-mode inferior-ess-r-mode))
+  (spacemacs/declare-prefix-for-mode 'inferior-ess-r-mode "mh" "help")
+  (dolist (mode '(inferior-ess-mode inferior-ess-r-mode inferior-ess-julia-mode))
     (spacemacs/declare-prefix-for-mode mode "ms" "repl")
     (spacemacs/set-leader-keys-for-major-mode mode
       ","  #'ess-smart-comma
-      "ss" #'ess-switch-to-inferior-or-script-buffer)))
+      "ss" #'ess-switch-to-inferior-or-script-buffer
+      "sS" #'ess-switch-process
+      "sQ" #'ess-quit)))
 
 
 ;; REPL
