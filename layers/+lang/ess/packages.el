@@ -25,7 +25,15 @@
   '(
     company
     flycheck
-    ess
+    (ess :location (recipe
+                    :fetcher github
+                    :repo "jlipworth/ESS"
+                    :commit "46714273419420ddda2f52ca97b57538c3958854"
+                    :files ("lisp/*.el"
+                            "doc/ess.texi"
+                            ("etc" "etc/*")
+                            ("obsolete" "lisp/obsolete/*")
+                            (:exclude "etc/other"))))
     ess-R-data-view
     golden-ratio
     org))
