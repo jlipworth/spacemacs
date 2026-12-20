@@ -60,7 +60,20 @@
       ;; Global keys and autoloads are registered immediately.
       (should global-keys)
       (should (autoloadp (symbol-function 'dap-breakpoint-toggle)))
+      (should (autoloadp (symbol-function 'dap-switch-stack-frame)))
       (should (autoloadp (symbol-function 'dap-ui-breakpoints)))
+      (should (autoloadp (symbol-function 'dap-ui-expressions-add)))
+      ;; `evil-evilified-state' must NOT be autoloaded from `dap-mode'.
+      (should-not (fboundp 'evil-evilified-state))
+      ;; No duplicate `"det"` and no removed `dap-ui-inspect*` / `dap-switch-frame`.
+      (let* ((flat (car global-keys))
+             (pairs (cl-loop for (k v) on flat by #'cddr collect (cons k v))))
+        (should (= 1 (cl-count "det" pairs :key #'car :test #'equal)))
+        (should (eq (cdr (assoc "det" pairs)) #'dap-eval-thing-at-point))
+        (should (eq (cdr (assoc "dea" pairs)) #'dap-ui-expressions-add))
+        (should (eq (cdr (assoc "dSf" pairs)) #'dap-switch-stack-frame))
+        (should-not (assoc "dIi" pairs))
+        (should-not (assoc "dv" pairs)))
       ;; Loading `lsp-mode' registers major-mode DAP keys WITHOUT loading `dap-mode'/`dap-ui'.
       (let ((fake-lsp (expand-file-name "lsp-mode.el" temporary-file-directory)))
         (with-temp-file fake-lsp (insert "(provide 'lsp-mode)\n"))
