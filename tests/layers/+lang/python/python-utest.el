@@ -213,7 +213,8 @@
       (require 'python)
       (setq before-save-hook nil
             python-mode-hook nil)
-      (python/init-py-isort)
+      ;; Registered by `python/init-python' even if `py-isort' is excluded.
+      (python/init-python)
       ;; Global `before-save-hook' must remain untouched.
       (should-not (memq 'spacemacs//python-sort-imports before-save-hook))
       (should (memq #'spacemacs//python-setup-sort-imports-on-save python-mode-hook))
@@ -304,3 +305,73 @@
         (load fake-dap nil t)
         (should (featurep 'dap-mode))
         (should (featurep 'dap-python))))))
+
+(ert-deftest python-sweep-regressions-fixed ()
+  (python-test--run-isolated
+   `(progn
+      ;; 1. `sphinx-doc' is autoloaded by `python/init-sphinx-doc'.
+      (python/init-sphinx-doc)
+      (should (autoloadp (symbol-function 'sphinx-doc)))
+      ;; 2. `code-cells' matches multi-hash `## %%' markers too.
+      (let ((enabled nil))
+        (cl-letf (((symbol-function 'code-cells-mode)
+                   (lambda (&rest _) (setq enabled t))))
+          (with-temp-buffer
+            (insert "## %%\nx = 1\n")
+            (spacemacs//python-maybe-enable-code-cells)
+            (should enabled))))
+      ;; 3. Breakpoint matcher highlights full breakpoint lines without matching normal lines.
+      (with-temp-buffer
+        (insert "def ok():\n    return 1\n    breakpoint()\n    pdb.set_trace()\n")
+        (goto-char (point-min))
+        (should (spacemacs//python-match-breakpoint-line (point-max)))
+        (should (equal (match-string 0) "    breakpoint()"))
+        (should (spacemacs//python-match-breakpoint-line (point-max)))
+        (should (equal (match-string 0) "    pdb.set_trace()"))
+        (should-not (spacemacs//python-match-breakpoint-line (point-max))))
+      ;; 4. `pyvenv' `.dir-locals.el' triggers tracking lazily (once) and `.venv' file paths expand cleanly.
+      (defvar pyvenv-tracking-mode nil)
+      (defvar pyvenv-virtual-env nil)
+      (let* ((proj (make-temp-file "pyvenv-file-proj-" t))
+             (real-venv (expand-file-name "envs/myenv" proj))
+             (activations 0)
+             (tracking-calls 0)
+             (track-runs 0))
+        (make-directory real-venv t)
+        (write-region "envs/myenv\n" nil (expand-file-name ".venv" proj))
+        (unwind-protect
+            (cl-letf (((symbol-function 'pyvenv-tracking-mode)
+                       (lambda (&optional arg)
+                         (cl-incf tracking-calls)
+                         (setq pyvenv-tracking-mode (not (eql arg -1)))))
+                      ((symbol-function 'pyvenv-track-virtualenv)
+                       (lambda () (cl-incf track-runs)))
+                      ((symbol-function 'pyvenv-activate)
+                       (lambda (dir)
+                         (cl-incf activations)
+                         (setq pyvenv-virtual-env (file-name-as-directory (expand-file-name dir))))))
+              ;; Simulate `.dir-locals.el' setting `pyvenv-workon' without `.venv'.
+              (with-temp-buffer
+                (setq-local pyvenv-workon "myworkon")
+                (spacemacs//pyvenv-maybe-enable-tracking)
+                (should (= tracking-calls 1))
+                (should (= track-runs 1)))
+              ;; Manual opt-out is respected on subsequent visits.
+              (setq pyvenv-tracking-mode nil)
+              (with-temp-buffer
+                (setq default-directory (file-name-as-directory proj))
+                (spacemacs//pyvenv-mode-set-local-virtualenv)
+                (should (= activations 1))
+                (should (= tracking-calls 1))
+                (should (equal pyvenv-activate (expand-file-name real-venv)))
+                ;; Second visit with relative `.venv' file short-circuits cleanly!
+                (spacemacs//pyvenv-mode-set-local-virtualenv)
+                (should (= activations 1))))
+          (delete-directory proj t)))
+      ;; 5. Ruff import sorter uses `:mode nil' (no unused minor mode created).
+      (cl-letf (((symbol-function 'configuration-layer/package-used-p)
+                 (lambda (pkg) (eq pkg 'ruff-format))))
+        (setq python-formatter 'ruff)
+        (python/init-ruff-format)
+        (require 'ruff-format)
+        (should-not (fboundp 'spacemacs/python-ruff-sort-imports-on-save-mode))))))
