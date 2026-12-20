@@ -1,4 +1,4 @@
-;;; funcs.el --- ipython-notebook Layer function File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; funcs.el --- ipython-notebook Layer function File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -21,17 +21,16 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(defun spacemacs/ein-company (command &optional arg &rest ignore)
+(defun spacemacs/ein-company (command &optional _arg &rest _ignore)
   (interactive (list 'interactive))
   (pcase command
-    (`interactive (company-begin-backend 'company-ein))
+    (`interactive (company-begin-backend 'spacemacs/ein-company))
     (`prefix
      (and (bound-and-true-p ein:notebook-mode)
           (company-grab-symbol-cons "\\.\\|->\\|::" 2)))
     (`candidates
-     (lexical-let ((kernel (ein:get-kernel-or-error))
-                   (arg arg)
-                   (col (current-column)))
+     (let ((kernel (ein:get-kernel-or-error))
+           (col (current-column)))
        (cons :async
              (lambda (cb)
                (ein:kernel-complete
@@ -42,7 +41,7 @@
                       (list #'spacemacs//ein-company-callback cb))
                 nil)))))))
 
-(defun spacemacs//ein-company-callback (args content metadata)
+(defun spacemacs//ein-company-callback (args content _metadata)
   (let ((matches (append (plist-get content :matches) nil)))
     (condition-case err
         (progn

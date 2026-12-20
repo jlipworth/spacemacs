@@ -25,6 +25,8 @@
 
 (defun ipython-notebook/init-ein ()
   (use-package ein
+    :defer t
+    :commands (ein:login ein:run ein:stop)
     :init
     (spacemacs/set-leader-keys "atil" 'ein:login
       "atir" 'ein:run
