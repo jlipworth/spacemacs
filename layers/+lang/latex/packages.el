@@ -30,7 +30,11 @@
     math-symbol-lists
     (company-math :requires company math-symbol-lists)
     (company-auctex :requires company)
-    (company-reftex :requires company)
+    (company-reftex :location (recipe
+                               :fetcher github
+                               :repo "jlipworth/company-reftex"
+                               :commit "8ddf78a8b4d215483671d2b1c8d194e220859030")
+                    :requires company)
     evil-matchit
     evil-tex
     flycheck
