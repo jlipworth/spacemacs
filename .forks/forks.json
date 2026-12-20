@@ -5,37 +5,55 @@
       "fork": "jlipworth/powerline",
       "upstream": "milkypostman/powerline",
       "upstreamBranch": "master",
-      "files": ["layers/+spacemacs/spacemacs-modeline/packages.el"]
+      "files": ["layers/+spacemacs/spacemacs-modeline/packages.el"],
+      "tracking": "jlipworth/spacemacs#55",
+      "upstreamRefs": [],
+      "reason": "Retina-aware powerline separator rendering and caching"
     },
     {
       "fork": "jlipworth/smartparens",
       "upstream": "Fuco1/smartparens",
       "upstreamBranch": "master",
-      "files": ["layers/+spacemacs/spacemacs-editing/packages.el"]
+      "files": ["layers/+spacemacs/spacemacs-editing/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": ["jlipworth/smartparens#1"],
+      "reason": "LaTeX performance (memoized texmathp, bounded looking-back, cached regexp-opt) and AUCTeX 14 compatibility"
     },
     {
       "fork": "jlipworth/company-reftex",
       "upstream": "TheBB/company-reftex",
       "upstreamBranch": "master",
-      "files": ["layers/+lang/latex/packages.el"]
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": ["jlipworth/company-reftex#1"],
+      "reason": "Bounded looking-back and avoid unconditional reftex-parse-all on idle completion"
     },
     {
       "fork": "jlipworth/pdf-tools",
       "upstream": "vedang/pdf-tools",
       "upstreamBranch": "master",
-      "files": ["layers/+readers/pdf/packages.el"]
+      "files": ["layers/+readers/pdf/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": ["jlipworth/pdf-tools#1"],
+      "reason": "Prefetch timer leak, pdf-sync-forward-search autoload, SyncTeX input cache without persistent buffer"
     },
     {
       "fork": "jlipworth/magic-latex-buffer",
       "upstream": "zk-phi/magic-latex-buffer",
       "upstreamBranch": "master",
-      "files": ["layers/+lang/latex/packages.el"]
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": ["jlipworth/spacemacs#49"],
+      "reason": "Iterative block scanner, bounded lookback, font-lock/keyword and overlay-hook optimizations, AUCTeX compatibility"
     },
     {
       "fork": "jlipworth/ESS",
       "upstream": "emacs-ess/ESS",
       "upstreamBranch": "master",
-      "files": ["layers/+lang/ess/packages.el"]
+      "files": ["layers/+lang/ess/packages.el"],
+      "tracking": "jlipworth/spacemacs#59",
+      "upstreamRefs": [],
+      "reason": "O(1) 'in' font-lock, lazy tramp in ess-tracebug, O(1) BOL indentation/syntax climbing, dir-keyed package cache, flymake hook append, unreadable exec-path guard"
     }
   ]
 }
