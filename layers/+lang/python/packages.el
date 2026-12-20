@@ -53,7 +53,8 @@
     (python-pytest :toggle (memq 'pytest (flatten-list (list python-test-runner))))
     (python :location built-in)
     ;; Use the performance enhanced fork (https://github.com/jorgenschaefer/pyvenv/pull/128)
-    (pyvenv :location (recipe :fetcher github :repo "sunlin7/pyvenv")
+    (pyvenv :location (recipe :fetcher github :repo "sunlin7/pyvenv"
+                              :branch "performace-improve")
             :toggle (eq python-virtualenv-management 'pyvenv))
     (ruff-format :toggle (eq 'ruff python-formatter))
     semantic
