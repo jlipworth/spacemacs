@@ -204,3 +204,42 @@
         (let ((comint-prompt-read-only t))
           (spacemacs//ess-fix-read-only-inferior-ess-mode)
           (should-not comint-use-prompt-regexp))))))
+
+(ert-deftest ess-preserves-which-key-prefix-labels-and-user-help-bindings ()
+  (ess-test--run-isolated
+   `(progn
+      (require 'which-key)
+      (defvar spacemacs-ess-r-mode-map (make-sparse-keymap))
+      (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
+        `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
+      (defun configuration-layer/layer-used-p (_layer) nil)
+      (defun evil-set-initial-state (_mode _state) nil)
+      (defun spacemacs/register-repl (_feature _fn &optional _tag) nil)
+      (defun spacemacs/declare-prefix-for-mode (mode prefix name)
+        (when (eq mode 'ess-r-mode)
+          (which-key-add-keymap-based-replacements spacemacs-ess-r-mode-map
+            (substring prefix 1) name)))
+      (defun spacemacs/set-leader-keys-for-major-mode (mode &rest bindings)
+        (when (eq mode 'ess-r-mode)
+          (while bindings
+            (define-key spacemacs-ess-r-mode-map (kbd (pop bindings)) (pop bindings)))))
+      (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
+      ;; Simulate a user-config binding under `SPC m h z' registered BEFORE `ess-r-mode' loads.
+      (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode "hz" #'ignore)
+      (setq ess-r-backend 'ess)
+      (ess/init-ess)
+      (ess/init-ess-R-data-view)
+      (require 'ess-r-mode)
+      ;; User binding, `ess-doc-map' inheritance, and `ess-R-data-view' all coexist.
+      (should (eq (lookup-key spacemacs-ess-r-mode-map (kbd "h z")) #'ignore))
+      (should (eq (lookup-key spacemacs-ess-r-mode-map (kbd "h d")) #'ess-display-help-on-object))
+      (should (eq (lookup-key spacemacs-ess-r-mode-map (kbd "h h")) #'ess-display-help-on-object))
+      (should (eq (lookup-key spacemacs-ess-r-mode-map (kbd "h p")) #'ess-R-dv-pprint))
+      ;; `which-key' prefix labels are preserved (not overwritten to `+prefix' or map names).
+      (let ((bindings (which-key--get-keymap-bindings spacemacs-ess-r-mode-map)))
+        (should (equal (cdr (assoc "h" bindings)) "group:help"))
+        (should (equal (cdr (assoc "d" bindings)) "group:debug"))
+        (should (equal (cdr (assoc "D" bindings)) "group:devtools"))
+        (should (equal (cdr (assoc "E" bindings)) "group:extra"))))))
