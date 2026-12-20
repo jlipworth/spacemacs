@@ -311,7 +311,7 @@
     :init
     (add-hook 'python-mode-hook #'spacemacs//python-setup-sort-imports-on-save)
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      "rI" 'py-isort-buffer)))
+      "rI" #'spacemacs/python-sort-imports-buffer)))
 
 (defun python/init-sphinx-doc ()
   (use-package sphinx-doc
@@ -537,7 +537,14 @@
     :init
     (when python-format-on-save
       (add-hook 'python-mode-hook 'ruff-format-on-save-mode))
-    :config (spacemacs|hide-lighter ruff-format-on-save-mode)))
+    :config
+    (spacemacs|hide-lighter ruff-format-on-save-mode)
+    (reformatter-define spacemacs/python-ruff-sort-imports
+      :program ruff-format-command
+      :args (list "check" "--select" "I" "--fix" "--quiet"
+                  "--stdin-filename" (or (buffer-file-name) input-file) "-")
+      :lighter " RuffSort"
+      :group 'ruff-format)))
 
 (defun python/init-lsp-pyright ()
   (use-package lsp-pyright

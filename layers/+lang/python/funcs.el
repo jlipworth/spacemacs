@@ -551,12 +551,28 @@ to be called for each testrunner. "
   "Register buffer-local import sorting before formatters on `before-save-hook'."
   (add-hook 'before-save-hook #'spacemacs//python-sort-imports -10 t))
 
+(defun spacemacs/python-sort-imports-buffer ()
+  "Sort imports in the current Python buffer.
+Uses Ruff (`ruff check --select I --fix') when `python-formatter' is `ruff',
+otherwise falls back to `py-isort-buffer'."
+  (interactive)
+  (if (and (eq python-formatter 'ruff)
+           (configuration-layer/package-used-p 'ruff-format))
+      (progn
+        (require 'ruff-format)
+        (spacemacs/python-ruff-sort-imports-buffer))
+    (py-isort-buffer)))
+
 (defun spacemacs//python-sort-imports ()
-  ;; py-isort-before-save checks the major mode as well, however we can prevent
-  ;; it from loading the package unnecessarily by doing our own check
+  ;; Check major mode here to avoid loading the sorter unnecessarily.
   (when (and python-sort-imports-on-save
              (derived-mode-p 'python-mode))
-    (py-isort-before-save)))
+    (if (and (eq python-formatter 'ruff)
+             (configuration-layer/package-used-p 'ruff-format))
+        (progn
+          (require 'ruff-format)
+          (spacemacs/python-ruff-sort-imports-buffer))
+      (py-isort-before-save))))
 
 
 
