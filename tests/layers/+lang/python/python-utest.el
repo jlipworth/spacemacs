@@ -283,3 +283,24 @@
           (should (eq (spacemacs//python-get-secondary-testrunner) 'pytest)))
         (let ((python-test-runner '(pytest nose)))
           (should (eq (spacemacs//python-get-secondary-testrunner) 'nose)))))))
+
+(ert-deftest python-setup-dap-defers-dap-python-until-dap-mode-loads ()
+  (python-test--run-isolated
+   `(let ((required nil))
+      (setq python-backend 'lsp)
+      (cl-letf (((symbol-function 'require)
+                 (lambda (feat &rest _)
+                   (push feat required)
+                   feat)))
+        (spacemacs//python-setup-dap)
+        ;; Must not eagerly load `dap-python' or `dap-mode' on Python buffer open.
+        (should-not required))
+      ;; Once `dap-mode' loads, `dap-python' is required automatically.
+      (let ((fake-dap (expand-file-name "dap-mode.el" temporary-file-directory))
+            (fake-dap-py (expand-file-name "dap-python.el" temporary-file-directory)))
+        (push temporary-file-directory load-path)
+        (with-temp-file fake-dap (insert "(provide 'dap-mode)\n"))
+        (with-temp-file fake-dap-py (insert "(provide 'dap-python)\n"))
+        (load fake-dap nil t)
+        (should (featurep 'dap-mode))
+        (should (featurep 'dap-python))))))
