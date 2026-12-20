@@ -68,12 +68,12 @@ This layer adds support for the Python language.
 - Documentation Lookup using [[https://github.com/proofit404/anaconda-mode][anaconda-mode]] and [[https://github.com/tsgates/pylookup][pylookup]]
 - Test Runners using [[https://github.com/ionrock/pytest-el][pytest]] or [[https://github.com/syl20bnr/nose.el][nose.el]]
 - Virtual Environment using [[https://github.com/jorgenschaefer/pyvenv][pyvenv]] and [[https://github.com/yyuu/pyenv][pyenv]] as well as [[https://github.com/pypa/pipenv][pipenv]], [[https://github.com/galaunay/poetry.el][poetry]], and [[https://github.com/astral-sh/uv][UV]]
-- semantic mode is enabled
+- semantic mode is enabled (for non-LSP/Eglot backends)
 - PEP8 compliant formatting via [[https://github.com/google/yapf][YAPF]], [[https://github.com/ambv/black][black]], or [[https://github.com/astral-sh/ruff][ruff]]
 - PEP8 checks with [[https://pypi.python.org/pypi/flake8][flake8]] or [[https://pypi.python.org/pypi/pylint/1.6.4][pylint]]
 - Suppression of unused import with [[https://github.com/myint/autoflake][autoflake]]
 - Use the ~%~ key to jump between blocks with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
-- Sort imports with [[https://pypi.python.org/pypi/isort][isort]]
+- Sort imports with [[https://github.com/astral-sh/ruff][ruff]] (when =python-formatter= is =ruff=) or [[https://pypi.python.org/pypi/isort][isort]]
 - Fix a missing import statement with [[https://github.com/anachronic/importmagic.el][importmagic]]
 - Pip package manager with [[https://github.com/brotzeit/pippel][pippel]]
 - Interactive debugger using [[https://github.com/emacs-lsp/dap-mode][dap-mode]]
@@ -283,14 +283,14 @@ One of [[https://github.com/google/yapf][YAPF]], [[https://github.com/ambv/black
 #+END_SRC
 
 The default =python-formatter= is =yapf=, with the following exception: When
-both the =lsp= layer is used, and =python-lsp-server= is =pylsp=, the default
+=python-backend= is =lsp= and =python-lsp-server= is =pylsp=, the default
 formatter is =lsp=.
 
 Note that the =pyright= and =ty= language servers do not support formatting,
 but they can be used alongside with =ruff=, which does support it.
 
 The key binding ~SPC m =~ invokes the selected formatter on the current buffer
-when in non LSP python mode otherwise ~SPC m ==~ is used.
+when in non-LSP/Eglot python mode; otherwise ~SPC m ==~ is used.
 
 Note that a specific formatter may also be invoked unconditionally via
 =yapfify-buffer=, =blacken-buffer=, =ruff-format-buffer= or =lsp-format-buffer=, provided
@@ -354,8 +354,8 @@ the =user-init= function in your =.spacemacs=:
 
 ** Sort imports
 If you want imports to be automatically sorted when you save a file (using
-[[https://pypi.python.org/pypi/isort][isort]]), set the =python-sort-imports-on-save= variable in the python layer
-config section:
+[[https://github.com/astral-sh/ruff][ruff]] when =python-formatter= is =ruff=, or [[https://pypi.python.org/pypi/isort][isort]] otherwise), set the
+=python-sort-imports-on-save= variable in the python layer config section:
 
 #+BEGIN_SRC elisp
   (setq-default dotspacemacs-configuration-layers
@@ -516,7 +516,7 @@ It provides the following key bindings:
 | Key binding   | Description                                                         |
 |---------------+---------------------------------------------------------------------|
 | ~SPC m v o d~ | De-activate the virtualenv associated to the current poetry project |
-| ~SPC m v o a~ | Activate the virtualenv associated to the current poetry project    |
+| ~SPC m v o w~ | Activate the virtualenv associated to the current poetry project    |
 | ~SPC m v o t~ | Toggle the virtualenv associated to the current poetry project      |
 
 ** Manage environments and packages with uv
@@ -644,9 +644,9 @@ These are available only when ~nose~ is enabled (either as primary or secondary)
 
 | Key binding | Description                                     |
 |-------------+-------------------------------------------------|
-| ~SPC m r f~ | fix a missing import statement with [[https://pypi.python.org/pypi/importmagic][importmagic]] |
-| ~SPC m r i~ | remove unused imports with [[https://github.com/myint/autoflake][autoflake]]            |
-| ~SPC m r I~ | sort imports with [[https://pypi.python.org/pypi/isort][isort]]                         |
+| ~SPC m r f~ (or ~r F~ under Eglot) | fix a missing import statement with [[https://pypi.python.org/pypi/importmagic][importmagic]] |
+| ~SPC m r i~ (or ~r U~ under Eglot) | remove unused imports with [[https://github.com/myint/autoflake][autoflake]]            |
+| ~SPC m r I~                        | sort imports with [[https://github.com/astral-sh/ruff][ruff]] or [[https://pypi.python.org/pypi/isort][isort]]                 |
 
 ** Pip package management
 In python buffer type ~SPC m P~ to open buffer listing all installed =pip=

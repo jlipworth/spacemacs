@@ -667,7 +667,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
     'spacemacs/python-format-buffer))
 
 (defun spacemacs/python-format-buffer ()
-  "Bind possible python formatters."
+  "Format the current Python buffer using `python-formatter'."
   (interactive)
   (pcase python-formatter
     ('yapf (yapfify-buffer))
@@ -701,112 +701,100 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 
 
 ;; REPL
-(defun spacemacs/python-shell-send-block (&optional arg)
-  "Send the block under cursor to shell. If optional argument ARG is non-nil
-(interactively, the prefix argument), send the block body with its header."
-  (interactive "P")
+(defun spacemacs//python-call-without-hooks (fn &rest args)
+  "Call FN with ARGS while suppressing `python-mode-hook' and `python-base-mode-hook'."
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil))
-    (call-interactively #'python-shell-send-block)))
+    (apply fn args)))
 
-(defun spacemacs/python-shell-send-block-switch (&optional arg)
-  "Send block to shell and switch to it in insert mode."
-  (interactive "P")
-  (call-interactively #'spacemacs/python-shell-send-block)
+(defun spacemacs//python-shell-switch-to-insert ()
+  "Switch to the Python REPL and enter Evil insert state."
   (python-shell-switch-to-shell)
   (evil-insert-state))
 
-(defun spacemacs/python-shell-send-buffer-switch ()
-  "Send buffer content to shell and switch to it in insert mode."
-  (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-buffer)
-    (python-shell-switch-to-shell)
-    (evil-insert-state)))
+(defun spacemacs/python-shell-send-block (&optional _arg)
+  "Send the block under cursor to shell. If optional argument _ARG is non-nil
+(interactively, the prefix argument), send the block body with its header."
+  (interactive "P")
+  (spacemacs//python-call-without-hooks
+   #'call-interactively #'python-shell-send-block))
+
+(defun spacemacs/python-shell-send-block-switch (&optional _arg)
+  "Send block to shell and switch to it in insert mode."
+  (interactive "P")
+  (call-interactively #'spacemacs/python-shell-send-block)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-buffer ()
   "Send buffer content to shell."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-buffer)))
+  (spacemacs//python-call-without-hooks #'python-shell-send-buffer))
 
-(defun spacemacs/python-shell-send-defun-switch ()
-  "Send function content to shell and switch to it in insert mode."
+(defun spacemacs/python-shell-send-buffer-switch ()
+  "Send buffer content to shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-defun nil)
-    (python-shell-switch-to-shell)
-    (evil-insert-state)))
+  (spacemacs/python-shell-send-buffer)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-defun ()
   "Send function content to shell."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-defun nil)))
+  (spacemacs//python-call-without-hooks #'python-shell-send-defun nil))
 
-(defun spacemacs/python-shell-send-region-switch (start end)
-  "Send region content to shell and switch to it in insert mode."
-  (interactive "r")
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-region start end)
-    (python-shell-switch-to-shell)
-    (evil-insert-state)))
+(defun spacemacs/python-shell-send-defun-switch ()
+  "Send function content to shell and switch to it in insert mode."
+  (interactive)
+  (spacemacs/python-shell-send-defun)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-region (start end)
   "Send region content to shell."
   (interactive "r")
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-send-region start end)))
+  (spacemacs//python-call-without-hooks #'python-shell-send-region start end))
+
+(defun spacemacs/python-shell-send-region-switch (start end)
+  "Send region content to shell and switch to it in insert mode."
+  (interactive "r")
+  (spacemacs/python-shell-send-region start end)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-line ()
   "Send the current line to shell."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil)
-        (start (line-beginning-position))
-        (end (line-end-position)))
-    (python-shell-send-region start end)))
+  (spacemacs/python-shell-send-region (line-beginning-position)
+                                      (line-end-position)))
 
 (defun spacemacs/python-shell-send-line-switch ()
   "Send the current line to shell and switch to it in insert mode."
   (interactive)
-  (call-interactively #'spacemacs/python-shell-send-line)
-  (python-shell-switch-to-shell)
-  (evil-insert-state))
+  (spacemacs/python-shell-send-line)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-statement ()
   "Send the statement under cursor to shell."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (call-interactively #'python-shell-send-statement)))
+  (spacemacs//python-call-without-hooks
+   #'call-interactively #'python-shell-send-statement))
 
 (defun spacemacs/python-shell-send-statement-switch ()
   "Send statement to shell and switch to it in insert mode."
   (interactive)
-  (call-interactively #'spacemacs/python-shell-send-statement)
-  (python-shell-switch-to-shell)
-  (evil-insert-state))
+  (spacemacs/python-shell-send-statement)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-with-output (start end)
   "Send region content to shell and show output in comint buffer.
 If region is not active then send line."
   (interactive "r")
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil)
-        (process-buffer (python-shell-get-process-or-error))
-        (line-start (line-beginning-position))
-        (line-end (line-end-position)))
-    (if (region-active-p)
-        (comint-send-region process-buffer start end)
-      (comint-send-region process-buffer line-start line-end))
-    (comint-simple-send process-buffer "\r")))
+  (spacemacs//python-call-without-hooks
+   (lambda ()
+     (let ((process-buffer (python-shell-get-process-or-error))
+           (line-start (line-beginning-position))
+           (line-end (line-end-position)))
+       (if (region-active-p)
+           (comint-send-region process-buffer start end)
+         (comint-send-region process-buffer line-start line-end))
+       (comint-simple-send process-buffer "\r")))))
 
 (defun spacemacs/python-start-or-switch-repl ()
   "Start and/or switch to the REPL."
@@ -821,18 +809,13 @@ If region is not active then send line."
 (defun spacemacs/python-shell-restart ()
   "Restart python shell."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-restart)))
+  (spacemacs//python-call-without-hooks #'python-shell-restart))
 
 (defun spacemacs/python-shell-restart-switch ()
   "Restart python shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil)
-        (python-base-mode-hook nil))
-    (python-shell-restart)
-    (python-shell-switch-to-shell)
-    (evil-insert-state)))
+  (spacemacs/python-shell-restart)
+  (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-execute-file (arg)
   "Execute a python script in a shell."
@@ -868,4 +851,4 @@ If region is not active then send line."
 (defun spacemacs//bind-python-repl-keys ()
   "Bind the keys for the Python REPL."
   (spacemacs/set-leader-keys-for-major-mode 'inferior-python-mode
-    "c" 'comint-clear-buffer))
+    "c" 'spacemacs/comint-clear-buffer))
