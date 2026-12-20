@@ -1,4 +1,4 @@
-;;; packages.el --- DAP mode functions File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; packages.el --- DAP mode functions File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -26,14 +26,39 @@
 
 (defun dap/init-dap-mode ()
   (use-package dap-mode
-    :after (lsp-mode)
+    :defer t
+    :commands (dap-breakpoint-add
+               dap-breakpoint-condition
+               dap-breakpoint-delete
+               dap-breakpoint-delete-all
+               dap-breakpoint-hit-condition
+               dap-breakpoint-log-message
+               dap-breakpoint-toggle
+               dap-continue
+               dap-debug
+               dap-debug-edit-template
+               dap-debug-last
+               dap-debug-recent
+               dap-delete-all-sessions
+               dap-disconnect
+               dap-eval
+               dap-eval-region
+               dap-eval-thing-at-point
+               dap-go-to-output-buffer
+               dap-next
+               dap-restart-frame
+               dap-step-in
+               dap-step-out
+               dap-switch-session
+               dap-switch-thread)
     :hook ((dap-ui-sessions-mode . evil-evilified-state)
            (dap-ui-breakpoints-ui-list-mode . evil-evilified-state)
            (dap-ui-locals-mode . evil-evilified-state)
            (dap-ui-inspect-mode . evil-evilified-state))
-    :config
-    (dap-mode 1)
-    (dap-ui-mode 1)
+    :init
+    (autoload 'dap-ui-breakpoints "dap-ui" nil t)
+    (autoload 'dap-ui-expressions-add "dap-ui" nil t)
+
     ;; mouse support
     (spacemacs|add-toggle dap-mouse
       :status dap-tooltip-mode
@@ -42,17 +67,12 @@
       :off (progn (dap-tooltip-mode -1)
                   (tooltip-mode -1))
       :documentation "Enable mouse support in DAP mode.")
-    (when dap-enable-mouse-support
-      (spacemacs/toggle-dap-mouse-on))
 
     (spacemacs|add-toggle dap-ui-controls
       :status dap-ui-controls-mode
       :on (dap-ui-controls-mode)
       :off (dap-ui-controls-mode -1)
       :documentation "Enable dap-ui-controls-mode")
-
-    (when dap-enable-ui-controls
-      (spacemacs/toggle-dap-ui-controls-on))
 
     ;; key bindings
     (let ((bindings (list
@@ -118,19 +138,29 @@
       ;; Set global key bindings
       (apply #'spacemacs/set-leader-keys bindings)
 
-      ;; Do all mode specific dap bindings
-      (dolist (mode spacemacs--dap-supported-modes)
+      ;; Defer major-mode bindings until `lsp-mode' loads so they run after
+      ;; language layers register their own debug keys (e.g. elixir/php `db'),
+      ;; without eagerly loading `dap-mode' or `dap-ui'.
+      (with-eval-after-load 'lsp-mode
+        (dolist (mode spacemacs--dap-supported-modes)
 
-        ;; avoid clash with other debug key bindings
-        (spacemacs/set-leader-keys-for-major-mode mode "db" nil)
-        (spacemacs/set-leader-keys-for-major-mode mode "dd" nil)
+          ;; avoid clash with other debug key bindings
+          (spacemacs/set-leader-keys-for-major-mode mode "db" nil)
+          (spacemacs/set-leader-keys-for-major-mode mode "dd" nil)
 
-        ;; Set prefixes
-        (cl-do* ((x prefixes (cddr x))
-                 (y (cdr x) (cdr x)))
-            ((or (null x) (null y)))
-          (spacemacs/declare-prefix-for-mode mode
-            (concat "m" (car x)) (car y)))
+          ;; Set prefixes
+          (cl-do* ((x prefixes (cddr x))
+                   (y (cdr x) (cdr x)))
+              ((or (null x) (null y)))
+            (spacemacs/declare-prefix-for-mode mode
+              (concat "m" (car x)) (car y)))
 
-        ;; Set bindings
-        (apply #'spacemacs/set-leader-keys-for-major-mode mode bindings)))))
+          ;; Set bindings
+          (apply #'spacemacs/set-leader-keys-for-major-mode mode bindings))))
+    :config
+    (dap-mode 1)
+    (dap-ui-mode 1)
+    (when dap-enable-mouse-support
+      (spacemacs/toggle-dap-mouse-on))
+    (when dap-enable-ui-controls
+      (spacemacs/toggle-dap-ui-controls-on))))
