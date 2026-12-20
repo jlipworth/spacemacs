@@ -84,3 +84,58 @@
       (should (assq 'ess-r-mode major-mode-bindings))
       (should (assq 'inferior-ess-r-mode major-mode-bindings))
       (should-not (assq 'ess-julia-mode major-mode-bindings)))))
+
+(ert-deftest ess-post-init-flycheck-disables-flymake-and-gates-lsp ()
+  (ess-test--run-isolated
+   `(let ((enabled-modes nil))
+      (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
+        `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
+      (defun configuration-layer/layer-used-p (_layer) t)
+      (defun spacemacs/enable-flycheck (mode) (push mode enabled-modes))
+      (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
+      ;; Under LSP: disable `ess-use-flymake' and skip eager `flycheck-global-modes'.
+      (setq ess-r-backend 'lsp
+            ess-use-flymake t)
+      (ess/post-init-flycheck)
+      (should-not ess-use-flymake)
+      (should-not (memq 'ess-r-mode enabled-modes))
+      ;; Verify `ess-r-mode' does not enable `flymake-mode' when `ess-use-flymake' is nil.
+      (require 'ess-r-mode)
+      (with-temp-buffer
+        (ess-r-mode)
+        (should-not (bound-and-true-p flymake-mode)))
+      ;; Under non-LSP `ess' backend: still disable flymake and enable flycheck.
+      (setq ess-r-backend 'ess
+            ess-use-flymake t
+            enabled-modes nil)
+      (ess/post-init-flycheck)
+      (should-not ess-use-flymake)
+      (should (memq 'ess-r-mode enabled-modes)))))
+
+(ert-deftest ess-lsp-uses-local-vars-hook-and-removes-ess-eldoc ()
+  (ess-test--run-isolated
+   `(let ((lsp-called 0))
+      (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
+        `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
+      (defun configuration-layer/layer-used-p (_layer) t)
+      (defun evil-set-initial-state (_mode _state) nil)
+      (defun spacemacs/register-repl (_feature _fn &optional _tag) nil)
+      (defun spacemacs/declare-prefix-for-mode (_mode _prefix _name) nil)
+      (defun spacemacs/set-leader-keys-for-major-mode (_mode &rest _bindings) nil)
+      (defun lsp-deferred () (cl-incf lsp-called))
+      (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
+      (ess/init-ess)
+      (should (memq #'spacemacs//ess-may-setup-r-lsp ess-r-mode-local-vars-hook))
+      (should-not (memq #'spacemacs//ess-may-setup-r-lsp
+                        (bound-and-true-p ess-r-mode-hook)))
+      (require 'ess-r-mode)
+      (with-temp-buffer
+        (ess-r-mode)
+        (should (memq #'ess-r-eldoc-function eldoc-documentation-functions))
+        (spacemacs//ess-may-setup-r-lsp)
+        (should (= lsp-called 1))
+        (should-not (memq #'ess-r-eldoc-function eldoc-documentation-functions))))))
