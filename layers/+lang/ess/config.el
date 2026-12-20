@@ -21,7 +21,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(spacemacs|define-jump-handlers ess-r-mode)
+(spacemacs|define-jump-handlers ess-r-mode xref-find-definitions)
 
 ;; Variables
 

@@ -42,16 +42,18 @@
 
 (defun spacemacs//ess-bind-keys-for-mode (mode)
   "Bind the keys in MODE."
-  (spacemacs/declare-prefix-for-mode mode "md" "debug")
-  (spacemacs/declare-prefix-for-mode mode "mD" "devtools")
-  (spacemacs/declare-prefix-for-mode mode "mDc" "check")
-  (spacemacs/declare-prefix-for-mode mode "mE" "extra")
-  (spacemacs/declare-prefix-for-mode mode "mh" "help")
-  (spacemacs/set-leader-keys-for-major-mode mode
-    "h" 'ess-doc-map              ;; help
-    "d" 'ess-dev-map              ;; debug
-    "D" 'ess-r-package-dev-map    ;; devtools
-    "E" 'ess-extra-map))            ;; extra
+  (let ((doc-map (make-sparse-keymap)))
+    (set-keymap-parent doc-map ess-doc-map)
+    (spacemacs/declare-prefix-for-mode mode "md" "debug")
+    (spacemacs/declare-prefix-for-mode mode "mD" "devtools")
+    (spacemacs/declare-prefix-for-mode mode "mDc" "check")
+    (spacemacs/declare-prefix-for-mode mode "mE" "extra")
+    (spacemacs/declare-prefix-for-mode mode "mh" "help")
+    (spacemacs/set-leader-keys-for-major-mode mode
+      "h" doc-map                   ;; help (isolated copy inheriting `ess-doc-map')
+      "d" 'ess-dev-map              ;; debug
+      "D" 'ess-r-package-dev-map    ;; devtools
+      "E" 'ess-extra-map)))         ;; extra
 
 
 (defun spacemacs//ess-bind-repl-keys-for-mode (mode)
@@ -93,8 +95,6 @@
 
   (dolist (mode '(inferior-ess-mode inferior-ess-r-mode))
     (spacemacs/declare-prefix-for-mode mode "ms" "repl")
-    (spacemacs/declare-prefix-for-mode mode "me" "eval")
-    (spacemacs/declare-prefix-for-mode mode "mg" "xref")
     (spacemacs/set-leader-keys-for-major-mode mode
       ","  #'ess-smart-comma
       "ss" #'ess-switch-to-inferior-or-script-buffer)))
@@ -103,16 +103,17 @@
 ;; REPL
 
 (defun spacemacs/ess-start-repl ()
-  "Start a REPL corresponding to the ess-language of the current buffer."
+  "Start a REPL corresponding to the `ess-language' of the current buffer."
   (interactive)
-  (cond
-   ((string= "S" ess-language) (call-interactively 'R))
-   ((string= "STA" ess-language) (call-interactively 'stata))
-   ((string= "SAS" ess-language) (call-interactively 'SAS))
-   ((string= "julia" ess-language) (call-interactively 'julia))))
+  (let ((lang (bound-and-true-p ess-language)))
+    (cond
+     ((string= "SAS" lang) (call-interactively 'SAS))
+     ((string= "julia" lang) (call-interactively 'julia))
+     (t (call-interactively 'R)))))
 
 (defun spacemacs//ess-fix-read-only-inferior-ess-mode ()
-  "Fixes a bug when `comint-prompt-read-only' in non-nil.
+  "Fixes a bug when `comint-prompt-read-only' is non-nil.
 See https://github.com/emacs-ess/ESS/issues/300"
-  (setq-local comint-use-prompt-regexp nil)
-  (setq-local inhibit-field-text-motion nil))
+  (when comint-prompt-read-only
+    (setq-local comint-use-prompt-regexp nil)
+    (setq-local inhibit-field-text-motion nil)))
