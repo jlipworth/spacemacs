@@ -1,0 +1,208 @@
+;;; python-utest.el --- Unit tests for the Python layer -*- lexical-binding: t; -*-
+
+;; Run in an isolated batch Emacs with target ELPA packages on `load-path'.
+(require 'cl-lib)
+(require 'ert)
+(require 'python)
+
+(defconst python-test--layer-dir
+  (expand-file-name "../../../../layers/+lang/python/"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(defun python-test--run-isolated (form)
+  "Run FORM in a fresh isolated `emacs -Q --batch' process with `load-path'."
+  (let ((script (make-temp-file "python-utest-" nil ".el"))
+        (state (make-temp-file "python-utest-state-" t)))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (insert ";;; -*- lexical-binding: t; -*-\n")
+            (prin1
+             `(progn
+                (setq load-path ',load-path
+                      user-emacs-directory ,(file-name-as-directory state)
+                      temporary-file-directory ,(file-name-as-directory state)
+                      native-comp-jit-compilation nil)
+                (require 'cl-lib)
+                (require 'ert)
+                (require 'use-package)
+                (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
+                  `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
+                (defmacro spacemacs|hide-lighter (_mode) nil)
+                (defmacro spacemacs|diminish (&rest _) nil)
+                (defun configuration-layer/layer-used-p (_layer) nil)
+                (defun configuration-layer/package-used-p (_pkg) nil)
+                (defun spacemacs/register-repl (&rest _) nil)
+                (defun spacemacs/declare-prefix-for-mode (&rest _) nil)
+                (defun spacemacs/set-leader-keys-for-major-mode (&rest _) nil)
+                (defun spacemacs/set-leader-keys-for-minor-mode (&rest _) nil)
+                (defvar dotspacemacs-editing-style 'vim)
+                (defvar spacemacs-cache-directory ,(file-name-as-directory state))
+                (load ,(expand-file-name "config.el" python-test--layer-dir) nil t)
+                (load ,(expand-file-name "funcs.el" python-test--layer-dir) nil t)
+                (load ,(expand-file-name "packages.el" python-test--layer-dir) nil t)
+                ,form)
+             (current-buffer)))
+          (with-temp-buffer
+            (let ((status (call-process
+                           (expand-file-name invocation-name invocation-directory)
+                           nil t nil "-Q" "--batch" "-l" script)))
+              (ert-info ((buffer-string))
+                (should (eql status 0))))))
+      (delete-file script)
+      (delete-directory state t))))
+
+(ert-deftest python-pyvenv-skips-redundant-activation-and-double-setup ()
+  (python-test--run-isolated
+   `(progn
+      (defvar pyvenv-virtual-env nil)
+      (defvar pyvenv-tracking-mode nil)
+      (let* ((proj (make-temp-file "pyvenv-proj-" t))
+             (venv (expand-file-name ".venv" proj))
+             (activations 0)
+             (deactivations 0)
+             (setup-calls 0)
+             (tracking-enabled 0))
+      (make-directory venv)
+      (unwind-protect
+          (progn
+            (python/pre-init-pyvenv)
+            (python/init-pyvenv)
+            ;; Global `pyvenv-tracking-mode' must NOT be on `python-mode-hook'.
+            (should-not (memq #'pyvenv-tracking-mode
+                              (bound-and-true-p python-mode-hook)))
+            (cl-letf (((symbol-function 'pyvenv-deactivate)
+                       (lambda ()
+                         (cl-incf deactivations)
+                         (setq pyvenv-virtual-env nil)))
+                      ((symbol-function 'pyvenv-activate)
+                       (lambda (dir)
+                         (pyvenv-deactivate)
+                         (cl-incf activations)
+                         (setq pyvenv-virtual-env (file-name-as-directory dir))))
+                      ((symbol-function 'pyvenv-tracking-mode)
+                       (lambda (&optional arg)
+                         (cl-incf tracking-enabled)
+                         (setq pyvenv-tracking-mode (not (eql arg -1)))))
+                      ((symbol-function 'spacemacs/python-setup-everything)
+                       (lambda (&rest _) (cl-incf setup-calls))))
+              ;; Re-apply advices onto mocked symbols for this test.
+              (advice-add 'pyvenv-activate :around #'spacemacs//python-around-pyvenv-activate)
+              (advice-add 'pyvenv-activate :after #'spacemacs/python-setup-everything)
+              (advice-add 'pyvenv-deactivate :after #'spacemacs//python-after-pyvenv-deactivate)
+              (with-temp-buffer
+                (setq default-directory (file-name-as-directory proj))
+                ;; First call activates once, runs setup ONCE (not twice), enables tracking lazily.
+                (spacemacs//pyvenv-mode-set-local-virtualenv)
+                (should (= activations 1))
+                (should (= setup-calls 1))
+                (should (= tracking-enabled 1))
+                (should (equal pyvenv-activate venv))
+                ;; Second buffer open in same project must NOT re-activate or re-run setup.
+                (spacemacs//pyvenv-mode-set-local-virtualenv)
+                (should (= activations 1))
+                (should (= setup-calls 1))
+                (should (= tracking-enabled 1)))
+              ;; Standalone deactivate still runs setup once.
+              (pyvenv-deactivate)
+              (should (= setup-calls 2))))
+        (delete-directory proj t))))))
+
+(ert-deftest python-code-cells-and-sphinx-doc-stay-deferred ()
+  (python-test--run-isolated
+   `(progn
+      (python/init-code-cells)
+      (python/init-sphinx-doc)
+      (should-not (memq 'code-cells-mode (bound-and-true-p python-mode-hook)))
+      (should-not (memq 'sphinx-doc-mode (bound-and-true-p python-mode-hook)))
+      ;; Plain Python buffer does NOT load `code-cells'.
+      (let ((enabled nil))
+        (cl-letf (((symbol-function 'code-cells-mode)
+                   (lambda (&rest _) (setq enabled t))))
+          (with-temp-buffer
+            (insert "def foo():\n    return 1\n")
+            (spacemacs//python-maybe-enable-code-cells)
+            (should-not enabled))
+          ;; Buffer with `# %%' cell marker DOES enable `code-cells-mode'.
+          (with-temp-buffer
+            (insert "# %%\nx = 1\n")
+            (spacemacs//python-maybe-enable-code-cells)
+            (should enabled)))))))
+
+(ert-deftest python-pytest-root-lazy-and-respects-dir-locals ()
+  (python-test--run-isolated
+   `(let* ((root (make-temp-file "pytest-root-" t))
+           (sub (expand-file-name "pkg" root)))
+      (make-directory sub)
+      (write-region "" nil (expand-file-name "setup.cfg" root))
+      (unwind-protect
+          (progn
+            (python/init-python-pytest)
+            (should-not (memq #'spacemacs//python-pytest-set-root-from-setup-cfg
+                              (bound-and-true-p python-mode-local-vars-hook)))
+            (with-temp-buffer
+              (setq default-directory (file-name-as-directory sub))
+              ;; Falls back to ancestor containing `setup.cfg' when override is nil.
+              (let ((python-pytest-project-root-override nil))
+                (should (equal (spacemacs/around-python-pytest--project-root
+                                (lambda () python-pytest-project-root-override))
+                               (file-name-as-directory (expand-file-name root)))))
+              ;; Preserves explicit `.dir-locals.el' override.
+              (let ((python-pytest-project-root-override "/custom/root/"))
+                (should (equal (spacemacs/around-python-pytest--project-root
+                                (lambda () python-pytest-project-root-override))
+                               "/custom/root/")))))
+        (delete-directory root t)))))
+
+(ert-deftest python-pyenv-init-avoids-startup-executable-find ()
+  (python-test--run-isolated
+   `(let ((probed nil))
+      (cl-letf (((symbol-function 'executable-find)
+                 (lambda (cmd &rest _) (push cmd probed) nil)))
+        (python/pre-init-pyenv-mode)
+        (python/init-pyenv-mode)
+        (should-not (member "pyenv" probed))))))
+
+(ert-deftest python-pip-requirements-blocks-auto-fetch-allows-interactive ()
+  (python-test--run-isolated
+   `(let ((fetched 0))
+      (python/init-pip-requirements)
+      (require 'pip-requirements)
+      (cl-letf (((symbol-function 'url-retrieve)
+                 (lambda (&rest _) (cl-incf fetched))))
+        (let ((pip-packages nil))
+          (with-temp-buffer
+            (pip-requirements-mode))
+          (should (= fetched 0))
+          ;; Direct invocation still triggers fetch.
+          (pip-requirements-fetch-packages)
+          (should (= fetched 1)))))))
+
+(ert-deftest python-semantic-skipped-under-lsp-and-eglot ()
+  (python-test--run-isolated
+   `(progn
+      (setq python-backend 'lsp
+            python-mode-hook nil)
+      (python/post-init-semantic)
+      (should-not (memq 'semantic-mode python-mode-hook))
+      (setq python-backend 'eglot
+            python-mode-hook nil)
+      (python/post-init-semantic)
+      (should-not (memq 'semantic-mode python-mode-hook))
+      (setq python-backend 'anaconda
+            python-mode-hook nil)
+      (python/post-init-semantic)
+      (should (memq 'semantic-mode python-mode-hook)))))
+
+(ert-deftest python-shell-send-suppresses-python-base-mode-hook ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      (let ((seen-hooks :unset))
+        (let ((python-mode-hook '(dummy-hook))
+              (python-base-mode-hook '(pet-mode)))
+          (cl-letf (((symbol-function 'python-shell-send-buffer)
+                     (lambda ()
+                       (setq seen-hooks (list python-mode-hook python-base-mode-hook)))))
+            (spacemacs/python-shell-send-buffer)))
+        (should (equal seen-hooks '(nil nil)))))))

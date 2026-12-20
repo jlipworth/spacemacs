@@ -127,18 +127,24 @@
 
 (defun spacemacs//python-default ()
   "Default settings for python buffers"
-  (setq mode-name "Python"
-        tab-width python-tab-width
+  (setq tab-width python-tab-width
         fill-column python-fill-column)
 
   ;; since we changed the tab-width we need to manually call python-indent-guess-indent-offset here
   (when python-spacemacs-indent-guess
     (python-indent-guess-indent-offset))
 
-  (setq-local comment-inline-offset 2)
-  (spacemacs/python-annotate-pdb)
-  ;; make C-j work the same way as RET
-  (local-set-key (kbd "C-j") 'newline-and-indent))
+  (setq-local comment-inline-offset 2))
+
+(defun spacemacs//python-maybe-enable-code-cells ()
+  "Enable `code-cells-mode' only if the buffer contains cell markers."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (when (re-search-forward "^#\\s-*\\(?:%%\\|In\\[[0-9 ]*\\]:\\)"
+                               (min (point-max) 5000) t)
+        (code-cells-mode 1)))))
 
 ;; from http://pedrokroger.net/2010/07/configuring-emacs-as-a-python-ide-2/
 (defun spacemacs/python-annotate-pdb ()
@@ -146,8 +152,8 @@
   (interactive)
   (highlight-lines-matching-regexp "breakpoint()")
   (highlight-lines-matching-regexp "import \\(pdb\\|ipdb\\|pudb\\|wdb\\)")
-  (highlight-lines-matching-regexp "\\(pdb\\|ipdb\\|pudb\\|wdb\\).set_trace()")
-  (highlight-lines-matching-regexp "trepan.api.debug()"))
+  (highlight-lines-matching-regexp "\\(pdb\\|ipdb\\|pudb\\|wdb\\)\\.set_trace()")
+  (highlight-lines-matching-regexp "trepan\\.api\\.debug()"))
 
 (defun spacemacs/pyenv-executable-find (commands)
   "Find executable taking pyenv shims into account.
@@ -252,11 +258,25 @@ Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
         (revert-buffer t t t))
     (user-error "Cannot find autoflake executable")))
 
+(defvar spacemacs--python-pyvenv-activating nil
+  "Non-nil while `pyvenv-activate' is running to suppress nested deactivate advice.")
+
+(defun spacemacs//python-around-pyvenv-activate (orig-fn &rest args)
+  "Suppress redundant deactivate setup while `pyvenv-activate' runs."
+  (let ((spacemacs--python-pyvenv-activating t))
+    (apply orig-fn args)))
+
+(defun spacemacs//python-after-pyvenv-deactivate (&rest _)
+  "Reset Python shell/checkers after standalone `pyvenv-deactivate'."
+  (unless spacemacs--python-pyvenv-activating
+    (spacemacs/python-setup-everything)))
+
 (defun spacemacs//pyenv-mode-set-local-version ()
   "Set pyenv version from \".python-version\" by looking in parent directories."
   (interactive)
   (when-let* ((root-path (locate-dominating-file default-directory
                                                  ".python-version"))
+              ((executable-find "pyenv"))
               (file-path (expand-file-name ".python-version" root-path))
               (version
                (with-temp-buffer
@@ -264,10 +284,12 @@ Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
                  (nth 0 (split-string (buffer-substring-no-properties
                                        (line-beginning-position)
                                        (line-end-position)))))))
-    (cond ((member version (pyenv-mode-versions))
-           (pyenv-mode-set version))
-          (t (message "pyenv: version `%s' is not installed (set by %s)"
-                      version file-path)))))
+    (unless (and (fboundp 'pyenv-mode-version)
+                 (equal version (pyenv-mode-version)))
+      (cond ((member version (pyenv-mode-versions))
+             (pyenv-mode-set version))
+            (t (message "pyenv: version `%s' is not installed (set by %s)"
+                        version file-path))))))
 
 (defun spacemacs//pyvenv-mode-set-local-virtualenv ()
   "Set pyvenv virtualenv from \".venv\" by looking in parent directories.
@@ -278,7 +300,9 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
   (when-let* ((root-path (locate-dominating-file default-directory ".venv"))
               (file-path (expand-file-name ".venv" root-path)))
     (cond ((file-directory-p file-path)
-           (pyvenv-activate file-path)
+           (unless (equal (file-name-as-directory file-path)
+                          (bound-and-true-p pyvenv-virtual-env))
+             (pyvenv-activate file-path))
            (setq-local pyvenv-activate file-path))
           (t (let* ((virtualenv-path-in-file
                      (with-temp-buffer
@@ -290,10 +314,17 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
                          virtualenv-path-in-file
                        (format "%s/%s" root-path virtualenv-path-in-file))))
                (cond ((file-directory-p virtualenv-abs-path)
-                      (pyvenv-activate virtualenv-abs-path)
+                      (unless (equal (file-name-as-directory virtualenv-abs-path)
+                                     (bound-and-true-p pyvenv-virtual-env))
+                        (pyvenv-activate virtualenv-abs-path))
                       (setq-local pyvenv-activate virtualenv-abs-path))
-                     (t (pyvenv-workon virtualenv-path-in-file)
-                        (setq-local pyvenv-workon virtualenv-path-in-file))))))))
+                     (t
+                      (unless (equal virtualenv-path-in-file
+                                     (bound-and-true-p pyvenv-virtual-env-name))
+                        (pyvenv-workon virtualenv-path-in-file))
+                      (setq-local pyvenv-workon virtualenv-path-in-file))))))
+    (unless (bound-and-true-p pyvenv-tracking-mode)
+      (pyvenv-tracking-mode 1))))
 
 
 ;; Tests
@@ -355,12 +386,13 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
 (defvar python-pytest-project-root-override nil
   "Directory to use as project root for python-pytest, or nil.")
 
-(defun spacemacs//python-pytest-set-root-from-setup-cfg ()
-  "If a setup.cfg is found above `default-directory', set pytest root to that dir.
-Unset the override when not found."
-  (let* ((dir (locate-dominating-file default-directory "setup.cfg"))
-         (root (and dir (file-name-as-directory (expand-file-name dir)))))
-    (setq-local python-pytest-project-root-override root)))
+(defun spacemacs/around-python-pytest--project-root (fn &rest args)
+  "Fall back to the nearest ancestor containing `setup.cfg' when no override is set."
+  (let ((python-pytest-project-root-override
+         (or python-pytest-project-root-override
+             (when-let* ((dir (locate-dominating-file default-directory "setup.cfg")))
+               (file-name-as-directory (expand-file-name dir))))))
+    (apply fn args)))
 
 ;; Test Dispatchers
 
@@ -574,9 +606,11 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (interactively, the prefix argument), send the block body with its header."
   (interactive "P")
   (if (fboundp 'python-shell-send-block)
-      (let ((python-mode-hook nil))
+      (let ((python-mode-hook nil)
+            (python-base-mode-hook nil))
         (call-interactively #'python-shell-send-block))
     (let ((python-mode-hook nil)
+          (python-base-mode-hook nil)
           (beg (save-excursion
                  (when (python-nav-beginning-of-block)
                    (if arg
@@ -600,7 +634,8 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (defun spacemacs/python-shell-send-buffer-switch ()
   "Send buffer content to shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-buffer)
     (python-shell-switch-to-shell)
     (evil-insert-state)))
@@ -608,13 +643,15 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (defun spacemacs/python-shell-send-buffer ()
   "Send buffer content to shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-buffer)))
 
 (defun spacemacs/python-shell-send-defun-switch ()
   "Send function content to shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-defun nil)
     (python-shell-switch-to-shell)
     (evil-insert-state)))
@@ -622,13 +659,15 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (defun spacemacs/python-shell-send-defun ()
   "Send function content to shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-defun nil)))
 
 (defun spacemacs/python-shell-send-region-switch (start end)
   "Send region content to shell and switch to it in insert mode."
   (interactive "r")
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-region start end)
     (python-shell-switch-to-shell)
     (evil-insert-state)))
@@ -636,13 +675,15 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (defun spacemacs/python-shell-send-region (start end)
   "Send region content to shell and switch to it in insert mode."
   (interactive "r")
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-send-region start end)))
 
 (defun spacemacs/python-shell-send-line ()
   "Send the current line to shell"
   (interactive)
   (let ((python-mode-hook nil)
+        (python-base-mode-hook nil)
         (start (point-at-bol))
         (end (point-at-eol)))
     (python-shell-send-region start end)))
@@ -657,7 +698,8 @@ Bind formatter to '==' for LSP and '='for all other backends."
 (defun spacemacs/python-shell-send-statement ()
   "Send the statement under cursor to shell."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (call-interactively #'python-shell-send-statement)))
 
 (defun spacemacs/python-shell-send-statement-switch ()
@@ -672,6 +714,7 @@ Bind formatter to '==' for LSP and '='for all other backends."
 If region is not active then send line."
   (interactive "r")
   (let ((python-mode-hook nil)
+        (python-base-mode-hook nil)
         (process-buffer (python-shell-get-process))
         (line-start (point-at-bol))
         (line-end (point-at-eol)))
@@ -693,13 +736,15 @@ If region is not active then send line."
 (defun spacemacs/python-shell-restart ()
   "Restart python shell."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-restart)))
 
 (defun spacemacs/python-shell-restart-switch ()
   "Restart python shell and switch to it in insert mode."
   (interactive)
-  (let ((python-mode-hook nil))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
     (python-shell-restart)
     (python-shell-switch-to-shell)
     (evil-insert-state)))
