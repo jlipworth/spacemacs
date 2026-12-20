@@ -93,7 +93,9 @@
     (define-advice anaconda-mode-goto (:before (&rest _) python/anaconda-mode-goto)
       (evil--jumps-push))
     (add-to-list 'spacemacs-jump-handlers-python-mode
-                 '(anaconda-mode-find-definitions :async t))))
+                 '(anaconda-mode-find-definitions :async t))
+    (add-to-list 'spacemacs-jump-handlers-cython-mode
+                 'anaconda-mode-goto)))
 
 (defun python/init-code-cells ()
   (use-package code-cells
@@ -148,7 +150,7 @@
   (add-hook 'python-mode-local-vars-hook #'spacemacs//python-setup-eldoc))
 
 (defun python/post-init-evil-matchit ()
-  (add-hook `python-mode-hook `turn-on-evil-matchit-mode))
+  (add-hook 'python-mode-hook 'turn-on-evil-matchit-mode))
 
 (defun python/post-init-flycheck ()
   (spacemacs/enable-flycheck 'python-mode)
@@ -181,7 +183,8 @@
                     (importmagic-mode))))
     (spacemacs|diminish importmagic-mode " ⓘ" " [i]")
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      "rf" 'importmagic-fix-symbol-at-point)))
+      (if (eq python-backend 'eglot) "rF" "rf")
+      'importmagic-fix-symbol-at-point)))
 
 (defun python/init-live-py-mode ()
   (use-package live-py-mode
@@ -247,9 +250,10 @@
        (add-hook 'projectile-after-switch-project-hook
                  'spacemacs//pyenv-mode-set-local-version)))
     ;; setup shell correctly on environment switch
-    (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      "vu" 'pyenv-mode-unset
-      "vs" 'pyenv-mode-set)))
+    (dolist (m spacemacs--python-pyenv-modes)
+      (spacemacs/set-leader-keys-for-major-mode m
+        "vu" 'pyenv-mode-unset
+        "vs" 'pyenv-mode-set))))
 
 (defun python/pre-init-poetry ()
   (add-to-list 'spacemacs--python-poetry-modes 'python-mode))
@@ -292,7 +296,7 @@
     :defer t
     :init
     (spacemacs/declare-prefix-for-mode 'python-mode
-      "u" "UV")
+      "mu" "UV")
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
       "uv" 'uv
       "ua" 'uv-add
@@ -361,6 +365,10 @@
         "va" 'pyvenv-activate
         "vd" 'pyvenv-deactivate
         "vw" 'pyvenv-workon))
+    (spacemacs/declare-prefix-for-mode 'inferior-python-mode "mv" "virtualenv")
+    (spacemacs/set-leader-keys-for-major-mode 'inferior-python-mode
+      "r" 'pyvenv-restart-python
+      "vw" 'pyvenv-workon)
     ;; Setup shell/checkers once on environment switch (`pyvenv-activate'
     ;; calls `pyvenv-deactivate' internally, so suppress the nested call).
     (advice-add 'pyvenv-activate :around #'spacemacs//python-around-pyvenv-activate)
@@ -376,10 +384,11 @@
     :config
     (evilified-state-evilify-map pylookup-mode-map
       :mode pylookup-mode)
-    (let ((dir (configuration-layer/get-layer-local-dir 'python)))
-      (setq pylookup-dir (concat dir "pylookup/")
-            pylookup-program (concat pylookup-dir "pylookup.py")
-            pylookup-db-file (concat pylookup-dir "pylookup.db")))
+    (let ((dir (expand-file-name
+                "pylookup/" (configuration-layer/get-layer-local-dir 'python))))
+      (setq pylookup-program (expand-file-name "pylookup.py" dir)
+            pylookup-db-file (expand-file-name "pylookup.db"
+                                               spacemacs-cache-directory)))
     (setq pylookup-completing-read 'completing-read)))
 
 (defun python/init-python-pytest ()
@@ -442,7 +451,8 @@
       "cC" 'spacemacs/python-execute-file-focus
       "dt" 'spacemacs/python-toggle-breakpoint
       "gb" 'xref-go-back
-      "ri" 'spacemacs/python-remove-unused-imports
+      (if (eq python-backend 'eglot) "rU" "ri")
+      'spacemacs/python-remove-unused-imports
       "sB" 'spacemacs/python-shell-send-buffer-switch
       "sb" 'spacemacs/python-shell-send-buffer
       "sE" 'spacemacs/python-shell-send-statement-switch
@@ -521,7 +531,8 @@
   (spacemacs|use-package-add-hook xcscope
     :post-init
     (spacemacs/set-leader-keys-for-major-mode 'python-mode
-      "gi" 'cscope/run-pycscope)))
+      (if (memq python-backend '(lsp eglot)) "gc" "gi")
+      'cscope/run-pycscope)))
 
 (defun python/init-yapfify ()
   (use-package yapfify

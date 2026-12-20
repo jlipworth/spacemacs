@@ -44,7 +44,7 @@
     (spacemacs//python-setup-anaconda-company)))
 
 (defun spacemacs//python-setup-dap ()
-  "Conditionally setup elixir DAP integration."
+  "Conditionally setup Python DAP integration."
   ;; currently DAP is only available using LSP
   (when (eq python-backend 'lsp)
     (spacemacs//python-setup-lsp-dap)))
@@ -76,12 +76,6 @@
   (eldoc-mode)
   (when (configuration-layer/package-used-p 'anaconda-mode)
     (anaconda-eldoc-mode)))
-
-(defun spacemacs/anaconda-view-forward-and-push ()
-  "Find next button and hit RET"
-  (interactive)
-  (forward-button 1)
-  (call-interactively #'push-button))
 
 
 ;; eglot
@@ -193,7 +187,7 @@ ROOT-DIR should be the directory path for the environment, `nil' for clean up."
             (equal python-shell-interpreter spacemacs--python-shell-interpreter-origin))
     (if-let* ((default-directory root-dir))
         (let* ((pyshell (or (spacemacs/pyenv-executable-find
-                             '("ipython3" "ipython" "python3" "python2" "python"))
+                             '("ipython3" "ipython" "python3" "python"))
                             "python3"))
                (ipythonp (string-search "ipython" (file-name-nondirectory pyshell))))
           (setq-local python-shell-interpreter pyshell
@@ -204,14 +198,14 @@ ROOT-DIR should be the directory path for the environment, `nil' for clean up."
 
 (defun spacemacs//python-setup-checkers (&optional root-dir)
   "Setup the checkers.
-ROOT-DIR should be the path for the environemnt, `nil' for clean up"
-  (when (fboundp 'flycheck-set-checker-executable)
+ROOT-DIR should be the directory path for the environment, `nil' for clean up."
+  (when (fboundp 'flycheck-checker-executable-variable)
     (dolist (x '("pylint" "flake8"))
-      (if-let* ((default-directory root-dir))
-          (when-let* ((exe (spacemacs/pyenv-executable-find (list x))))
-            (flycheck-set-checker-executable (concat "python-" x) exe))
-        ;; else root-dir is nil
-        (set (flycheck-checker-executable-variable (concat "python-" x)) nil)))))
+      (let ((var (flycheck-checker-executable-variable (concat "python-" x))))
+        (if-let* ((default-directory root-dir))
+            (when-let* ((exe (spacemacs/pyenv-executable-find (list x))))
+              (set var exe))
+          (set var nil))))))
 
 (defun spacemacs/python-setup-everything (&optional root-dir)
   (funcall 'spacemacs//python-setup-shell root-dir)
@@ -401,9 +395,13 @@ location of \".venv\" file, then relative to pyvenv-workon-home()."
   (if (listp python-test-runner) (car python-test-runner) python-test-runner))
 
 (defun spacemacs//python-get-secondary-testrunner ()
-  "Get the secondary test runner"
-  (cdr (assoc (spacemacs//python-get-main-testrunner) '((pytest . nose)
-                                                        (nose . pytest)))))
+  "Get the secondary test runner if enabled, otherwise the main runner."
+  (let* ((main (spacemacs//python-get-main-testrunner))
+         (secondary (cdr (assq main '((pytest . nose)
+                                      (nose . pytest))))))
+    (if (spacemacs//python-runner-enabled-p secondary)
+        secondary
+      main)))
 
 (defun spacemacs//python-call-correct-test-function (arg funcalist)
   "Call a test function based on the chosen test framework.
@@ -417,7 +415,7 @@ to be called for each testrunner. "
                         (spacemacs//python-get-main-testrunner)))
          (test-function (assq test-runner funcalist)))
     (if test-function
-        (funcall (cdr (assoc test-runner funcalist)))
+        (funcall (cdr test-function))
       (user-error "This test function is not available with the `%S' runner."
                   test-runner))))
 
@@ -580,9 +578,9 @@ otherwise falls back to `py-isort-buffer'."
 
 (defun spacemacs//bind-python-formatter-keys ()
   "Bind the python formatter keys.
-Bind formatter to '==' for LSP and '='for all other backends."
+Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
   (spacemacs/set-leader-keys-for-major-mode 'python-mode
-    (if (eq python-backend 'lsp)
+    (if (memq python-backend '(lsp eglot))
         "=="
       "=")
     'spacemacs/python-format-buffer))
@@ -625,24 +623,9 @@ Bind formatter to '==' for LSP and '='for all other backends."
   "Send the block under cursor to shell. If optional argument ARG is non-nil
 (interactively, the prefix argument), send the block body with its header."
   (interactive "P")
-  (if (fboundp 'python-shell-send-block)
-      (let ((python-mode-hook nil)
-            (python-base-mode-hook nil))
-        (call-interactively #'python-shell-send-block))
-    (let ((python-mode-hook nil)
-          (python-base-mode-hook nil)
-          (beg (save-excursion
-                 (when (python-nav-beginning-of-block)
-                   (if arg
-                       (beginning-of-line)
-                     (python-nav-end-of-statement)
-                     (beginning-of-line 2)))
-                 (point-marker)))
-          (end (save-excursion (python-nav-end-of-block)))
-          (python-indent-guess-indent-offset-verbose nil))
-      (if (and beg end)
-          (python-shell-send-region beg end nil msg t)
-        (user-error "Can't get code block from current position.")))))
+  (let ((python-mode-hook nil)
+        (python-base-mode-hook nil))
+    (call-interactively #'python-shell-send-block)))
 
 (defun spacemacs/python-shell-send-block-switch (&optional arg)
   "Send block to shell and switch to it in insert mode."
@@ -661,7 +644,7 @@ Bind formatter to '==' for LSP and '='for all other backends."
     (evil-insert-state)))
 
 (defun spacemacs/python-shell-send-buffer ()
-  "Send buffer content to shell and switch to it in insert mode."
+  "Send buffer content to shell."
   (interactive)
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil))
@@ -677,7 +660,7 @@ Bind formatter to '==' for LSP and '='for all other backends."
     (evil-insert-state)))
 
 (defun spacemacs/python-shell-send-defun ()
-  "Send function content to shell and switch to it in insert mode."
+  "Send function content to shell."
   (interactive)
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil))
@@ -693,23 +676,23 @@ Bind formatter to '==' for LSP and '='for all other backends."
     (evil-insert-state)))
 
 (defun spacemacs/python-shell-send-region (start end)
-  "Send region content to shell and switch to it in insert mode."
+  "Send region content to shell."
   (interactive "r")
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil))
     (python-shell-send-region start end)))
 
 (defun spacemacs/python-shell-send-line ()
-  "Send the current line to shell"
+  "Send the current line to shell."
   (interactive)
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil)
-        (start (point-at-bol))
-        (end (point-at-eol)))
+        (start (line-beginning-position))
+        (end (line-end-position)))
     (python-shell-send-region start end)))
 
 (defun spacemacs/python-shell-send-line-switch ()
-  "Send the current line to shell and switch to it insert mode."
+  "Send the current line to shell and switch to it in insert mode."
   (interactive)
   (call-interactively #'spacemacs/python-shell-send-line)
   (python-shell-switch-to-shell)
@@ -729,15 +712,15 @@ Bind formatter to '==' for LSP and '='for all other backends."
   (python-shell-switch-to-shell)
   (evil-insert-state))
 
-(defun spacemacs/python-shell-send-with-output(start end)
+(defun spacemacs/python-shell-send-with-output (start end)
   "Send region content to shell and show output in comint buffer.
 If region is not active then send line."
   (interactive "r")
   (let ((python-mode-hook nil)
         (python-base-mode-hook nil)
-        (process-buffer (python-shell-get-process))
-        (line-start (point-at-bol))
-        (line-end (point-at-eol)))
+        (process-buffer (python-shell-get-process-or-error))
+        (line-start (line-beginning-position))
+        (line-end (line-end-position)))
     (if (region-active-p)
         (comint-send-region process-buffer start end)
       (comint-send-region process-buffer line-start line-end))
@@ -772,12 +755,15 @@ If region is not active then send line."
 (defun spacemacs/python-execute-file (arg)
   "Execute a python script in a shell."
   (interactive "P")
-  ;; set compile command to buffer-file-name
-  ;; universal argument put compile buffer in comint mode
-  (let ((universal-argument t)
-        (compile-command (format "%s %s"
-                                 (spacemacs/pyenv-executable-find (list python-shell-interpreter))
-                                 (shell-quote-argument (file-name-nondirectory buffer-file-name)))))
+  ;; Set compile command to buffer-file-name; passing t to `compile' puts
+  ;; the compilation buffer in comint mode.
+  (let* ((python-exe (or (spacemacs/pyenv-executable-find
+                          (list python-shell-interpreter))
+                         python-shell-interpreter))
+         (compile-command
+          (format "%s %s"
+                  python-exe
+                  (shell-quote-argument (file-name-nondirectory buffer-file-name)))))
     (if arg
         (call-interactively 'compile)
       (compile compile-command t)
@@ -790,13 +776,10 @@ If region is not active then send line."
   (interactive "P")
   (spacemacs/python-execute-file arg)
   (switch-to-buffer-other-window "*compilation*")
-  (end-of-buffer)
+  (goto-char (point-max))
   (evil-insert-state))
 
 (defun spacemacs//bind-python-repl-keys ()
-  "Bind the keys for testing in Python."
-  (spacemacs/declare-prefix-for-mode 'inferior-python-mode "mv" "virtualenv")
+  "Bind the keys for the Python REPL."
   (spacemacs/set-leader-keys-for-major-mode 'inferior-python-mode
-    "c" 'comint-clear-buffer
-    "r" 'pyvenv-restart-python
-    "vw" 'pyvenv-workon))
+    "c" 'comint-clear-buffer))
