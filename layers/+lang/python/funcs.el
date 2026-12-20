@@ -22,16 +22,21 @@
 
 
 (defun spacemacs//poetry-activate ()
-  "Attempt to activate Poetry only if its configuration file is found."
-  (let ((root-path (locate-dominating-file default-directory "pyproject.toml")))
-    (when root-path
+  "Attempt to activate Poetry only if a Poetry pyproject.toml is found."
+  (when (fboundp 'poetry-venv-workon)
+    (when-let* ((root-path (locate-dominating-file default-directory "pyproject.toml"))
+                (pyproject (expand-file-name "pyproject.toml" root-path))
+                ((with-temp-buffer
+                   (insert-file-contents-literally pyproject)
+                   (re-search-forward "^\\[tool\\.poetry\\b" nil t))))
       (message "Poetry configuration file found. Activating virtual environment.")
       (poetry-venv-workon))))
 
 
 (defun spacemacs//python-setup-backend ()
   "Conditionally setup python backend."
-  (when python-pipenv-activate (pipenv-activate))
+  (when (and python-pipenv-activate (fboundp 'pipenv-activate))
+    (pipenv-activate))
   (when python-poetry-activate (spacemacs//poetry-activate))
   (pcase python-backend
     ('anaconda (spacemacs//python-setup-anaconda))
@@ -294,13 +299,19 @@ ROOT-DIR should be the directory path for the environment, `nil' for clean up."
   "Use Autoflake to remove unused imports.
 Equivalent to: autoflake --remove-all-unused-imports --in-place <FILE>"
   (interactive)
-  (if (executable-find "autoflake")
-      (if (not (eql 0
-                    (shell-command (format "autoflake --remove-all-unused-imports --in-place %s"
-                                           (shell-quote-argument (buffer-file-name))))))
-          (pop-to-buffer shell-command-buffer-name)
-        (revert-buffer t t t))
-    (user-error "Cannot find autoflake executable")))
+  (let ((file (or (buffer-file-name)
+                  (user-error "Buffer is not visiting a file")))
+        (exe (or (executable-find "autoflake")
+                 (user-error "Cannot find autoflake executable"))))
+    (when (buffer-modified-p)
+      (save-buffer))
+    (let ((out-buf (get-buffer-create "*autoflake*")))
+      (with-current-buffer out-buf (erase-buffer))
+      (if (not (eql 0 (call-process exe nil out-buf nil
+                                    "--remove-all-unused-imports"
+                                    "--in-place" file)))
+          (pop-to-buffer out-buf)
+        (revert-buffer t t t)))))
 
 (defvar spacemacs--python-pyvenv-activating nil
   "Non-nil while `pyvenv-activate' is running to suppress nested deactivate advice.")
@@ -676,9 +687,10 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
   (add-hook 'before-save-hook 'spacemacs//python-lsp-format-on-save nil t))
 
 (defun spacemacs//python-lsp-format-on-save ()
-  (condition-case err
+  (condition-case nil
       (when (and python-format-on-save
-                 (eq python-formatter 'lsp))
+                 (eq python-formatter 'lsp)
+                 (bound-and-true-p lsp-managed-mode))
         (lsp-format-buffer))
     (lsp-capability-not-supported
      (display-warning
@@ -827,27 +839,31 @@ If region is not active then send line."
   (interactive "P")
   ;; Set compile command to buffer-file-name; passing t to `compile' puts
   ;; the compilation buffer in comint mode.
-  (let* ((python-exe (or (spacemacs/pyenv-executable-find
+  (let* ((file (or (buffer-file-name)
+                   (user-error "Buffer is not visiting a file")))
+         (python-exe (or (spacemacs/pyenv-executable-find
                           (list python-shell-interpreter))
                          python-shell-interpreter))
          (compile-command
           (format "%s %s"
-                  python-exe
-                  (shell-quote-argument (file-name-nondirectory buffer-file-name)))))
+                  (shell-quote-argument python-exe)
+                  (shell-quote-argument (file-name-nondirectory file)))))
     (if arg
         (call-interactively 'compile)
-      (compile compile-command t)
-      (with-current-buffer (get-buffer "*compilation*")
-        (inferior-python-mode)))))
+      (let ((buf (compile compile-command t)))
+        (with-current-buffer buf
+          (inferior-python-mode))
+        buf))))
 
 (defun spacemacs/python-execute-file-focus (arg)
   "Execute a python script in a shell and switch to the shell buffer in
  `insert state'."
   (interactive "P")
-  (spacemacs/python-execute-file arg)
-  (switch-to-buffer-other-window "*compilation*")
-  (goto-char (point-max))
-  (evil-insert-state))
+  (let ((buf (spacemacs/python-execute-file arg)))
+    (switch-to-buffer-other-window (or (and (bufferp buf) buf)
+                                       "*compilation*"))
+    (goto-char (point-max))
+    (evil-insert-state)))
 
 (defun spacemacs//bind-python-repl-keys ()
   "Bind the keys for the Python REPL."

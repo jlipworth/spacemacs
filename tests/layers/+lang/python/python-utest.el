@@ -422,3 +422,44 @@
           (setq python-backend 'lsp)
           (spacemacs//python-setup-checkers default-directory)
           (should (= probed 0)))))))
+
+(ert-deftest python-edge-case-guards-and-safe-local-vars ()
+  (python-test--run-isolated
+   `(progn
+      ;; 1. `python-test-runner' accepts both symbol and list of symbols as safe-local-variable.
+      (should (safe-local-variable-p 'python-test-runner 'pytest))
+      (should (safe-local-variable-p 'python-test-runner '(pytest nose)))
+      (should-not (safe-local-variable-p 'python-test-runner '(pytest "bad")))
+      ;; 2. `spacemacs//python-lsp-format-on-save' is a no-op when `lsp-managed-mode' is nil.
+      (let ((formatted 0))
+        (cl-letf (((symbol-function 'lsp-format-buffer)
+                   (lambda () (cl-incf formatted))))
+          (let ((python-format-on-save t)
+                (python-formatter 'lsp)
+                (lsp-managed-mode nil))
+            (spacemacs//python-lsp-format-on-save)
+            (should (= formatted 0)))))
+      ;; 3. `spacemacs//poetry-activate' ignores non-poetry `pyproject.toml' files.
+      (let ((proj (make-temp-file "non-poetry-" t))
+            (activated 0))
+        (write-region "[tool.ruff]\nline-length = 88\n" nil
+                      (expand-file-name "pyproject.toml" proj))
+        (unwind-protect
+            (cl-letf (((symbol-function 'poetry-venv-workon)
+                       (lambda () (cl-incf activated))))
+              (let ((default-directory (file-name-as-directory proj)))
+                (spacemacs//poetry-activate)
+                (should (= activated 0))
+                (write-region "[tool.poetry]\nname = \"demo\"\n" nil
+                              (expand-file-name "pyproject.toml" proj))
+                (spacemacs//poetry-activate)
+                (should (= activated 1))))
+          (delete-directory proj t)))
+      ;; 4. `spacemacs/python-execute-file' and `spacemacs/python-remove-unused-imports'
+      ;;    signal clean `user-error' on non-file buffers.
+      (with-temp-buffer
+        (should-error (spacemacs/python-execute-file nil) :type 'user-error)
+        (should-error (spacemacs/python-remove-unused-imports) :type 'user-error))
+      ;; 5. `nosetests-again' is autoloaded by `python/init-nose'.
+      (python/init-nose)
+      (should (autoloadp (symbol-function 'nosetests-again))))))
