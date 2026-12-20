@@ -87,38 +87,48 @@
 
 (ert-deftest ess-post-init-flycheck-disables-flymake-and-gates-lsp ()
   (ess-test--run-isolated
-   `(let ((enabled-modes nil))
+   `(let ((enabled-modes nil)
+          (flycheck-calls 0))
+      (defvar syntax-checking-enable-by-default t)
       (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
         `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
       (defun configuration-layer/layer-used-p (_layer) t)
       (defun spacemacs/enable-flycheck (mode) (push mode enabled-modes))
+      (defun flycheck-mode (&optional _arg) (cl-incf flycheck-calls))
       (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
       (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
       (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
-      ;; Under LSP: disable `ess-use-flymake' and skip eager `flycheck-global-modes'.
-      (setq ess-r-backend 'lsp
-            ess-use-flymake t)
+      ;; `ess-r-backend' is safe as a `.dir-locals.el' symbol.
+      (should (safe-local-variable-p 'ess-r-backend 'ess))
+      ;; Never adds `ess-r-mode' to `flycheck-global-modes'; dispatches via local-vars hook.
+      (setq ess-use-flymake t)
       (ess/post-init-flycheck)
       (should-not ess-use-flymake)
       (should-not (memq 'ess-r-mode enabled-modes))
+      (should (memq #'spacemacs//ess-setup-r-flycheck ess-r-mode-local-vars-hook))
       ;; Verify `ess-r-mode' does not enable `flymake-mode' when `ess-use-flymake' is nil.
       (require 'ess-r-mode)
       (with-temp-buffer
         (ess-r-mode)
-        (should-not (bound-and-true-p flymake-mode)))
-      ;; Under non-LSP `ess' backend: still disable flymake and enable flycheck.
-      (setq ess-r-backend 'ess
-            ess-use-flymake t
-            enabled-modes nil)
-      (ess/post-init-flycheck)
-      (should-not ess-use-flymake)
-      (should (memq 'ess-r-mode enabled-modes)))))
+        (should-not (bound-and-true-p flymake-mode))
+        ;; Buffer-local `'lsp' skips eager `flycheck-mode'.
+        (let ((ess-r-backend 'lsp))
+          (spacemacs//ess-setup-r-flycheck)
+          (should (= flycheck-calls 0)))
+        ;; Buffer-local `'ess' (including `.dir-locals.el' override) enables `flycheck-mode'.
+        (let ((ess-r-backend 'ess))
+          (spacemacs//ess-setup-r-flycheck)
+          (should (= flycheck-calls 1)))))))
 
 (ert-deftest ess-lsp-uses-local-vars-hook-and-removes-ess-eldoc ()
   (ess-test--run-isolated
-   `(let ((lsp-called 0))
+   `(progn
+      (defvar company-calls nil)
+      (let ((lsp-called 0))
       (defmacro spacemacs|define-jump-handlers (mode &rest handlers)
         `(defvar ,(intern (format "spacemacs-jump-handlers-%S" mode)) ',handlers))
+      (defmacro spacemacs|add-company-backends (&rest props)
+        `(push ',props company-calls))
       (defun configuration-layer/layer-used-p (_layer) t)
       (defun evil-set-initial-state (_mode _state) nil)
       (defun spacemacs/register-repl (_feature _fn &optional _tag) nil)
@@ -129,16 +139,32 @@
       (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
       (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
       (ess/init-ess)
+      (ess/post-init-company)
+      (should-not ess-imenu-use-S)
       (should (memq #'spacemacs//ess-may-setup-r-lsp ess-r-mode-local-vars-hook))
+      (should (memq #'spacemacs//ess-setup-r-company ess-r-mode-local-vars-hook))
       (should-not (memq #'spacemacs//ess-may-setup-r-lsp
                         (bound-and-true-p ess-r-mode-hook)))
       (require 'ess-r-mode)
       (with-temp-buffer
         (ess-r-mode)
+        (should-not (featurep 'imenu))
         (should (memq #'ess-r-eldoc-function eldoc-documentation-functions))
+        (should (memq #'ess-r-object-completion completion-at-point-functions))
         (spacemacs//ess-may-setup-r-lsp)
         (should (= lsp-called 1))
-        (should-not (memq #'ess-r-eldoc-function eldoc-documentation-functions))))))
+        (should-not (memq #'ess-r-eldoc-function eldoc-documentation-functions))
+        (should-not (memq #'ess-r-object-completion completion-at-point-functions))
+        (should-not (memq #'ess-r-package-completion completion-at-point-functions))
+        (should (memq #'ess-roxy-complete-tag completion-at-point-functions))
+        (should (memq #'ess-filename-completion completion-at-point-functions)))
+      ;; Company backend dispatch honors buffer-local `ess-r-backend'.
+      (setq company-calls nil)
+      (let ((ess-r-backend 'lsp)) (spacemacs//ess-setup-r-company))
+      (should (eq (plist-get (car company-calls) :backends) 'company-capf))
+      (let ((ess-r-backend 'ess)) (spacemacs//ess-setup-r-company))
+      (should (equal (plist-get (car company-calls) :backends)
+                     '(company-R-library company-R-args company-R-objects :separate)))))))
 
 (ert-deftest ess-jump-handler-repl-fallback-and-keymap-isolation ()
   (ess-test--run-isolated

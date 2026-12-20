@@ -39,22 +39,18 @@
   (spacemacs|add-company-backends
     :backends (company-R-library company-R-args company-R-objects :separate)
     :modes inferior-ess-r-mode)
-
-  (unless (eq ess-r-backend 'lsp)
-    (spacemacs|add-company-backends
-      :backends (company-R-library company-R-args company-R-objects :separate)
-      :modes ess-r-mode)))
+  (add-hook 'ess-r-mode-local-vars-hook #'spacemacs//ess-setup-r-company))
 
 (defun ess/post-init-flycheck ()
   ;; ESS enables `flymake-mode' in `ess-r-mode-hook' before
   ;; `global-flycheck-mode' or `lsp-deferred' runs, leaving duplicate
   ;; `ess-r-flymake' R subprocesses running alongside flycheck/LSP.
   (setq ess-use-flymake nil)
-  ;; Under LSP, `lsp-diagnostics-flycheck-enable' enables `flycheck-mode'
-  ;; once attached; adding `ess-r-mode' to `flycheck-global-modes' eagerly
-  ;; runs `flycheck-r-has-lintr' synchronously before `lsp-deferred' attaches.
-  (unless (eq ess-r-backend 'lsp)
-    (spacemacs/enable-flycheck 'ess-r-mode)))
+  ;; Dispatch on `ess-r-mode-local-vars-hook' instead of adding `ess-r-mode'
+  ;; to `flycheck-global-modes' so LSP buffers never trigger the synchronous
+  ;; `flycheck-r-has-lintr' probe before `lsp-deferred' attaches, while
+  ;; `.dir-locals.el' overrides to `ess' still enable `flycheck-mode'.
+  (add-hook 'ess-r-mode-local-vars-hook #'spacemacs//ess-setup-r-flycheck))
 
 (defun ess/init-ess ()
   (use-package ess
@@ -62,6 +58,7 @@
     :init
     (setq ess-use-company nil
           ess-use-toolbar nil
+          ess-imenu-use-S nil
           ess-style 'DEFAULT)
 
     ;; add support for evil states
@@ -82,8 +79,8 @@
       (spacemacs/ess-bind-keys-for-julia))
     (with-eval-after-load 'ess-r-mode
       (spacemacs/ess-bind-keys-for-r)
+      (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
       (unless (eq ess-r-backend 'lsp)
-        (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
         (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
           "hh" #'ess-display-help-on-object)))
     (with-eval-after-load 'ess-inf

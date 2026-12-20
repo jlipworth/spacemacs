@@ -34,8 +34,30 @@
   (if (configuration-layer/layer-used-p 'lsp)
       (progn
         (remove-hook 'eldoc-documentation-functions #'ess-r-eldoc-function t)
+        (remove-hook 'completion-at-point-functions #'ess-r-object-completion t)
+        (remove-hook 'completion-at-point-functions #'ess-r-package-completion t)
         (lsp-deferred))
     (message "`lsp' layer is not installed, please add `lsp' layer to your dotfile.")))
+
+(defun spacemacs//ess-setup-r-company ()
+  "Conditionally setup `company' backends for `ess-r-mode' based on backend."
+  (pcase ess-r-backend
+    ('lsp (spacemacs|add-company-backends
+            :backends company-capf
+            :modes ess-r-mode
+            :append-hooks nil
+            :call-hooks t))
+    (_ (spacemacs|add-company-backends
+         :backends (company-R-library company-R-args company-R-objects :separate)
+         :modes ess-r-mode
+         :append-hooks nil
+         :call-hooks t))))
+
+(defun spacemacs//ess-setup-r-flycheck ()
+  "Enable `flycheck-mode' in `ess-r-mode' when not using LSP."
+  (when (and (bound-and-true-p syntax-checking-enable-by-default)
+             (not (eq ess-r-backend 'lsp)))
+    (flycheck-mode 1)))
 
 
 ;; Key Bindings
