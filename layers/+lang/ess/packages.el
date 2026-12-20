@@ -54,6 +54,7 @@
     :defer t
     :init
     (setq ess-use-company nil
+          ess-use-toolbar nil
           ess-offset-continued 'straight
           ess-nuke-trailing-whitespace-p t
           ess-default-style 'DEFAULT)
@@ -61,21 +62,26 @@
     ;; add support for evil states
     (evil-set-initial-state 'ess-help-mode 'motion)
 
-    (spacemacs/register-repl 'ess-site #'spacemacs/ess-start-repl)
+    (spacemacs/register-repl 'ess-r-mode #'spacemacs/ess-start-repl "ess")
 
     (add-hook 'ess-r-mode-hook #'spacemacs//ess-may-setup-r-lsp)
     (add-hook 'inferior-ess-mode-hook
               'spacemacs//ess-fix-read-only-inferior-ess-mode)
 
-    :config
-    (require 'ess-site)                 ; ensure fully loaded for config to work
-    (define-key ess-mode-map (kbd "s-<return>") #'ess-eval-line)
-    (spacemacs/ess-bind-keys-for-julia)
-    (spacemacs/ess-bind-keys-for-r)
-    (unless (eq ess-r-backend 'lsp)
-      (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
-      (define-key ess-doc-map "h" #'ess-display-help-on-object))
-    (spacemacs/ess-bind-keys-for-inferior))
+    ;; Bind keys per feature instead of requiring `ess-site' in `:config',
+    ;; which fires mid-load when `ess.el' provides `ess' and re-enters
+    ;; `ess-r-mode' / `ess-mode' while eagerly loading SAS, BUGS, S+, and toolbar.
+    (with-eval-after-load 'ess-mode
+      (define-key ess-mode-map (kbd "s-<return>") #'ess-eval-line))
+    (with-eval-after-load 'ess-julia
+      (spacemacs/ess-bind-keys-for-julia))
+    (with-eval-after-load 'ess-r-mode
+      (spacemacs/ess-bind-keys-for-r)
+      (unless (eq ess-r-backend 'lsp)
+        (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
+        (define-key ess-doc-map "h" #'ess-display-help-on-object)))
+    (with-eval-after-load 'ess-inf
+      (spacemacs/ess-bind-keys-for-inferior)))
 
   ;; xref integration added with #96ef5a6
   (spacemacs|define-jump-handlers ess-mode 'xref-find-definitions))
