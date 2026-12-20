@@ -60,7 +60,11 @@
 
 (defun spacemacs//python-setup-anaconda ()
   "Setup anaconda backend."
-  (anaconda-mode))
+  (anaconda-mode)
+  (when (and (configuration-layer/layer-used-p 'syntax-checking)
+             (bound-and-true-p syntax-checking-enable-by-default)
+             (fboundp 'flycheck-mode))
+    (flycheck-mode 1)))
 
 (defun spacemacs//python-setup-anaconda-company ()
   "Setup anaconda auto-completion."
@@ -82,6 +86,7 @@
 
 (defun spacemacs//python-setup-eglot ()
   "Setup eglot backend."
+  (remove-hook 'eldoc-documentation-functions #'python-eldoc-function t)
   (eglot-ensure))
 
 ;; lsp
@@ -104,6 +109,7 @@
   "Setup lsp backend."
   (if (configuration-layer/layer-used-p 'lsp)
       (progn
+        (remove-hook 'eldoc-documentation-functions #'python-eldoc-function t)
         (require (pcase python-lsp-server
                    ('pylsp 'lsp-pylsp)
                    ('pyright 'lsp-pyright)
@@ -163,6 +169,12 @@
   (highlight-lines-matching-regexp "\\(pdb\\|ipdb\\|pudb\\|wdb\\)\\.set_trace()")
   (highlight-lines-matching-regexp "trepan\\.api\\.debug()"))
 
+(defun spacemacs//pyenv-command-output (&rest args)
+  "Run `pyenv' with ARGS via `call-process' and return trimmed stdout, or nil."
+  (with-temp-buffer
+    (when (eql 0 (apply #'call-process "pyenv" nil t nil args))
+      (string-trim (buffer-string)))))
+
 (defun spacemacs/pyenv-executable-find (commands)
   "Find executable taking pyenv shims into account.
 
@@ -182,38 +194,62 @@ compatibility."
                    (cl-find-if 'executable-find commands)))
                exec-path)
 
-    (let ((pyenv-vers (split-string (string-trim (shell-command-to-string "pyenv version-name")) ":")))
+    (when-let* ((ver-out (spacemacs//pyenv-command-output "version-name"))
+                (pyenv-vers (split-string ver-out ":" t)))
       (cl-some
        (lambda (cmd)
-         (when-let* ((pyenv-cmd (string-trim (shell-command-to-string (concat "pyenv which " cmd))))
-                     ((not (string-match "not found" pyenv-cmd))))
+         (when-let* ((pyenv-cmd (spacemacs//pyenv-command-output "which" cmd))
+                     ((not (string-empty-p pyenv-cmd))))
            (cl-some
             (lambda (ver)
-              (cond ((string-match ver pyenv-cmd) pyenv-cmd)
-                    ((string-match ver "system") (and (executable-find cmd) cmd))))
+              (cond ((string-search ver pyenv-cmd) pyenv-cmd)
+                    ((string= ver "system") (and (executable-find cmd) cmd))))
             pyenv-vers)))
        commands))))
 
+(defvar spacemacs--python-global-shell-initialized nil
+  "Non-nil once global `python-shell-interpreter' discovery has run.")
+
+(defun spacemacs//python-ensure-global-shell (&rest _)
+  "Lazily initialize global `python-shell-interpreter' if uncustomized."
+  (unless spacemacs--python-global-shell-initialized
+    (setq spacemacs--python-global-shell-initialized t)
+    (when (equal (default-value 'python-shell-interpreter)
+                 spacemacs--python-shell-interpreter-origin)
+      (let* ((pyshell (or (spacemacs/pyenv-executable-find
+                           '("ipython3" "ipython" "python3" "python"))
+                          "python3"))
+             (ipythonp (string-search "ipython" (file-name-nondirectory pyshell))))
+        (setq spacemacs--python-shell-interpreter-origin pyshell)
+        (set-default-toplevel-value 'python-shell-interpreter pyshell)
+        (set-default-toplevel-value 'python-shell-interpreter-args
+                                    (if ipythonp "-i --simple-prompt" "-i"))))))
+
 (defun spacemacs//python-setup-shell (&optional root-dir)
-  "Setup the python shell if no customer prefered value or the value be cleaned.
+  "Setup the python shell if no custom preferred value was configured.
 ROOT-DIR should be the directory path for the environment, `nil' for clean up."
-  (when (or (not (bound-and-true-p python-shell-interpreter))
-            (equal python-shell-interpreter spacemacs--python-shell-interpreter-origin))
-    (if-let* ((default-directory root-dir))
+  (if-let* ((default-directory root-dir))
+      (when (or (not (bound-and-true-p python-shell-interpreter))
+                (equal python-shell-interpreter
+                       spacemacs--python-shell-interpreter-origin))
         (let* ((pyshell (or (spacemacs/pyenv-executable-find
                              '("ipython3" "ipython" "python3" "python"))
                             "python3"))
                (ipythonp (string-search "ipython" (file-name-nondirectory pyshell))))
           (setq-local python-shell-interpreter pyshell
-                      python-shell-interpreter-args (if ipythonp "-i --simple-prompt" "-i")))
-      ;; args is nil, clean up the variables
-      (setq-local python-shell-interpreter nil
-                  python-shell-interpreter-args nil))))
+                      python-shell-interpreter-args
+                      (if ipythonp "-i --simple-prompt" "-i"))))
+    ;; Clean up buffer-local overrides without setting `python-shell-interpreter' to nil.
+    (when (local-variable-p 'python-shell-interpreter)
+      (kill-local-variable 'python-shell-interpreter))
+    (when (local-variable-p 'python-shell-interpreter-args)
+      (kill-local-variable 'python-shell-interpreter-args))))
 
 (defun spacemacs//python-setup-checkers (&optional root-dir)
   "Setup the checkers.
 ROOT-DIR should be the directory path for the environment, `nil' for clean up."
-  (when (fboundp 'flycheck-checker-executable-variable)
+  (when (and (not (memq python-backend '(lsp eglot)))
+             (fboundp 'flycheck-checker-executable-variable))
     (dolist (x '("pylint" "flake8"))
       (let ((var (flycheck-checker-executable-variable (concat "python-" x))))
         (if-let* ((default-directory root-dir))

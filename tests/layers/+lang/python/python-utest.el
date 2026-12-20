@@ -375,3 +375,50 @@
         (python/init-ruff-format)
         (require 'ruff-format)
         (should-not (fboundp 'spacemacs/python-ruff-sort-imports-on-save-mode))))))
+
+(ert-deftest python-flycheck-eldoc-and-shell-deferral ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      ;; 1. `python/post-init-flycheck' skips `python-mode' under `lsp' and `eglot'.
+      (let ((enabled nil))
+        (cl-letf (((symbol-function 'spacemacs/enable-flycheck)
+                   (lambda (m) (push m enabled))))
+          (setq python-backend 'lsp)
+          (python/post-init-flycheck)
+          (should-not enabled)
+          (setq python-backend 'eglot)
+          (python/post-init-flycheck)
+          (should-not enabled)
+          (setq python-backend 'anaconda)
+          (python/post-init-flycheck)
+          (should (memq 'python-mode enabled))))
+      ;; 2. `spacemacs//python-setup-lsp' and `-eglot' remove `python-eldoc-function' locally.
+      (cl-letf (((symbol-function 'configuration-layer/layer-used-p) (lambda (_) t))
+                ((symbol-function 'require) (lambda (&rest _) nil))
+                ((symbol-function 'lsp-deferred) #'ignore)
+                ((symbol-function 'eglot-ensure) #'ignore))
+        (with-temp-buffer
+          (let ((python-mode-hook nil) (python-base-mode-hook nil)) (python-mode))
+          (should (memq #'python-eldoc-function eldoc-documentation-functions))
+          (spacemacs//python-setup-lsp)
+          (should-not (memq #'python-eldoc-function eldoc-documentation-functions)))
+        (with-temp-buffer
+          (let ((python-mode-hook nil) (python-base-mode-hook nil)) (python-mode))
+          (should (memq #'python-eldoc-function eldoc-documentation-functions))
+          (spacemacs//python-setup-eglot)
+          (should-not (memq #'python-eldoc-function eldoc-documentation-functions))))
+      ;; 3. `spacemacs//python-setup-shell' cleanup kills local vars instead of setting nil.
+      (with-temp-buffer
+        (setq-local python-shell-interpreter "/tmp/venv/bin/python")
+        (setq-local python-shell-interpreter-args "-i")
+        (spacemacs//python-setup-shell nil)
+        (should-not (local-variable-p 'python-shell-interpreter))
+        (should (stringp python-shell-interpreter)))
+      ;; 4. `spacemacs//python-setup-checkers' is a no-op under `lsp'/`eglot'.
+      (let ((probed 0))
+        (cl-letf (((symbol-function 'flycheck-checker-executable-variable)
+                   (lambda (_) (cl-incf probed) 'dummy-var)))
+          (setq python-backend 'lsp)
+          (spacemacs//python-setup-checkers default-directory)
+          (should (= probed 0)))))))

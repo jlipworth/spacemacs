@@ -153,7 +153,12 @@
   (add-hook 'python-mode-hook 'turn-on-evil-matchit-mode))
 
 (defun python/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'python-mode)
+  ;; Under LSP/Eglot, `lsp-diagnostics-flycheck-enable' / `flycheck-eglot'
+  ;; enable `flycheck-mode' once attached; adding `python-mode' to
+  ;; `flycheck-global-modes' eagerly spawns throwaway checkers or synchronous
+  ;; `python3 -c' flake8/pylint probes before the server attaches.
+  (unless (memq python-backend '(lsp eglot))
+    (spacemacs/enable-flycheck 'python-mode))
   ;; Setup flycheck but only after pet is loaded.
   (with-eval-after-load 'pet
     (add-hook 'python-mode-hook 'pet-flycheck-setup)))
@@ -501,12 +506,9 @@
 
     (setq spacemacs--python-shell-interpreter-origin
           (eval (car (get 'python-shell-interpreter 'standard-value))))
-    ;; setup the global variables for python shell if no custom value
-    (when (equal python-shell-interpreter spacemacs--python-shell-interpreter-origin)
-      (spacemacs//python-setup-shell default-directory)
-      (setq spacemacs--python-shell-interpreter-origin python-shell-interpreter)
-      (dolist (x '(python-shell-interpreter python-shell-interpreter-args))
-        (set-default-toplevel-value x (symbol-value x))))))
+    ;; Defer eager global shell discovery (PATH/pyenv scans) until a REPL
+    ;; actually starts; virtualenv activation still configures buffer-locally.
+    (advice-add 'run-python :before #'spacemacs//python-ensure-global-shell)))
 
 (defun python/post-init-semantic ()
   (unless (memq python-backend '(lsp eglot))
