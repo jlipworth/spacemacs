@@ -52,7 +52,13 @@
       "upstreamBranch": "master",
       "files": ["layers/+lang/ess/packages.el"],
       "tracking": "jlipworth/spacemacs#59",
-      "upstreamRefs": [],
+      "upstreamRefs": [
+        "emacs-ess/ESS#1345",
+        "emacs-ess/ESS#1346",
+        "emacs-ess/ESS#1347",
+        "emacs-ess/ESS#1348",
+        "emacs-ess/ESS#490"
+      ],
       "reason": "O(1) 'in' font-lock, lazy tramp in ess-tracebug, O(1) BOL indentation/syntax climbing, dir-keyed package cache, flymake hook append, unreadable exec-path guard"
     }
   ]
