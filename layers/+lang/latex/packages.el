@@ -41,7 +41,11 @@
     flyspell
     ggtags
     (lsp-latex :requires lsp-mode)
-    (magic-latex-buffer :toggle latex-enable-magic)
+    (magic-latex-buffer :location (recipe
+                                   :fetcher github
+                                   :repo "jlipworth/magic-latex-buffer"
+                                   :commit "3a169bbe9c00f70e18fa8a08d6d9a17d3f9ae8e4")
+                        :toggle latex-enable-magic)
     smartparens
     (reftex :location built-in)
     typo
