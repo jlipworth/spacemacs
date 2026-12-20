@@ -40,7 +40,6 @@
     :backends (company-R-library company-R-args company-R-objects :separate)
     :modes inferior-ess-r-mode)
 
-  ;; Set R company to lsp manually to include file completion
   (unless (eq ess-r-backend 'lsp)
     (spacemacs|add-company-backends
       :backends (company-R-library company-R-args company-R-objects :separate)
@@ -63,9 +62,7 @@
     :init
     (setq ess-use-company nil
           ess-use-toolbar nil
-          ess-offset-continued 'straight
-          ess-nuke-trailing-whitespace-p t
-          ess-default-style 'DEFAULT)
+          ess-style 'DEFAULT)
 
     ;; add support for evil states
     (evil-set-initial-state 'ess-help-mode 'motion)
@@ -87,21 +84,20 @@
       (spacemacs/ess-bind-keys-for-r)
       (unless (eq ess-r-backend 'lsp)
         (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
-        (define-key ess-doc-map "h" #'ess-display-help-on-object)))
+        (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
+          "hh" #'ess-display-help-on-object)))
     (with-eval-after-load 'ess-inf
-      (spacemacs/ess-bind-keys-for-inferior)))
-
-  ;; xref integration added with #96ef5a6
-  (spacemacs|define-jump-handlers ess-mode 'xref-find-definitions))
+      (spacemacs/ess-bind-keys-for-inferior))))
 
 (defun ess/init-ess-R-data-view ()
   (use-package ess-R-data-view
     :defer t
-    :config
-    (dolist (mode '(ess-julia-mode ess-r-mode inferior-ess-mode))
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "hp" #'ess-R-dv-pprint
-        "ht" #'ess-R-dv-ctable))))
+    :init
+    (with-eval-after-load 'ess-r-mode
+      (dolist (mode '(ess-r-mode inferior-ess-r-mode))
+        (spacemacs/set-leader-keys-for-major-mode mode
+          "hp" #'ess-R-dv-pprint
+          "ht" #'ess-R-dv-ctable)))))
 
 (defun ess/pre-init-golden-ratio ()
   (spacemacs|use-package-add-hook golden-ratio
