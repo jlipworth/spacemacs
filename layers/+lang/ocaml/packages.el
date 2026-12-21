@@ -235,7 +235,7 @@
   (use-package utop
     :defer t
     :init
-    (add-hook 'tuareg-mode-hook #'utop-minor-mode)
+    (add-hook 'tuareg-mode-hook #'spacemacs//ocaml-setup-utop)
     (add-hook 'utop-mode-hook #'spacemacs//ocaml-utop-connect)
     (spacemacs/register-repl 'utop 'spacemacs/ocaml-start-or-switch-repl "ocaml")
     (dolist (mode '(tuareg-mode dune-mode))

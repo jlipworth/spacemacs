@@ -25,6 +25,11 @@
 
 (spacemacs|define-jump-handlers tuareg-mode)
 
+(defvar ocaml-utop-per-project nil
+  "When non-nil, keep a UTop session for each project and opam switch.
+The default uses the shared UTop buffer and checks its owner before sending.")
+(put 'ocaml-utop-per-project 'safe-local-variable #'booleanp)
+
 (defvar ocaml-opam-switch nil
   "Optional opam switch for OCaml and Dune buffers.
 Use `local' to follow a project's _opam directory, or a switch name.

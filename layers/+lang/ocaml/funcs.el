@@ -585,8 +585,56 @@ With PROJECT, stop at the nearest project or workspace boundary."
 
 ;;; UTop sessions and process callbacks
 
+(defvar-local spacemacs--ocaml-utop-project nil
+  "Project directory and switch for a dedicated UTop buffer, or nil if shared.")
+
 (defvar-local spacemacs--ocaml-utop-source nil
   "Source buffer that last used this UTop session.")
+
+(defvar-local spacemacs--ocaml-utop-packages nil
+  "Packages awaiting the source buffer's project and switch selection.")
+
+(defun spacemacs//ocaml-utop-defer-packages ()
+  "Keep utop.el's global file-local hook from using another project's REPL."
+  (when (and (bound-and-true-p utop-minor-mode) utop-package-list)
+    (setq-local spacemacs--ocaml-utop-packages utop-package-list
+                utop-package-list nil)))
+
+(defun spacemacs//ocaml-utop-load-packages ()
+  "Offer file-local packages to the session selected after local variables."
+  (when spacemacs--ocaml-utop-packages
+    (setq-local utop-package-list spacemacs--ocaml-utop-packages
+                spacemacs--ocaml-utop-packages nil)
+    (when (y-or-n-p (format "Load packages in UTop for %s? " (buffer-name)))
+      (unless (and (proper-list-p utop-package-list)
+                   (seq-every-p (lambda (name)
+                                  (and (stringp name) (not (string-blank-p name))
+                                       (not (string-match-p "[\0\r\n]" name))))
+                                utop-package-list))
+        (user-error "Expected a list of UTop package names"))
+      (let ((utop-buffer-name (spacemacs//ocaml-utop-buffer)))
+        (display-buffer utop-buffer-name)
+        (mapc #'utop-load-package utop-package-list)))))
+
+(defun spacemacs//ocaml-setup-utop ()
+  "Enable UTop in Tuareg and route file-local requests around the global hook."
+  (utop-minor-mode 1)
+  (add-hook 'hack-local-variables-hook #'spacemacs//ocaml-utop-defer-packages -90 t)
+  (add-hook 'hack-local-variables-hook #'spacemacs//ocaml-utop-load-packages 90 t))
+
+(defun spacemacs//ocaml-utop-name (project)
+  "Locate a UTop buffer for PROJECT, or give it a fresh name."
+  (if (not project)
+      utop-buffer-name
+    (or (seq-find (lambda (buf)
+                    (equal project (buffer-local-value 'spacemacs--ocaml-utop-project buf)))
+                  (buffer-list))
+        (generate-new-buffer-name
+         (format "*utop: %s%s*"
+                 (abbreviate-file-name (directory-file-name (car project)))
+                 (if-let* ((switch (nth 2 project)))
+                     (format " (%s)" switch)
+                   ""))))))
 
 (defun spacemacs//ocaml-utop-callback (fn process data)
   "Run FN with DATA only in PROCESS's own UTop buffer.
@@ -635,7 +683,7 @@ shared libraries its bytecode needs, even under `opam exec'."
                 (string-join (cons stubs (delete stubs paths)) path-separator))))
     process-environment))
 
-(defun spacemacs//ocaml-utop-start (command switch)
+(defun spacemacs//ocaml-utop-start (command project switch)
   "Start UTop in SWITCH, prompting for COMMAND before replacing a session."
   (let* ((directory default-directory)
          (edit utop-edit-command)
@@ -676,7 +724,8 @@ shared libraries its bytecode needs, even under `opam exec'."
       ;; Record even the absence of a switch. A later opam selection
       ;; cannot change the compiler of an already running process.
       (process-put utop-process 'spacemacs-ocaml-switch switch)
-      (setq-local utop-command command
+      (setq-local spacemacs--ocaml-utop-project project
+                  utop-command command
                   utop-edit-command edit
                   exec-path path
                   process-environment env)
@@ -695,6 +744,11 @@ ACTION can be `restart' to replace it or `existing' to require a live session."
   (let* ((source (current-buffer))
          (default-directory (or (spacemacs//ocaml-dune-root t) default-directory))
          (switch (spacemacs//ocaml-utop-switch-id))
+         (project (if (derived-mode-p 'utop-mode)
+                      spacemacs--ocaml-utop-project
+                    (when ocaml-utop-per-project
+                      (cons (file-truename default-directory) switch))))
+         (utop-buffer-name (spacemacs//ocaml-utop-name project))
          (buffer (utop-buffer))
          (live (and buffer (process-live-p (buffer-local-value 'utop-process buffer))))
          (previous (and buffer (buffer-local-value 'default-directory buffer)))
@@ -715,7 +769,7 @@ ACTION can be `restart' to replace it or `existing' to require a live session."
               ((equal utop-command "utop -emacs")
                (concat (spacemacs//ocaml-tool "utop") " -emacs"))
               (t utop-command))
-             switch)))
+             project switch)))
     (unless (eq source buffer)
       (with-current-buffer buffer
         (setq spacemacs--ocaml-utop-source source)))
