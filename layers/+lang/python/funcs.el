@@ -743,6 +743,17 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
         (python-base-mode-hook nil))
     (apply fn args)))
 
+(defun spacemacs//python-shell-send (fn &rest args)
+  "Call FN with ARGS after python.el installs the selected shell's helpers."
+  ;; This includes automatic and dedicated shells.  Wait only for an
+  ;; initial prompt, never to restart a slow or unresponsive process.
+  (when-let* ((proc (python-shell-get-process)))
+    (with-current-buffer (process-buffer proc)
+      (unless (or python-shell--first-prompt-received
+                  (python-shell-accept-process-output proc 2))
+        (user-error "Python is still starting.  Retry at the prompt"))))
+  (apply #'spacemacs//python-call-without-hooks fn args))
+
 (defun spacemacs//python-shell-switch-to-insert ()
   "Switch to the Python REPL and enter Evil insert state."
   (python-shell-switch-to-shell)
@@ -752,7 +763,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
   "Send the block under cursor to shell. If optional argument _ARG is non-nil
 (interactively, the prefix argument), send the block body with its header."
   (interactive "P")
-  (spacemacs//python-call-without-hooks
+  (spacemacs//python-shell-send
    #'call-interactively #'python-shell-send-block))
 
 (defun spacemacs/python-shell-send-block-switch (&optional _arg)
@@ -764,7 +775,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 (defun spacemacs/python-shell-send-buffer ()
   "Send buffer content to shell."
   (interactive)
-  (spacemacs//python-call-without-hooks #'python-shell-send-buffer))
+  (spacemacs//python-shell-send #'python-shell-send-buffer))
 
 (defun spacemacs/python-shell-send-buffer-switch ()
   "Send buffer content to shell and switch to it in insert mode."
@@ -775,7 +786,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 (defun spacemacs/python-shell-send-defun ()
   "Send function content to shell."
   (interactive)
-  (spacemacs//python-call-without-hooks #'python-shell-send-defun nil))
+  (spacemacs//python-shell-send #'python-shell-send-defun nil))
 
 (defun spacemacs/python-shell-send-defun-switch ()
   "Send function content to shell and switch to it in insert mode."
@@ -786,7 +797,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 (defun spacemacs/python-shell-send-region (start end)
   "Send region content to shell."
   (interactive "r")
-  (spacemacs//python-call-without-hooks #'python-shell-send-region start end))
+  (spacemacs//python-shell-send #'python-shell-send-region start end))
 
 (defun spacemacs/python-shell-send-region-switch (start end)
   "Send region content to shell and switch to it in insert mode."
@@ -809,7 +820,7 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 (defun spacemacs/python-shell-send-statement ()
   "Send the statement under cursor to shell."
   (interactive)
-  (spacemacs//python-call-without-hooks
+  (spacemacs//python-shell-send
    #'call-interactively #'python-shell-send-statement))
 
 (defun spacemacs/python-shell-send-statement-switch ()
@@ -824,7 +835,7 @@ Interactively, send the active region or the current line."
   (interactive (if (use-region-p)
                    (list (region-beginning) (region-end))
                  (list (line-beginning-position) (line-end-position))))
-  (spacemacs//python-call-without-hooks
+  (spacemacs//python-shell-send
    (lambda ()
      (let ((input (string-trim-right (buffer-substring-no-properties start end) "\n+")))
        ;; Comint adds one newline.  Multi-line suites need a final blank line.
