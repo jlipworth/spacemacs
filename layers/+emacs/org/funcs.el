@@ -55,6 +55,21 @@
   (when org-inline-image-overlays
     (org-redisplay-inline-images)))
 
+(defun spacemacs//org-download-dnd (uri action)
+  "Lazily load `org-download' for drag-and-drop in Org and Dired buffers."
+  (if (or (derived-mode-p 'org-mode)
+          (eq major-mode 'dired-mode))
+      (org-download-dnd uri action)
+    (let ((dnd-protocol-alist
+           (rassq-delete-all 'spacemacs//org-download-dnd
+                             (copy-alist dnd-protocol-alist))))
+      (dnd-handle-one-url nil action uri))))
+
+(defun spacemacs//org-download-dnd-base64 (uri action)
+  "Lazily load `org-download' for base64 drag-and-drop in Org buffers."
+  (when (derived-mode-p 'org-mode)
+    (org-download-dnd-base64 uri action)))
+
 
 
 (defun spacemacs//surround-drawer ()
