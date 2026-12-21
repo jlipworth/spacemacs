@@ -192,6 +192,49 @@ first `org-mode' buffer open."
       (org-cite-try-load-processor org-cite-activate-processor)
       (funcall orig-fn limit))))
 
+(defvar spacemacs--org-image-ext-regexp nil
+  "Cached buffer-usable regexp matching image file extensions.")
+
+(defun spacemacs//org-link-preview-region-fast-skip
+    (orig-fn &optional include-linked refresh beg end)
+  "Skip `org-link-preview-region' when BEG..END contains no previewable links.
+Falls straight through when REFRESH is non-nil or when any non-default
+link type registers a `:preview' handler."
+  (let* ((only-default
+          (cl-every (lambda (entry)
+                      (or (not (plist-get (cdr entry) :preview))
+                          (member (car entry) '("file" "attachment"))))
+                    org-link-parameters))
+         (ext-re (or spacemacs--org-image-ext-regexp
+                     (setq spacemacs--org-image-ext-regexp
+                           (replace-regexp-in-string
+                            "\\\\'\\'" "" (image-file-name-regexp))))))
+    (when (or refresh
+              (not only-default)
+              (save-excursion
+                (goto-char (or beg (point-min)))
+                (let ((case-fold-search t))
+                  (re-search-forward ext-re (or end (point-max)) t))))
+      (funcall orig-fn include-linked refresh beg end))))
+
+(defvar spacemacs--org-rich-yank-last-buffer nil
+  "Last buffer where a kill happened before `org-rich-yank' was loaded.")
+
+(defvar spacemacs--org-rich-yank-last-point nil
+  "Last point where a kill happened before `org-rich-yank' was loaded.")
+
+(defun spacemacs//org-rich-yank-record-kill (&rest _)
+  "Record kill source buffer and point cheaply until `org-rich-yank' loads."
+  (setq spacemacs--org-rich-yank-last-buffer (current-buffer)
+        spacemacs--org-rich-yank-last-point (point)))
+
+(defun spacemacs//org-rich-yank-treat-as-image-advice (orig-fn &rest args)
+  "Check clipboard for an image before `org-rich-yank' requires `org-download'."
+  (when (and org-rich-yank-download-image
+             (fboundp 'gui-backend-get-selection)
+             (gui-backend-get-selection 'CLIPBOARD 'image/png))
+    (apply orig-fn args)))
+
 (defconst spacemacs--org-babel-lang-aliases
   '(("sh" . "shell")
     ("bash" . "shell")

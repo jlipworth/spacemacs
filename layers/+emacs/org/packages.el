@@ -75,6 +75,15 @@
     (ox-asciidoc :toggle org-enable-asciidoc-support)))
 
 (defun org/post-init-company ()
+  ;; Exclude C/IDE tag backends (`company-etags', `company-semantic',
+  ;; `company-dabbrev-code', `company-gtags', `company-keywords') from
+  ;; `org-mode' so opening an Org buffer does not eagerly load `etags'/`xref'/
+  ;; `project'/`semantic'.
+  (defvar company-backends-org-mode-raw '(company-files company-dabbrev))
+  (setq company-backends-org-mode-raw
+        (cl-remove '(company-semantic company-dabbrev-code company-gtags
+                                      company-etags company-keywords)
+                   company-backends-org-mode-raw :test #'equal))
   (spacemacs|add-company-backends :backends company-capf :modes org-mode))
 
 (defun org/post-init-company-emoji ()
@@ -142,6 +151,8 @@
                                          "org-clock-save.el")
           org-id-locations-file (concat spacemacs-cache-directory
                                         ".org-id-locations")
+          org-persist-directory (concat spacemacs-cache-directory
+                                        "org-persist/")
           org-publish-timestamp-directory (concat spacemacs-cache-directory
                                                   ".org-timestamps/")
           org-directory "~/org" ;; needs to be defined for `org-default-notes-file'
@@ -184,14 +195,15 @@
         dotspacemacs-major-mode-leader-key 'org-edit-src-exit
         "c" 'org-edit-src-exit
         "a" 'org-edit-src-abort
-        "k" 'org-edit-src-abort))
-
-    (with-eval-after-load 'org
-      (spacemacs/set-leader-keys-for-minor-mode 'spacemacs//org-note-mode
-        dotspacemacs-major-mode-leader-key 'org-ctrl-c-ctrl-c
-        "c" 'org-ctrl-c-ctrl-c
-        "k" 'org-kill-note-or-show-branches)
-      (add-hook 'org-log-buffer-setup-hook 'spacemacs//org-note-mode))
+        "k" 'org-edit-src-abort)
+      ;; We add this key mapping because an Emacs user can change
+      ;; `dotspacemacs-major-mode-emacs-leader-key' to `C-c' and the key binding
+      ;; C-c ' is shadowed by `spacemacs/default-pop-shell', effectively making
+      ;; the Emacs user unable to exit src block editing.
+      (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-emacs-leader-key)
+        (define-key org-src-mode-map
+                    (kbd (concat dotspacemacs-major-mode-emacs-leader-key " '"))
+                    'org-edit-src-exit)))
 
     (let ((dir (configuration-layer/get-layer-local-dir 'org)))
       (setq org-export-async-init-file (concat dir "org-async-init.el")))
@@ -409,13 +421,23 @@
     (define-key global-map "\C-ca" 'org-agenda)
     (define-key global-map "\C-cc" 'org-capture)
     :config
+    (spacemacs/set-leader-keys-for-minor-mode 'spacemacs//org-note-mode
+      dotspacemacs-major-mode-leader-key 'org-ctrl-c-ctrl-c
+      "c" 'org-ctrl-c-ctrl-c
+      "k" 'org-kill-note-or-show-branches)
+    (add-hook 'org-log-buffer-setup-hook 'spacemacs//org-note-mode)
+
     ;; Defer heavy default `ol-*' link modules (e.g. `ol-gnus', `ol-eww',
-    ;; `ol-docview') and `oc-basic' citation activation until actually used.
+    ;; `ol-docview'), `oc-basic' citation activation, and 0-image startup
+    ;; `org-link-preview-region' scans until actually needed.
     (spacemacs//org-setup-lazy-link-modules)
     (advice-add 'org-set-font-lock-defaults :around
                 #'spacemacs//org-defer-cite-processor-during-font-lock)
     (advice-add 'org-cite-activate :around
                 #'spacemacs//org-cite-activate-lazy)
+    (when (fboundp 'org-link-preview-region)
+      (advice-add 'org-link-preview-region :around
+                  #'spacemacs//org-link-preview-region-fast-skip))
 
     ;; Activate evil insert state after these commands.
     (dolist (fn '(org-insert-drawer
@@ -423,15 +445,6 @@
                   org-insert-item
                   org-insert-structure-template))
       (advice-add fn :after #'spacemacs//org-maybe-activate-evil-insert))
-
-    ;; We add this key mapping because an Emacs user can change
-    ;; `dotspacemacs-major-mode-emacs-leader-key' to `C-c' and the key binding
-    ;; C-c ' is shadowed by `spacemacs/default-pop-shell', effectively making
-    ;; the Emacs user unable to exit src block editing.
-    (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-emacs-leader-key)
-      (define-key org-src-mode-map
-                  (kbd (concat dotspacemacs-major-mode-emacs-leader-key " '"))
-                  'org-edit-src-exit))
 
     ;; Evilify the calendar tool on C-c .
     (unless (eq 'emacs dotspacemacs-editing-style)
@@ -490,6 +503,7 @@
       "it" 'org-agenda-set-tags
       "sr" 'org-agenda-refile
       "TT" 'org-agenda-todo)
+    :config
     (spacemacs|define-transient-state org-agenda
       :title "Org-agenda transient state"
       :on-enter (setq which-key-inhibit t)
@@ -571,7 +585,6 @@ Headline^^            Visit entry^^               Filter^^                    Da
       ("gr" org-agenda-redo)
       ("." org-agenda-goto-today)
       ("gd" org-agenda-goto-date))
-    :config
     (add-to-list 'org-modules 'org-habit)
     (require 'org-habit nil t)
     (evilified-state-evilify-map org-agenda-mode-map
@@ -780,10 +793,26 @@ Headline^^            Visit entry^^               Filter^^                    Da
 
 (defun org/init-org-rich-yank ()
   (use-package org-rich-yank
+    :defer t
+    :commands (org-rich-yank)
     :init
+    (advice-add 'kill-new :after #'spacemacs//org-rich-yank-record-kill)
+    (advice-add 'kill-append :after #'spacemacs//org-rich-yank-record-kill)
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       ;; ir = "insert rich"
-      "ir" 'org-rich-yank)))
+      "ir" 'org-rich-yank)
+    :config
+    (advice-remove 'kill-new #'spacemacs//org-rich-yank-record-kill)
+    (advice-remove 'kill-append #'spacemacs//org-rich-yank-record-kill)
+    (when (buffer-live-p spacemacs--org-rich-yank-last-buffer)
+      (with-current-buffer spacemacs--org-rich-yank-last-buffer
+        (save-excursion
+          (when spacemacs--org-rich-yank-last-point
+            (goto-char (min spacemacs--org-rich-yank-last-point (point-max))))
+          (setq org-rich-yank--buffer (current-buffer)
+                org-rich-yank--lang (org-rich-yank--get-lang)))))
+    (advice-add 'org-rich-yank--treat-as-image :around
+                #'spacemacs//org-rich-yank-treat-as-image-advice)))
 
 (defun org/init-org-project-capture ()
   (use-package org-project-capture
