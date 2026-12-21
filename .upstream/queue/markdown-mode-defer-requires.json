@@ -3,7 +3,7 @@
   "targetRepo": "jrblevin/markdown-mode",
   "targetBase": "master",
   "title": "Defer optional startup requires (color, rx, url-parse, url-util, edit-indirect)",
-  "status": "open",
+  "status": "draft",
   "priority": "P2",
   "dependsOn": [],
   "source": {
