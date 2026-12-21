@@ -9,6 +9,26 @@
   (expand-file-name "../../../../layers/+lang/python/"
                     (file-name-directory (or load-file-name buffer-file-name))))
 
+(defconst python-test--fake-ruff-format-source
+  ";;; -*- lexical-binding: t; -*-
+(require 'cl-lib)
+(defvar ruff-format-command \"ruff\")
+(defvar python-test--ruff-invocations nil)
+(cl-defmacro reformatter-define
+    (name &key program args (mode t) &allow-other-keys)
+  (let ((buf-fn (intern (format \"%s-buffer\" name)))
+        (mode-fn (intern (format \"%s-on-save-mode\" name))))
+    `(progn
+       (defun ,buf-fn (&optional _display-errors)
+         (interactive \"p\")
+         (let ((input-file \"/tmp/reformatter-input.py\"))
+           (push (list ,program ,args) python-test--ruff-invocations)))
+       ,(when mode
+          `(define-minor-mode ,mode-fn nil :global nil)))))
+(provide 'ruff-format)
+"
+  "Minimal `ruff-format' stub for offline unit tests.")
+
 (defun python-test--run-isolated (form)
   "Run FORM in a fresh isolated `emacs -Q --batch' process with `load-path'."
   (let ((script (make-temp-file "python-utest-" nil ".el"))
@@ -42,6 +62,11 @@
                 (defun spacemacs/set-leader-keys-for-minor-mode (&rest _) nil)
                 (defvar dotspacemacs-editing-style 'vim)
                 (defvar spacemacs-cache-directory ,(file-name-as-directory state))
+                (defun python-test--install-fake-ruff-format ()
+                  (push temporary-file-directory load-path)
+                  (with-temp-file
+                      (expand-file-name "ruff-format.el" temporary-file-directory)
+                    (insert ,python-test--fake-ruff-format-source)))
                 (load ,(expand-file-name "config.el" python-test--layer-dir) nil t)
                 (load ,(expand-file-name "funcs.el" python-test--layer-dir) nil t)
                 (load ,(expand-file-name "packages.el" python-test--layer-dir) nil t)
@@ -590,10 +615,12 @@
   (python-test--run-isolated
    `(progn
       (require 'python)
+      (python-test--install-fake-ruff-format)
       (cl-letf (((symbol-function 'configuration-layer/package-used-p)
                  (lambda (pkg) (eq pkg 'ruff-format))))
         (setq python-formatter 'ruff)
         (python/init-ruff-format)
+        (should-not (featurep 'ruff-format))
         (with-temp-buffer
           (let ((python-mode-hook nil)
                 (python-base-mode-hook nil))
@@ -605,8 +632,12 @@
                        (lambda () (setq isort-called t))))
               (spacemacs//python-sort-imports)
               (should-not isort-called)
-              (should (equal (buffer-string)
-                             "import os\nimport sys\n\nx = 1\n")))))))))
+              (should (featurep 'ruff-format))
+              (should (equal (bound-and-true-p python-test--ruff-invocations)
+                             '(("ruff"
+                                ("check" "--select" "I" "--fix" "--quiet"
+                                 "--stdin-filename" "/tmp/reformatter-input.py"
+                                 "-"))))))))))))
 
 (ert-deftest python-keybinding-collisions-and-backend-guards ()
   (python-test--run-isolated
@@ -732,11 +763,13 @@
                 (should (= activations 1))))
           (delete-directory proj t)))
       ;; 5. Ruff import sorter uses `:mode nil' (no unused minor mode created).
+      (python-test--install-fake-ruff-format)
       (cl-letf (((symbol-function 'configuration-layer/package-used-p)
                  (lambda (pkg) (eq pkg 'ruff-format))))
         (setq python-formatter 'ruff)
         (python/init-ruff-format)
         (require 'ruff-format)
+        (should (fboundp 'spacemacs/python-ruff-sort-imports-buffer))
         (should-not (fboundp 'spacemacs/python-ruff-sort-imports-on-save-mode))))))
 
 (ert-deftest python-flycheck-eldoc-and-shell-deferral ()
