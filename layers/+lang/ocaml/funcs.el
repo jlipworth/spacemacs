@@ -92,6 +92,8 @@
                  (locate-dominating-file buffer-file-name ".ocamlformat")))
     (add-hook 'before-save-hook #'ocamlformat-before-save nil t)))
 
+;;; Navigation and interface preview
+
 (defun spacemacs/merlin-locate ()
   (interactive)
   (let ((merlin-locate-in-new-window 'never))
@@ -101,6 +103,56 @@
   (interactive)
   (let ((merlin-locate-in-new-window 'always))
     (merlin-locate)))
+
+(defun spacemacs//ocaml-merlin-interface ()
+  "Infer the implementation's signature using the current Merlin project."
+  ;; Like Tuareg, ask for the type of a module containing the source. Keep
+  ;; the filename and switch so Merlin can resolve other modules in Dune.
+  (let ((source (current-buffer)))
+    (save-restriction
+      (widen)
+      (with-temp-buffer
+        (dolist (var '(process-environment exec-path merlin-command
+                       merlin-buffer-configuration merlin-buffer-extensions
+                       merlin-buffer-flags merlin-buffer-packages-path))
+          (set (make-local-variable var) (buffer-local-value var source)))
+        (insert "module Interface = struct\n")
+        (insert-buffer-substring-no-properties source)
+        (insert "\nend")
+        (let* ((buffer-file-name (buffer-file-name source))
+               (types (merlin-call "type-enclosing" "-position" "1:0" "-index" 0))
+               (sig (alist-get 'type (car types))))
+          (when (and (stringp sig) (string-prefix-p "sig" sig)
+                     (string-suffix-p "end" sig))
+            (string-trim (replace-regexp-in-string "^  " "" (substring sig 3 -3)))))))))
+
+(defun spacemacs/ocaml-preview-interface ()
+  "Show a fresh, read-only preview of the current .ml buffer's interface."
+  (interactive)
+  (unless (and buffer-file-name (equal (file-name-extension buffer-file-name) "ml"))
+    (user-error "Open an OCaml implementation (.ml) first"))
+  (let ((signature
+         (cond
+          ((bound-and-true-p merlin-mode)
+           (spacemacs//ocaml-merlin-interface))
+          (t (user-error "Enable Merlin first")))))
+    (unless (and (stringp signature) (not (string-blank-p signature)))
+      (user-error "No interface inferred for this buffer"))
+    (let ((preview (generate-new-buffer
+                    (format "*%si (inferred)*" (file-name-nondirectory buffer-file-name)))))
+      (with-current-buffer preview
+        (insert (string-trim-right signature) "\n")
+        (goto-char (point-min))
+        (delay-mode-hooks (tuareg-mode))
+        (set-buffer-modified-p nil)
+        (view-mode-enter nil (lambda (buffer)
+                               (unless (buffer-modified-p buffer)
+                                 (kill-buffer buffer)))))
+      (pop-to-buffer preview)
+      ;; The base distribution lacks spacemacs-navigation's View binding.
+      (when (bound-and-true-p evil-local-mode)
+        (evil-local-set-key 'normal "q" #'View-quit))
+      preview)))
 
 ;;; Dune workspaces
 

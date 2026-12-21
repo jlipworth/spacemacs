@@ -200,6 +200,8 @@
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "ga" 'tuareg-find-alternate-file
+      "gA" 'ff-find-other-file-other-window
+      "hi" 'spacemacs/ocaml-preview-interface
       "cc" 'compile)
     ;; Make OCaml-generated files invisible to filename completion
     (dolist (ext '(".cmo" ".cmx" ".cma" ".cmxa" ".cmi" ".cmxs" ".cmt" ".cmti" ".annot"))
