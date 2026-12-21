@@ -246,7 +246,28 @@
       "V" 'spacemacs/ocaml-mark-phrase
       "hi" 'spacemacs/ocaml-preview-interface
       "Ti" 'spacemacs/ocaml-toggle-inlay-hints
+      "dd" #'spacemacs/ocaml-debug
       "cc" 'compile)
+    (spacemacs/declare-prefix-for-mode 'tuareg-mode "md" "debug")
+    ;; Tuareg autoloads only the launcher. The controls need a live session.
+    (with-eval-after-load 'ocamldebug
+      (dolist (mode '(tuareg-mode ocamldebug-mode))
+        (spacemacs/declare-prefix-for-mode mode "md" "debug")
+        (spacemacs/set-leader-keys-for-major-mode mode
+          "db" #'spacemacs/ocaml-debug-break
+          "dB" #'spacemacs/ocaml-debug-delete
+          "dl" #'spacemacs/ocaml-debug-breakpoints
+          "dq" #'spacemacs/ocaml-debug-quit
+          "dr" #'spacemacs/ocaml-debug-rewind
+          "du" #'spacemacs/ocaml-debug-up
+          "dU" #'spacemacs/ocaml-debug-down
+          "dc" #'spacemacs/ocaml-debug-run
+          "df" #'spacemacs/ocaml-debug-finish
+          "dn" #'spacemacs/ocaml-debug-next
+          "dp" #'spacemacs/ocaml-debug-print
+          "ds" #'spacemacs/ocaml-debug-step
+          "dS" #'spacemacs/ocaml-debug-backstep
+          "dt" #'spacemacs/ocaml-debug-backtrace)))
     ;; Make OCaml-generated files invisible to filename completion
     (dolist (ext '(".cmo" ".cmx" ".cma" ".cmxa" ".cmi" ".cmxs" ".cmt" ".cmti" ".annot"))
       (add-to-list 'completion-ignored-extensions ext))))

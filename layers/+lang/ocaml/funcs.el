@@ -1138,6 +1138,104 @@ This executes the binary directly with Dune, bypassing custom test actions."
         (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-promotion-finished nil t)))
     buffer))
 
+;;; Tuareg bytecode debugger
+
+(defvar-local spacemacs--ocaml-debug-owner nil
+  "Source workspace and switch that started this debugger.")
+
+(defun spacemacs//ocaml-debug-owner ()
+  "Identify the source workspace, if any, and its opam environment."
+  (cons (when-let* ((root (spacemacs//ocaml-dune-root))) (file-truename root))
+        (spacemacs//ocaml-switch-id)))
+
+(defun spacemacs/ocaml-debug (file)
+  "Start Tuareg's debugger for FILE in the source buffer's environment."
+  (interactive "fRun ocamldebug on file: ")
+  (require 'ocamldebug)
+  ;; Tuareg names sessions after the basename alone and switches buffers
+  ;; before launching.  Never silently attach to another main.bc.
+  (let* ((target (expand-file-name file))
+         (name (format "*ocamldebug-%s*" (file-name-nondirectory target)))
+         (path (copy-sequence exec-path))
+         (env (copy-sequence process-environment))
+         (owner (spacemacs//ocaml-debug-owner)))
+    (when (and (comint-check-proc name)
+               (not (with-current-buffer name
+                      (and (derived-mode-p 'ocamldebug-mode)
+                           (spacemacs//ocaml-same-directory-p
+                            default-directory (file-name-directory target))
+                           (equal owner spacemacs--ocaml-debug-owner)))))
+      (user-error "Close %s before debugging a different file or switch" name))
+    (pop-to-buffer name)
+    (let ((exec-path path)
+          (process-environment env))
+      (ocamldebug target))
+    (setq-local exec-path path process-environment env
+                spacemacs--ocaml-debug-owner owner)))
+
+(defun spacemacs//ocaml-debug-session ()
+  "Find the active debugger without targeting an unrelated Dune workspace."
+  (let ((buf (if (derived-mode-p 'ocamldebug-mode) (current-buffer)
+               (bound-and-true-p ocamldebug-current-buffer))))
+    (unless (and (buffer-live-p buf) (comint-check-proc buf))
+      (user-error "Start the OCaml debugger first"))
+    (when-let* (((not (eq buf (current-buffer))))
+                (owner (buffer-local-value 'spacemacs--ocaml-debug-owner buf))
+                ((not (equal owner (spacemacs//ocaml-debug-owner)))))
+      (user-error "The debugger belongs to another workspace or switch"))
+    buf))
+
+;; Tuareg forwards each native command to the globally current debugger.
+;; Guard only the layer's bindings, leaving Tuareg's own commands intact.
+(defmacro spacemacs|ocaml-define-debug-control (name command)
+  "Define NAME to check the session before running Tuareg's COMMAND."
+  `(defun ,name (arg)
+     ,(format "Check the session and invoke `%s' with prefix ARG." command)
+     (interactive "P")
+     (spacemacs//ocaml-debug-session)
+     (,command arg)))
+
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-run ocamldebug-run)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-finish ocamldebug-finish)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-next ocamldebug-next)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-print ocamldebug-print)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-step ocamldebug-step)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-backstep ocamldebug-backstep)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-backtrace ocamldebug-backtrace)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-up ocamldebug-up)
+(spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-down ocamldebug-down)
+
+(defun spacemacs/ocaml-debug-break (arg)
+  "Set a breakpoint at point in the current session."
+  (interactive "P")
+  (spacemacs//ocaml-debug-session)
+  (ocamldebug-break arg))
+
+(defun spacemacs/ocaml-debug-breakpoints ()
+  "List breakpoints and their numbers in the debugger."
+  (interactive)
+  (spacemacs//ocaml-debug-session)
+  (ocamldebug-call "info break"))
+
+(defun spacemacs/ocaml-debug-delete (number)
+  "Delete breakpoint NUMBER."
+  (interactive "NDelete breakpoint number: ")
+  (spacemacs//ocaml-debug-session)
+  (unless (> number 0) (user-error "Use a positive breakpoint number"))
+  (ocamldebug-delete number))
+
+(defun spacemacs/ocaml-debug-rewind ()
+  "Rewind to the start of the current program, keeping breakpoints."
+  (interactive)
+  (spacemacs//ocaml-debug-session)
+  (ocamldebug-goto 0))
+
+(defun spacemacs/ocaml-debug-quit ()
+  "Quit the current debugger."
+  (interactive)
+  (spacemacs//ocaml-debug-session)
+  (ocamldebug-call "quit"))
+
 ;;; UTop sessions and process callbacks
 
 (defvar-local spacemacs--ocaml-utop-project nil

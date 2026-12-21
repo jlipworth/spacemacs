@@ -19,6 +19,7 @@
 - [[#key-bindings][Key bindings]]
   - [[#merlin][Merlin]]
   - [[#opam-and-project-files][opam and project files]]
+  - [[#debugging-bytecode][Debugging bytecode]]
   - [[#repl-utop][REPL (UTop)]]
   - [[#dune][Dune]]
 
@@ -34,6 +35,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 - Phrase, region and buffer evaluation in plain UTop or =dune utop=
 - Dune builds, test runs, watch mode, executables and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
+- Bytecode debugging with =ocamldebug=
 
 * Install
 ** Layer
@@ -298,6 +300,38 @@ when opam asks whether to proceed.
 | ~SPC m p l~ | Lint the project's opam files                |
 | ~SPC m p d~ | Preview build and test dependencies          |
 | ~SPC m p i~ | Install build and test dependencies          |
+
+** Debugging bytecode
+For a standalone file, build with =ocamlc -g -o demo.byte demo.ml=, then
+press ~SPC m d d~ in the source and choose =demo.byte=. Use =ocamldebug=
+from the compiler's switch. It only supports bytecode. Tuareg names a
+session after the bytecode file, so quit it before launching a different
+program with the same filename.
+
+| Key binding | Start a session                              |
+|-------------+----------------------------------------------|
+| ~SPC m d d~ | Debug a bytecode file from an OCaml buffer   |
+
+Once the debugger loads, these keys work in source and debugger buffers.
+Tuareg directs source commands to its current debugger. The layer checks
+the source workspace and switch before forwarding a command.
+
+| Key binding | Description                                  |
+|-------------+----------------------------------------------|
+| ~SPC m d b~ | Set a breakpoint at point                    |
+| ~SPC m d l~ | List breakpoints and their numbers           |
+| ~SPC m d B~ | Delete a breakpoint by number                |
+| ~SPC m d c~ | Run or continue                              |
+| ~SPC m d f~ | Finish the current function                  |
+| ~SPC m d n~ | Step over a function call                    |
+| ~SPC m d p~ | Print the value at point                     |
+| ~SPC m d s~ | Step forward one event                       |
+| ~SPC m d S~ | Step backward one event                      |
+| ~SPC m d t~ | Show the call stack                          |
+| ~SPC m d u~ | Move up to the caller                        |
+| ~SPC m d U~ | Move down to the called function             |
+| ~SPC m d r~ | Rewind to the beginning and keep breakpoints |
+| ~SPC m d q~ | Quit the debugger                            |
 
 ** REPL (UTop)
 
