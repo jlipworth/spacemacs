@@ -18,6 +18,7 @@
   - [[#optional-tree-sitter-grammars][Optional tree-sitter grammars]]
 - [[#key-bindings][Key bindings]]
   - [[#merlin][Merlin]]
+  - [[#opam-and-project-files][opam and project files]]
   - [[#repl-utop][REPL (UTop)]]
   - [[#dune][Dune]]
 
@@ -278,6 +279,25 @@ versions. Run =ocamlmerlin single -commands-help= to check availability.
 | ~SPC m r O~ | Qualify paths that depend on an open statement      |
 | ~SPC m r x~ | Extract the selected expression into a binding      |
 | ~SPC m v~   | Expand the selection to an enclosing expression     |
+
+** opam and project files
+These commands work in OCaml, Dune and opam buffers. From a source file
+in =lib/=, press ~SPC m p v~ to visit the nearest project's =dune-project=
+or an opam package description. Generate the =.opam= files first if Dune
+manages them. Use ~SPC m p d~ to see which packages opam would change.
+
+Only ~SPC m p i~ installs dependencies. It asks you to confirm the project
+and switch, then runs =opam install . --deps-only --with-test= in an
+interactive compilation buffer. Type ~y~ or ~n~ and press ~RET~ there
+when opam asks whether to proceed.
+
+| Key binding | Description                                  |
+|-------------+----------------------------------------------|
+| ~SPC m p v~ | Visit a project or package file              |
+| ~SPC m p s~ | List packages installed in the active switch |
+| ~SPC m p l~ | Lint the project's opam files                |
+| ~SPC m p d~ | Preview build and test dependencies          |
+| ~SPC m p i~ | Install build and test dependencies          |
 
 ** REPL (UTop)
 

@@ -216,7 +216,14 @@
       (add-hook (intern (format "%s-hook" mode)) #'spacemacs//ocaml-load-opam-libraries -95)
       (let ((hook (intern (format "%s-local-vars-hook" mode))))
         (add-hook hook #'spacemacs//ocaml-setup-opam-switch -90)
-        (add-hook hook #'spacemacs//ocaml-setup-project -80)))
+        (add-hook hook #'spacemacs//ocaml-setup-project -80))
+      (spacemacs/declare-prefix-for-mode mode "mp" "packages")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "pv" 'spacemacs/ocaml-find-package-file
+        "ps" 'spacemacs/ocaml-opam-list
+        "pl" 'spacemacs/ocaml-opam-lint
+        "pd" 'spacemacs/ocaml-opam-plan
+        "pi" 'spacemacs/ocaml-opam-install-deps))
     (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-backend)
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
