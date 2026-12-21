@@ -87,6 +87,27 @@
       "tracking": "jlipworth/spacemacs#61",
       "upstreamRefs": ["alphapapa/org-rifle#88"],
       "reason": "Fix Org 9.x removed org-element-timestamp-successor crash and broken link display, avoid org-mode-hook cascade in hidden fontify buffer, batch fontification + cached outline paths (3-3.6x faster candidate retrieval)"
+    },
+    {
+      "fork": "jlipworth/markdown-mode",
+      "upstream": "jrblevin/markdown-mode",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/markdown/packages.el"],
+      "tracking": "jlipworth/spacemacs#62",
+      "upstreamRefs": [],
+      "reason": "Remove unused color require, compile-time-only rx, lazy url-parse/url-util/edit-indirect (2.85x faster cold .elc load, -17 features), isolate/silence native code-block fontification, O(1) list-item syntax-propertize (8.6x faster at 500 KB), iterative inline matcher, short-circuit ElDoc when hiding disabled"
+    },
+    {
+      "fork": "jlipworth/valign",
+      "upstream": "casouri/valign",
+      "upstreamBranch": "master",
+      "files": [
+        "layers/+emacs/org/packages.el",
+        "layers/+lang/markdown/packages.el"
+      ],
+      "tracking": "jlipworth/spacemacs#62",
+      "upstreamRefs": [],
+      "reason": "Remove cl-generic/cl-lib/pcase runtime requires (7.95x faster cold .elc load), cache table-start regexp and charset rules (13.4x faster prose scans, 73.6x faster typing), single-pass table analysis reusing cell geometry (1.8x faster, -44% right-aligned pixel calls), fix valign--maybe-clean-advice/cursor-sensor ownership/table.el unwind-protect/src-block org-block checks"
     }
   ]
 }

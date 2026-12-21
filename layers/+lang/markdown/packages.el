@@ -28,11 +28,16 @@
     edit-indirect
     emoji-cheat-sheet-plus
     gh-md
-    markdown-mode
+    (markdown-mode :location
+                   (recipe :fetcher github
+                           :repo "jlipworth/markdown-mode"
+                           :commit "9518c58bd972c07ea4c64956c314f1b870b8b7f5"))
     markdown-toc
     smartparens
     (valign :location
-            (recipe :fetcher github :repo "casouri/valign"))
+            (recipe :fetcher github
+                    :repo "jlipworth/valign"
+                    :commit "a36ae32cf1a1664e625120cc4fd8346acacdd4a1"))
     (vmd-mode :toggle (eq 'vmd markdown-live-preview-engine))))
 
 (defun markdown/post-init-company ()
