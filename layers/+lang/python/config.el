@@ -121,3 +121,6 @@ Possible values:
 
 (defvar spacemacs--python-shell-interpreter-origin nil
   "Origin python-shell-interpreter value.")
+
+(defvar spacemacs--python-shell-initial-exec-path nil
+  "Search path in effect when python.el chose its default interpreter.")

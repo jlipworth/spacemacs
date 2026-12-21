@@ -21,8 +21,12 @@
              `(progn
                 (setq load-path ',load-path
                       user-emacs-directory ,(file-name-as-directory state)
+                      package-user-dir ,(expand-file-name "elpa/" state)
                       temporary-file-directory ,(file-name-as-directory state)
                       native-comp-jit-compilation nil)
+                (when (and (boundp 'native-comp-eln-load-path)
+                           (fboundp 'startup-redirect-eln-cache))
+                  (startup-redirect-eln-cache ,(expand-file-name "eln-cache/" state)))
                 (require 'cl-lib)
                 (require 'ert)
                 (require 'use-package)
@@ -206,6 +210,93 @@
                        (setq seen-hooks (list python-mode-hook python-base-mode-hook)))))
             (spacemacs/python-shell-send-buffer)))
         (should (equal seen-hooks '(nil nil)))))))
+
+(ert-deftest python-shell-discovers-before-first-interactive-command ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (let ((lookups 0) commands)
+        (cl-letf (((symbol-function 'spacemacs/pyenv-executable-find)
+                   (lambda (_) (cl-incf lookups) "ipython3"))
+                  ((symbol-function 'python-shell-make-comint)
+                   (lambda (cmd &rest _) (push cmd commands) (current-buffer))))
+          (cl-letf (((symbol-function 'executable-find)
+                     (lambda (&rest _) (ert-fail "Eager executable lookup"))))
+            (python/init-python))
+          (should (zerop lookups))
+          ;; A project-local interpreter must not prime the global choice.
+          (with-temp-buffer
+            (setq-local python-shell-interpreter "/custom/python")
+            (call-interactively #'run-python)
+            (should (equal (pop commands) "/custom/python -i")))
+          (let ((python-shell-interpreter-args "-i -q"))
+            (call-interactively #'run-python)
+            (should (string-suffix-p " -i -q" (pop commands))))
+          (should (zerop lookups))
+          (dotimes (_ 2)
+            (call-interactively #'run-python)
+            (should (equal (pop commands) "ipython3 -i --simple-prompt")))
+          (should (= lookups 1)))))))
+
+(ert-deftest python-shell-recognizes-the-original-default-after-activation ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (let ((exec-path '("/initial"))
+            (python-shell-interpreter "python3"))
+        (python/init-python)
+        ;; python.el can choose "python" once the virtualenv is on PATH.
+        (push "/venv/bin" exec-path)
+        (cl-letf (((symbol-function 'executable-find)
+                   (lambda (cmd)
+                     (when (and (member "/venv/bin" exec-path) (equal cmd "python"))
+                       "/venv/bin/python"))))
+          (should (spacemacs//python-shell-automatic-p))
+          (setq python-shell-interpreter "/custom/python")
+          (should-not (spacemacs//python-shell-automatic-p)))))))
+
+(ert-deftest python-shell-follows-virtualenv-changes-without-overriding-user-settings ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (python/init-python)
+      (let* ((first (make-temp-file "ipython project " t))
+             (second (make-temp-file "python project " t))
+             (bin (lambda (root)
+                    (let ((python-shell-virtualenv-root root))
+                      (car (python-shell-calculate-exec-path))))))
+        (dolist (pair (list (cons first "ipython") (cons second "python")))
+          (let* ((dir (funcall bin (car pair)))
+                 (exe (expand-file-name (concat (cdr pair) (car exec-suffixes)) dir)))
+            (make-directory dir t)
+            (write-region "" nil exe)
+            (set-file-modes exe #o755)))
+        (let ((exec-path (cons (funcall bin first) exec-path)))
+          (with-temp-buffer
+            (setq-local python-shell-virtualenv-root first)
+            (should (equal (python-shell-calculate-command) "ipython -i --simple-prompt"))
+            ;; A switch made in this buffer, then one made elsewhere.
+            (setq-local python-shell-virtualenv-root second)
+            (spacemacs//python-setup-shell second)
+            (should (equal (python-shell-calculate-command) "python -i"))
+            (setq-local python-shell-virtualenv-root first)
+            (should (equal (python-shell-calculate-command) "ipython -i --simple-prompt"))
+            (setq-local python-shell-interpreter "/custom/python"
+                        python-shell-interpreter-args "-i -q")
+            (spacemacs//python-setup-shell second)
+            (spacemacs//python-setup-shell nil)
+            (should (equal (python-shell-calculate-command) "/custom/python -i -q")))
+          (with-temp-buffer
+            ;; pyenv's "system" fallback must never outrank the venv.
+            (setq-local python-shell-virtualenv-root second)
+            (cl-letf (((symbol-function 'spacemacs/pyenv-executable-find)
+                       (lambda (_) (ert-fail "Queried pyenv for a virtualenv"))))
+              (should (equal (python-shell-calculate-command) "python -i"))
+              (should-not (spacemacs//python-shell-executable '("ipython") second t)))
+            (setq-local python-shell-virtualenv-root nil)
+            (spacemacs//python-setup-shell nil)
+            (should-not (local-variable-p 'python-shell-interpreter))
+            (should-not (local-variable-p 'python-shell-interpreter-args))))))))
 
 (ert-deftest python-sort-imports-runs-locally-before-formatters ()
   (python-test--run-isolated
@@ -410,8 +501,9 @@
           (should-not (memq #'python-eldoc-function eldoc-documentation-functions))))
       ;; 3. `spacemacs//python-setup-shell' cleanup kills local vars instead of setting nil.
       (with-temp-buffer
-        (setq-local python-shell-interpreter "/tmp/venv/bin/python")
-        (setq-local python-shell-interpreter-args "-i")
+        (setq-local spacemacs--python-local-shell "/tmp/venv/bin/python"
+                    python-shell-interpreter spacemacs--python-local-shell
+                    python-shell-interpreter-args "-i")
         (spacemacs//python-setup-shell nil)
         (should-not (local-variable-p 'python-shell-interpreter))
         (should (stringp python-shell-interpreter)))

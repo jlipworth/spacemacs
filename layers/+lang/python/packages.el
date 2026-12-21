@@ -501,11 +501,13 @@
     (define-key inferior-python-mode-map
                 (kbd "C-c M-l") 'spacemacs/comint-clear-buffer)
 
-    (setq spacemacs--python-shell-interpreter-origin
-          (eval (car (get 'python-shell-interpreter 'standard-value))))
-    ;; Defer eager global shell discovery (PATH/pyenv scans) until a REPL
-    ;; actually starts; virtualenv activation still configures buffer-locally.
-    (advice-add 'run-python :before #'spacemacs//python-ensure-global-shell)))
+    ;; pyvenv can change PATH before we first need to identify the default.
+    ;; Keep the path, but defer the executable lookup until then.
+    (setq spacemacs--python-shell-initial-exec-path (copy-sequence exec-path))
+    ;; `run-python' computes its interactive arguments before :before advice
+    ;; would run.  Defer discovery until it constructs the command instead.
+    (advice-add 'python-shell-calculate-command :before
+                #'spacemacs//python-ensure-shell)))
 
 (defun python/post-init-semantic ()
   (unless (memq python-backend '(lsp eglot))
