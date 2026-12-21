@@ -517,28 +517,6 @@
     (with-eval-after-load 'org BODY)
     :bepo
     (progn
-      (evil-define-key 'normal evil-org-mode-map
-        "t" 'evil-next-line
-        "j" 'org-todo)
-      (evil-define-key '(normal insert) evil-org-mode-map
-        ;; ctsr
-        (kbd "M-c") 'org-metaleft
-        (kbd "M-t") 'org-metadown
-        (kbd "M-s") 'org-metaup
-        (kbd "M-r") 'org-metaright
-        (kbd "M-C") 'org-shiftmetaleft
-        (kbd "M-T") 'org-shiftmetadown
-        (kbd "M-S") 'org-shiftmetaup
-        (kbd "M-R") 'org-shiftmetaright
-        ;; hjkl
-        (kbd "M-h") 'capitalize-word
-        (kbd "M-j") 'transpose-chars
-        (kbd "M-k") 'kill-sentence
-        (kbd "M-l") 'move-to-window-line-top-bottom
-        (kbd "M-H") 'capitalize-word
-        (kbd "M-J") 'transpose-chars
-        (kbd "M-K") 'kill-sentence
-        (kbd "M-L") 'move-to-window-line-top-bottom)
       (spacemacs/set-leader-keys-for-major-mode 'org-mode
         ;; ctsr
         "C-S-c" 'org-shiftcontrolleft
@@ -550,16 +528,40 @@
         "C-S-j" nil
         "C-S-k" nil
         "C-S-l" nil)
-      (evil-define-key 'normal evil-org-mode-map
-        ;; ctsr
-        "gt" 'org-forward-heading-same-level
-        "gs" 'org-backward-heading-same-level
-        ;; hjkl
-        "gj" nil
-        "gk" nil
-        ;; additional
-        (kbd "«") 'org-metaleft
-        (kbd "»") 'org-metaright))
+      (spacemacs|use-package-add-hook evil-org
+        :post-config
+        (progn
+          (evil-define-key 'normal evil-org-mode-map
+            "t" 'evil-next-line
+            "j" 'org-todo
+            ;; ctsr
+            "gt" 'org-forward-heading-same-level
+            "gs" 'org-backward-heading-same-level
+            ;; hjkl
+            "gj" nil
+            "gk" nil
+            ;; additional
+            (kbd "«") 'org-metaleft
+            (kbd "»") 'org-metaright)
+          (evil-define-key '(normal insert) evil-org-mode-map
+            ;; ctsr
+            (kbd "M-c") 'org-metaleft
+            (kbd "M-t") 'org-metadown
+            (kbd "M-s") 'org-metaup
+            (kbd "M-r") 'org-metaright
+            (kbd "M-C") 'org-shiftmetaleft
+            (kbd "M-T") 'org-shiftmetadown
+            (kbd "M-S") 'org-shiftmetaup
+            (kbd "M-R") 'org-shiftmetaright
+            ;; hjkl
+            (kbd "M-h") 'capitalize-word
+            (kbd "M-j") 'transpose-chars
+            (kbd "M-k") 'kill-sentence
+            (kbd "M-l") 'move-to-window-line-top-bottom
+            (kbd "M-H") 'capitalize-word
+            (kbd "M-J") 'transpose-chars
+            (kbd "M-K") 'kill-sentence
+            (kbd "M-L") 'move-to-window-line-top-bottom))))
     :colemak-neio
     (progn
       (spacemacs|use-package-add-hook evil-org

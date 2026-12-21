@@ -47,7 +47,13 @@ properly."
   ;; calling the emoji mode.
   ;; If we directly call the emoji mode at hook runtime then some
   ;; text properties are not applied correctly.
-  (run-at-time 0.1 nil 'emoji-cheat-sheet-plus-display-mode))
+  (let ((buf (current-buffer)))
+    (run-at-time 0.1 nil
+                 (lambda (b)
+                   (when (buffer-live-p b)
+                     (with-current-buffer b
+                       (emoji-cheat-sheet-plus-display-mode 1))))
+                 buf)))
 
 (defun spacemacs/emoji-insert-and-possibly-complete (_)
   "Use company-emoji to complete 'to' unicode."

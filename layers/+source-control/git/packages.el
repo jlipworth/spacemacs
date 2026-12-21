@@ -290,7 +290,6 @@
 
 (defun git/init-orgit-forge ()
   (use-package orgit-forge
-    :after forge
     :defer t))
 
 (defun git/post-init-org ()
