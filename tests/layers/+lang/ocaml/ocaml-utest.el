@@ -129,6 +129,19 @@
                      (ocaml-test--wrapped-command "exec" "--" "./bin/main.exe" "a; b")))
       (should (equal compile-command "make")))))
 
+(ert-deftest ocaml-dune-commands-keep-unrelated-compilations ()
+  (let ((dune-command "my-wrapper dune"))
+    (cl-letf (((symbol-function 'spacemacs//ocaml-dune-root) (lambda () default-directory))
+              ((symbol-function 'save-some-buffers) #'ignore)
+              ((symbol-function 'compilation-start)
+               (lambda (_cmd _mode name) (funcall name "compilation"))))
+      (let ((tests (spacemacs/ocaml-dune-test-directory)))
+        (should (equal tests (spacemacs/ocaml-dune-test)))
+        (should-not (equal tests (spacemacs/ocaml-dune-build)))
+        (should-not (equal tests (spacemacs/ocaml-dune-test-watch))))
+      (should-not (equal (spacemacs/ocaml-dune-exec "./demo.exe")
+                         (spacemacs/ocaml-dune-alcotest "test" "demo"))))))
+
 (ert-deftest ocaml-dune-test-repeat-is-per-workspace-and-switch ()
   (ert-with-temp-directory dir
     (let* ((root (file-name-as-directory dir))
