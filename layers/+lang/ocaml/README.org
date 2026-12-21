@@ -1,4 +1,4 @@
-#+TITLE: Ocaml layer
+#+TITLE: OCaml layer
 
 #+TAGS: general|layer|multi-paradigm|programming
 
@@ -6,62 +6,52 @@
 
 * Table of Contents                     :TOC_5_gh:noexport:
 - [[#description][Description]]
-  - [[#features][Features:]]
+  - [[#features][Features]]
 - [[#install][Install]]
   - [[#layer][Layer]]
-  - [[#using-merlin-for-error-reporting][Using merlin for error reporting]]
-  - [[#opam-packages][OPAM packages]]
+  - [[#opam-packages][opam packages]]
+  - [[#merlin-diagnostics][Merlin diagnostics]]
   - [[#enabling-formatting-on-save][Enabling formatting on save]]
 - [[#key-bindings][Key bindings]]
-  - [[#repl-utop][REPL (utop)]]
+  - [[#merlin][Merlin]]
+  - [[#repl-utop][REPL (UTop)]]
   - [[#dune][Dune]]
-- [[#layer-improvements-list][layer improvements list]]
 
 * Description
-This is a very basic layer for editing ocaml files.
+Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg][Tuareg]], evaluate code in
+[[https://github.com/ocaml-community/utop][UTop]] and build or test the project with [[https://github.com/ocaml/dune/][Dune]].
 
-** Features:
-- Syntax highlighting (major-mode) via [[https://github.com/ocaml/tuareg][tuareg-mode]]
-- Error reporting, completion and type display via [[https://github.com/ocaml/merlin][merlin]]
-- auto-completion with company mode via [[https://github.com/ocaml/merlin][merlin]]
-- syntax-checking via [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] (or alternatively [[https://github.com/ocaml/merlin][merlin]])
-- Build and test projects and insert Dune stanzas via [[https://github.com/ocaml/dune/][dune-mode]]
-- Automatic formatting via [[https://github.com/ocaml-ppx/ocamlformat][ocamlformat]]
+** Features
+- Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
+- Phrase, region and buffer evaluation in UTop
+- Dune builds, test runs and stanza templates
+- Indentation with =ocp-indent= and optional formatting with =ocamlformat=
 
 * Install
 ** Layer
-To use this configuration layer, add it to your =~/.spacemacs=. You will need to
-add =ocaml= to the existing =dotspacemacs-configuration-layers= list in this
-file.
+Add =ocaml= to =dotspacemacs-configuration-layers= in =~/.spacemacs=.
 
-** Using merlin for error reporting
-By default [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] is used for error reporting when the
-=syntax-checking= layer is also enabled as this is common throughout spacemacs.
-You can disable this and switch back to [[https://github.com/ocaml/merlin][merlin]]'s default error reporting method
-by adding [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] to your excluded packages list in =.spacemacs=:
-
-#+BEGIN_SRC emacs-lisp
-  dotspacemacs-excluded-packages '(... flycheck-ocaml ... )
-#+END_SRC
-
-** OPAM packages
-This layer requires some [[http://opam.ocaml.org][opam]] packages:
-- =merlin= for auto-completion
-- =utop=
-- =ocp-indent=
-- =ocamlformat= for auto-formatting
-
-To install them, use the following command:
+** opam packages
+Install the tools you use in your project's [[https://opam.ocaml.org/][opam]] switch. For the default
+Merlin workflow with UTop, Dune and formatting, run the following in a
+shell with an initialized switch.
 
 #+BEGIN_SRC sh
   opam install merlin utop dune ocp-indent ocamlformat
+  eval "$(opam env)"
 #+END_SRC
 
-Make sure opam is initialized and configured.
+Make sure Emacs can find the switch's executables on =PATH=. From a shell
+you can start Emacs in the switch with =opam exec -- emacs=.
 
-#+BEGIN_SRC sh
-  opam init
-  opam config setup -a
+** Merlin diagnostics
+With the =syntax-checking= layer enabled, [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] reports Merlin
+diagnostics in files it supports. Other files, including standalone
+sources outside a Dune project, keep Merlin's own error reporting.
+To use Merlin directly throughout, exclude =flycheck-ocaml=.
+
+#+BEGIN_SRC emacs-lisp
+  dotspacemacs-excluded-packages '(... flycheck-ocaml ... )
 #+END_SRC
 
 ** Enabling formatting on save
@@ -85,31 +75,51 @@ setting in =dotspacemacs/user-config= with a recent =ocamlformat.el=.
 
 * Key bindings
 
-| Key binding | Description                                              |
-|-------------+----------------------------------------------------------|
-| ~SPC m =~   | Indent buffer.                                           |
-| ~SPC m f~   | Format the buffer with ocamlformat                       |
-| ~SPC m c c~ | Compile                                                  |
-| ~SPC m c p~ | Check .merlin for errors                                 |
-| ~SPC m c r~ | Refresh changed .cmis in merlin                          |
-| ~SPC m e C~ | Check for errors in current buffer                       |
-| ~SPC m e n~ | Jump to next error                                       |
-| ~SPC m e N~ | Jump back to previous error                              |
-| ~SPC m g a~ | Switch ML <-> MLI                                        |
-| ~SPC m g b~ | Go back to the last position where the user did a locate |
-| ~SPC m g g~ | Locate the identifier under point (same window)          |
-| ~SPC m g G~ | Locate the identifier under point (different window)     |
-| ~SPC m g i~ | Prompt for module name and switch to ML file             |
-| ~SPC m g I~ | Prompt for module name and switch to MLI file            |
-| ~SPC m g l~ | Prompt for identifier and locate                         |
-| ~SPC m g o~ | List occurrences for identifier under point              |
-| ~SPC m h h~ | Document the identifier under point                      |
-| ~SPC m h t~ | Highlight identifier under cursor and print its type     |
-| ~SPC m h T~ | Prompt for expression and show its type                  |
-| ~SPC m r c~ | Construct expression at hole (_) based on its type       |
-| ~SPC m r d~ | Case analyze the current enclosing                       |
+| Key binding | Description                                    |
+|-------------+------------------------------------------------|
+| ~SPC m =~   | Indent the buffer with ocp-indent (Merlin)     |
+| ~SPC m f~   | Format the buffer with ocamlformat             |
+| ~SPC m c c~ | Compile                                        |
+| ~SPC m g a~ | Switch between an implementation and interface |
+| ~SPC m g g~ | Jump to a definition                           |
+| ~SPC m g G~ | Jump to a definition in another window         |
 
-** REPL (utop)
+** Merlin
+To fill in a program incrementally, leave an underscore (a typed hole) where
+an expression should go. Jump to the hole with ~SPC m g n~, inspect its type
+with ~SPC m h t~, then ask Merlin for possible expressions with ~SPC m r c~.
+For project-wide occurrences, press ~SPC m c i~ to build the index and
+~SPC m g O~ on an identifier. This requires Dune support for =@ocaml-index=
+and the =ocaml-index= tool in your switch.
+
+| Key binding | Description                                         |
+|-------------+-----------------------------------------------------|
+| ~SPC m c p~ | Check the Merlin configuration                      |
+| ~SPC m c v~ | Visit the Merlin project file                       |
+| ~SPC m E c~ | Check the current buffer for errors                 |
+| ~SPC m E n~ | Jump to the next error                              |
+| ~SPC m E N~ | Jump to the previous error                          |
+| ~SPC m g b~ | Return from a definition                            |
+| ~SPC m g i~ | Visit a module implementation by name               |
+| ~SPC m g I~ | Visit a module interface by name                    |
+| ~SPC m g j~ | Jump to an enclosing function, let, module or match |
+| ~SPC m g l~ | Locate an identifier by name                        |
+| ~SPC m g n~ | Jump to the next typed hole                         |
+| ~SPC m g N~ | Jump to the previous typed hole                     |
+| ~SPC m g o~ | List occurrences in the buffer                      |
+| ~SPC m g O~ | List occurrences in the project                     |
+| ~SPC m g t~ | Go to the type definition                           |
+| ~SPC m h h~ | Show documentation at point                         |
+| ~SPC m h s~ | Search by type and insert a matching value          |
+| ~SPC m h t~ | Show the type of the enclosing expression           |
+| ~SPC m h T~ | Show the type of an expression by name              |
+| ~SPC m r c~ | Construct an expression at a typed hole             |
+| ~SPC m r d~ | Split the enclosing expression into cases           |
+| ~SPC m r e~ | Edit occurrences together with iedit                |
+| ~SPC m r o~ | Shorten paths made available by an open statement   |
+| ~SPC m r O~ | Qualify paths that depend on an open statement      |
+
+** REPL (UTop)
 
 | Key binding | Description                                                      |
 |-------------+------------------------------------------------------------------|
@@ -140,6 +150,7 @@ or use =M-x next-error=.
 | ~SPC m c b~ | Build the workspace                         |
 | ~SPC m c c~ | Compile with an editable command            |
 | ~SPC m c f~ | Check formatting with =dune build @fmt=     |
+| ~SPC m c i~ | Build the project index with =@ocaml-index= |
 | ~SPC m t a~ | Run all tests                               |
 | ~SPC m t d~ | Run tests under the current directory       |
 | ~SPC m t p~ | Run tests and promote                       |
@@ -167,8 +178,3 @@ The following bindings insert stanzas in =dune-mode=.
 | ~SPC m i v~ | Insert ~env~ stanza.           |
 | ~SPC m i x~ | Insert ~executables~ stanza.   |
 | ~SPC m i y~ | Insert ~ocamlyacc~ stanza.     |
-
-* TODO layer improvements list
-1. Add more proper spacemacs key bindings for basic merlin tasks
-2. Add proper key bindings for ocamldebug
-3. Add more key bindings for tuareg-mode

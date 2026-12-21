@@ -2,17 +2,22 @@
 ## "make func_tests OCAML_ELPA=/path/to/elpa/VERSION/BRANCH" also needs
 ## Spacemacs base and OCaml packages there, and dune in the
 ## current opam switch or on PATH.
+## "make merlin_tests OCAML_ELPA=..." also checks completion and diagnostics
+## with ocamlmerlin, dune, auto-completion and syntax-checking.
 EMACS ?= emacs
 ROOT := ../../../..
 LAYER := $(ROOT)/layers/+lang/ocaml
+OCAML_CLIENT :=
 
-.PHONY: test unit_tests func_tests
+.PHONY: test unit_tests func_tests merlin_tests
 test: unit_tests
 
 unit_tests: LOAD = $(ROOT)/core/core-jump.el $(LAYER)/config.el $(LAYER)/funcs.el $(wildcard *-utest.el)
 func_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el $(wildcard *-ftest.el)
+merlin_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el ocaml-merlin-itest.el
+merlin_tests: OCAML_CLIENT = merlin
 
-unit_tests func_tests:
+unit_tests func_tests merlin_tests:
 	@set -eu; \
 	tmp=$${TMPDIR:-/tmp}; \
 	runtime=$$(mktemp -d "$${tmp%/}/ocaml-tests.XXXXXXXX"); \
@@ -23,12 +28,17 @@ unit_tests func_tests:
 	    test -d "$(OCAML_ELPA)" || { echo "Set OCAML_ELPA to the ELPA package directory"; exit 1; }; \
 	    test -z "$$(find "$(OCAML_ELPA)" -type l -print -quit)" || { echo "Use a package directory without symlinks"; exit 1; }; \
 	    cp -R "$(OCAML_ELPA)/." "$$runtime/elpa/develop/"; \
+	    case "$(OCAML_CLIENT)" in \
+	        merlin) tool=ocamlmerlin ;; \
+	        *) tool=dune ;; \
+	    esac; \
 	    if bin=$$(opam var bin --readonly 2>/dev/null) && \
-	       test -x "$$bin/dune"; then \
+	       test -x "$$bin/$$tool" && test -x "$$bin/dune"; then \
 	        set -- opam exec --readonly --; \
 	    fi; \
 	fi; \
 	"$$@" env HOME="$$runtime" TMPDIR="$$runtime" XDG_CACHE_HOME="$$runtime/.cache" \
+	OCAML_TEST_CLIENT="$(OCAML_CLIENT)" \
 	XDG_CONFIG_HOME="$$runtime/.config" XDG_DATA_HOME="$$runtime/.local/share" \
 	XDG_STATE_HOME="$$runtime/.local/state" \
 	OPAMROOT="$$runtime/.opam" OPAMSWITCH="" SPACEMACSDIR="$$PWD" \

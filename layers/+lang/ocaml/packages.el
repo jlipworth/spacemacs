@@ -50,6 +50,7 @@
       (spacemacs/set-leader-keys-for-major-mode mode
         "cb" 'spacemacs/ocaml-dune-build
         "cf" 'spacemacs/ocaml-dune-check-format
+        "ci" 'spacemacs/ocaml-dune-index
         "ta" 'spacemacs/ocaml-dune-test
         "td" 'spacemacs/ocaml-dune-test-directory
         "tP" 'dune-promote
@@ -75,29 +76,29 @@
   (add-hook 'tuareg-mode-hook #'evil-matchit-mode))
 
 (defun ocaml/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'tuareg-mode))
+  (add-hook 'merlin-mode-hook #'spacemacs//ocaml-setup-flycheck))
 
 (defun ocaml/init-flycheck-ocaml ()
   (use-package flycheck-ocaml
     :defer t
     :init
     (with-eval-after-load 'merlin
-      (setq merlin-error-after-save nil)
       (flycheck-ocaml-setup))))
 
 (defun ocaml/post-init-ggtags ()
-  (add-hook 'ocaml-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
+  (add-hook 'tuareg-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
 
 (defun ocaml/init-merlin ()
   (use-package merlin
     :defer t
     :init
-    (add-to-list 'spacemacs-jump-handlers-tuareg-mode
-                 'spacemacs/merlin-locate)
-    (add-hook 'tuareg-mode-hook 'merlin-mode)
-
-    (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
-      "cp" 'merlin-project-check
+    (spacemacs/set-leader-keys-for-minor-mode 'merlin-mode
+      "c" "compile/check"
+      "E" "errors"
+      "g" "goto"
+      "h" "help"
+      "r" "refactor"
+      "cp" 'merlin-configuration-check
       "cv" 'merlin-goto-project-file
       "Ec" 'merlin-error-check
       "En" 'merlin-error-next
@@ -107,20 +108,31 @@
       "gl" 'merlin-locate-ident
       "gi" 'merlin-switch-to-ml
       "gI" 'merlin-switch-to-mli
+      "gj" 'merlin-jump
+      "gn" 'merlin-next-hole
+      "gN" 'merlin-previous-hole
       "go" 'merlin-occurrences
+      "gO" 'merlin-project-occurrences
+      "gt" 'merlin-locate-type
       "hh" 'merlin-document
       "ht" 'merlin-type-enclosing
       "hT" 'merlin-type-expr
+      "hs" 'merlin-search
       "rc" 'merlin-construct
-      "rd" 'merlin-destruct)
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mE" "errors")
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mr" "refactor")))
+      "rd" 'merlin-destruct
+      "ro" 'merlin-refactor-open
+      "rO" 'merlin-refactor-open-qualify)))
 
 (defun ocaml/init-merlin-company ()
   (use-package merlin-company
-    :defer t)
+    :defer t
+    :config
+    ;; On first load merlin-company prepends a bare backend. It wins
+    ;; before Company can consult the group with the user's snippets.
+    (when (and (local-variable-p 'company-backends)
+               (member '(merlin-company-backend :with company-yasnippet)
+                       company-backends))
+      (setq-local company-backends (remq 'merlin-company-backend company-backends))))
   (spacemacs|add-company-backends
     :backends merlin-company-backend
     :modes merlin-mode
@@ -130,7 +142,7 @@
   (use-package merlin-iedit
     :defer t
     :init
-    (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
+    (spacemacs/set-leader-keys-for-minor-mode 'merlin-mode
       "re" 'merlin-iedit-occurrences)))
 
 (defun ocaml/post-init-imenu ()
@@ -174,14 +186,18 @@
     :bind (:map tuareg-mode-map
                 ;; Workaround to preserve vim backspace in normal mode
                 ([backspace] . nil))
-    :mode (("\\.ml[ily]?$" . tuareg-mode)
-           ("\\.topml$" . tuareg-mode))
+    ;; Leave .mly to Tuareg's dedicated Menhir mode.
+    :mode (("\\.ml[il]?\\'" . tuareg-mode)
+           ("\\.topml\\'" . tuareg-mode))
     :defer t
     :init
     (spacemacs//init-ocaml-opam)
     (dolist (mode '(tuareg-mode dune-mode tuareg-opam-mode))
       (let ((hook (intern (format "%s-local-vars-hook" mode))))
         (add-hook hook #'spacemacs//ocaml-setup-project -80)))
+    (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-backend)
+    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")
+    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "ga" 'tuareg-find-alternate-file
       "cc" 'compile)

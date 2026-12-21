@@ -2,7 +2,12 @@
 
 (defun dotspacemacs/layers ()
   (setq-default dotspacemacs-distribution 'spacemacs-base
-                dotspacemacs-configuration-layers '(ocaml)))
+                dotspacemacs-configuration-layers
+                (pcase (getenv "OCAML_TEST_CLIENT")
+                  ("merlin" '((auto-completion :variables
+                                              auto-completion-enable-snippets-in-popup t)
+                              syntax-checking spacemacs-project ocaml))
+                  (_ '(ocaml)))))
 (defun dotspacemacs/init ()
   (setq-default dotspacemacs-elpa-subdirectory nil
                 dotspacemacs-enable-package-quickstart nil
