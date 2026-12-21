@@ -280,6 +280,8 @@
     (define-key utop-mode-map [remap utop] #'spacemacs/ocaml-start-or-switch-repl)
     (define-key utop-mode-map [remap utop-switch-to-recent-buffer]
                 #'spacemacs/ocaml-utop-switch-back)
+    (when (fboundp 'utop-completion-at-point)
+      (define-key utop-mode-map (kbd "TAB") #'completion-at-point))
     (with-eval-after-load 'evil
       (evil-define-key 'insert utop-mode-map
         (kbd "C-l") #'spacemacs/ocaml-utop-clear
