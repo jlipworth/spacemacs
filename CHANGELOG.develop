@@ -273,6 +273,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   previous run for the current workspace and switch.
 - Added Dune test selection by file and executable, repeat-last and watch
   commands. File and executable selection require Dune 3.22 or newer.
+- Added Alcotest case listing, filtering and reruns with ~SPC m t T~ and ~SPC
+  m t l~.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
