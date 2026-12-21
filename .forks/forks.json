@@ -94,7 +94,7 @@
       "upstreamBranch": "master",
       "files": ["layers/+lang/markdown/packages.el"],
       "tracking": "jlipworth/spacemacs#62",
-      "upstreamRefs": [],
+      "upstreamRefs": ["jrblevin/markdown-mode#967"],
       "reason": "Remove unused color require, compile-time-only rx, lazy url-parse/url-util/edit-indirect (2.85x faster cold .elc load, -17 features), isolate/silence native code-block fontification, O(1) list-item syntax-propertize (8.6x faster at 500 KB), iterative inline matcher, short-circuit ElDoc when hiding disabled"
     },
     {
