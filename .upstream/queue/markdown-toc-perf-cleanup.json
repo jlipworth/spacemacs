@@ -3,7 +3,7 @@
   "targetRepo": "ardumont/markdown-toc",
   "targetBase": "master",
   "title": "Defer optional requires and optimize legacy/pandoc TOC generation",
-  "status": "needs-work",
+  "status": "queued",
   "priority": "P3",
   "dependsOn": [],
   "source": {
@@ -15,8 +15,10 @@
       "perf: defer optional requires in markdown-toc.el",
       "refactor: replace obsolete point-at-bol/eol and preserve user keymap",
       "perf: optimize legacy TOC generation hot paths",
-      "fix: harden TOC deletion and link-following edge cases",
+      "fix: harden TOC marker validation and deletion",
+      "fix: harden markdown-toc-follow-link-at-point heading resolution",
       "perf: optimize and clean up markdown-toc-pandoc.el",
+      "fix: harden Pandoc code-span, escape, and placeholder parsing",
       "refactor: drop unused dash and s runtime dependencies",
       "test: add ERT tests for optimizations, edge cases, and pandoc preset"
     ],
@@ -24,14 +26,16 @@
       "054d1e7",
       "faec64f",
       "47b3e76",
-      "dbe444b",
-      "ee586fd",
-      "e180d8e",
-      "e41b53f"
+      "7ec6350",
+      "90063cf",
+      "16ae4d6",
+      "3a8b0ba",
+      "9a3813e",
+      "169c4ad"
     ]
   },
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#62",
-  "notes": "Not pinned in Spacemacs (package is :defer t). Astra approved 054d1e7/faec64f/47b3e76/ee586fd/e180d8e, but flagged two regressions in dbe444b (unclosed TOC refresh data loss & ##-rooted ATX follow-link). Drop or fix dbe444b before submitting."
+  "notes": "Not pinned in Spacemacs (package is :defer t). GPT 6.3 Astra approved at 169c4ad (9 atomic commits, 378/378 CommonMark cases match Pandoc, 0 byte-compile warnings and 36/39 ERT across Emacs 28.1 and 30.2, 14/14 new tests pass; 3 failures are pre-existing upstream CJK legacy expectations). Ready to open PR(s) against ardumont/markdown-toc."
 }
