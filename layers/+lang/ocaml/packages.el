@@ -204,7 +204,7 @@
            ("\\.topml\\'" . tuareg-mode))
     :defer t
     :init
-    (spacemacs//init-ocaml-opam)
+    (setq spacemacs--ocaml-opam-start-directory default-directory)
     ;; Tuareg loads tuareg-opam for ordinary .ml files. Only the body
     ;; of tuareg-opam-mode needs these legacy variables, before its hooks.
     (with-eval-after-load 'tuareg-opam
@@ -213,6 +213,7 @@
         (define-advice tuareg-opam-mode (:before () spacemacs//ocaml-opam-flymake)
           (require 'flymake-proc))))
     (dolist (mode '(tuareg-mode dune-mode tuareg-opam-mode))
+      (add-hook (intern (format "%s-hook" mode)) #'spacemacs//ocaml-load-opam-libraries -95)
       (let ((hook (intern (format "%s-local-vars-hook" mode))))
         (add-hook hook #'spacemacs//ocaml-setup-project -80)))
     (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-backend)
