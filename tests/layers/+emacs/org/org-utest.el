@@ -386,3 +386,42 @@
         (org-mode)
         (font-lock-ensure)
         (should (featurep 'oc-basic))))))
+
+(ert-deftest org-fast-image-preview-skip-and-rich-yank-deferral ()
+  (org-test--run-isolated
+   `(progn
+      (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--org-layer-dir) nil t)
+      ;; `org-rich-yank' stays unloaded at init and records kill source cheaply.
+      (org/init-org-rich-yank)
+      (should-not (featurep 'org-rich-yank))
+      (with-temp-buffer
+        (emacs-lisp-mode)
+        (insert "(+ 1 2)")
+        (kill-new "(+ 1 2)")
+        (should-not (featurep 'org-rich-yank))
+        (should (eq (current-buffer) spacemacs--org-rich-yank-last-buffer))
+        ;; Loading `org-rich-yank' transfers recorded metadata and does NOT load `org-download'
+        ;; when clipboard has no image.
+        (require 'org-rich-yank)
+        (should (eq (current-buffer) org-rich-yank--buffer))
+        (should (equal "emacs-lisp" org-rich-yank--lang))
+        (cl-letf (((symbol-function 'gui-backend-get-selection) (lambda (&rest _) nil)))
+          (should-not (org-rich-yank--treat-as-image))
+          (should-not (featurep 'org-download))))
+      ;; `spacemacs//org-link-preview-region-fast-skip' skips 0-image Org buffers
+      ;; and passes through when an image extension is present.
+      (require 'org)
+      (let ((calls 0))
+        (with-temp-buffer
+          (insert "* Links\n[[https://example.com][ex]]\n")
+          (org-mode)
+          (spacemacs//org-link-preview-region-fast-skip
+           (lambda (&rest _) (setq calls (1+ calls))))
+          (should (= calls 0))
+          (insert "[[file:diagram.png]]\n")
+          (spacemacs//org-link-preview-region-fast-skip
+           (lambda (&rest _) (setq calls (1+ calls))))
+          (should (= calls 1)))))))

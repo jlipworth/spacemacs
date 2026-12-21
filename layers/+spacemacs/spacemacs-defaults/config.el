@@ -79,8 +79,13 @@ It runs `tabulated-list-revert-hook', then calls `tabulated-list-print'."
 ;; Highlight and allow to open http link at point in programming buffers
 ;; goto-address-prog-mode only highlights links in strings and comments
 (add-hook 'prog-mode-hook 'goto-address-prog-mode)
-;; In text-mode, highlight with goto-address-mode
-(add-hook 'text-mode-hook 'goto-address-mode)
+;; In text-mode, highlight with goto-address-mode (skip in `org-mode', which
+;; natively highlights and opens links without duplicate overlays).
+(defun spacemacs//text-mode-goto-address ()
+  "Enable `goto-address-mode' in text buffers outside `org-mode'."
+  (unless (derived-mode-p 'org-mode)
+    (goto-address-mode 1)))
+(add-hook 'text-mode-hook #'spacemacs//text-mode-goto-address)
 ;; Highlight and follow bug references in comments and strings
 (add-hook 'prog-mode-hook 'bug-reference-prog-mode)
 
