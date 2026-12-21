@@ -248,7 +248,10 @@
       "Ti" 'spacemacs/ocaml-toggle-inlay-hints
       "dd" #'spacemacs/ocaml-debug
       "cc" 'compile)
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "md" "debug")
+    (dolist (mode '(tuareg-mode dune-mode))
+      (spacemacs/declare-prefix-for-mode mode "md" "debug")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "dD" #'spacemacs/ocaml-dune-debug))
     ;; Tuareg autoloads only the launcher. The controls need a live session.
     (with-eval-after-load 'ocamldebug
       (dolist (mode '(tuareg-mode ocamldebug-mode))
