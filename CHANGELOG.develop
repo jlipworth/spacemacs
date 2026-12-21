@@ -239,6 +239,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 ***** OCaml
 - Added Dune commands to build the workspace (~SPC m c b~), run all tests
   (~SPC m t a~) and test the current directory recursively (~SPC m t d~).
+- Scoped formatting on save to OCaml sources. Added an optional project
+  setting, a manual formatter (~SPC m f~) and a Dune check (~SPC m c f~).
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
