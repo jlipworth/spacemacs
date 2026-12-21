@@ -28,7 +28,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
 - Optional =ocamllsp= support through =lsp-mode= or Eglot
 - Inferred interface previews, inline type hints and Merlin refactoring
-- Phrase, region and buffer evaluation in UTop
+- Phrase, region and buffer evaluation in plain UTop or =dune utop=
 - Dune builds, test runs and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
 
@@ -69,7 +69,8 @@ Open an =.ml= file and enter two definitions.
 Press ~SPC m s p~ on the first definition and confirm the UTop command.
 Press ~SPC m s P~ on the second to see =val answer : int = 42= in UTop.
 Press ~Esc~ and ~SPC m '~ to return to the file. In a Dune project, use
-~SPC m c b~ to build and ~SPC m t a~ to run all tests.
+~SPC m c b~ to build and ~SPC m t a~ to run all tests. To load the compiled
+project libraries into the REPL, see [[#repl-utop][REPL (UTop)]].
 
 ** Choosing a backend
 The default is Merlin, even when other languages use LSP. To use
@@ -256,11 +257,19 @@ output with ~SPC m s c~ when UTop is idle. The current prompt, unsent
 input, history and definitions remain available.
 
 Start, switch and restart keys work in both OCaml and Dune buffers.
+To use project libraries, press ~SPC m s d~. This runs =dune utop . -- -emacs=
+at the nearest Dune project root. To load libraries under a particular
+directory, press ~SPC m s t~ and choose it, for example =lib/=. Dune can
+build and execute project code, so use it in projects you trust. Save
+library changes and press ~SPC m s n~ to rebuild and restart with the same
+target. Ordinary sends reuse a running session or start plain UTop.
 
 The layer looks for =utop= in the current opam switch and then on =PATH=.
 UTop prompts for the launch command by default. Set =utop-edit-command= to
 =nil= to skip that prompt or set =utop-command= to supply your own command
 including =-emacs=. The layer asks before loading a project-local =.ocamlinit=.
+If a Dune build fails, fix the reported errors and restart with ~SPC m s n~.
+Send the phrase again once the prompt appears.
 
 By default UTop uses one =*utop*= buffer. After changing projects or
 switches, press ~SPC m s n~ from the new source file to restart it.
@@ -273,7 +282,7 @@ To work in parallel, give each Dune project and opam switch its own REPL.
 Files in the same project and switch share a session. Outside Dune, each
 directory counts as a project. Use the layer bindings or the native keys
 in Tuareg. For example, ~C-c C-s~ shows the matching REPL and ~C-c C-k~
-kills only that session. Restarting
+kills only that session. Restarting or confirming a change of Dune target
 discards that session's definitions. Other projects keep running.
 If a file specifies =utop-package-list=, the layer asks before loading
 those packages in the matching session.
@@ -284,6 +293,8 @@ those packages in the matching session.
 | ~SPC m s i~ | Start or switch to UTop                      |
 | ~SPC m s S~ | Show UTop without leaving the source         |
 | ~SPC m s c~ | Clear output and keep the current input      |
+| ~SPC m s d~ | Start or switch to UTop with Dune libraries  |
+| ~SPC m s t~ | Choose a Dune directory for UTop             |
 | ~SPC m s b~ | Send the buffer                              |
 | ~SPC m s B~ | Send the buffer and switch to UTop           |
 | ~SPC m s p~ | Send the current phrase                      |

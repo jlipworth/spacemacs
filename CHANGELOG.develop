@@ -262,6 +262,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   explicit switch.
 - Added optional concurrent UTop sessions per project and opam switch and
   routed file-local packages to the matching session.
+- Added explicit Dune UTop sessions for the current project (~SPC m s d~) or a
+  selected directory (~SPC m s t~).
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
