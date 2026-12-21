@@ -298,6 +298,29 @@
             (should-not (local-variable-p 'python-shell-interpreter))
             (should-not (local-variable-p 'python-shell-interpreter-args))))))))
 
+(ert-deftest python-shell-waits-for-the-selected-automatic-shell-once ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (let* ((shell (generate-new-buffer " *automatic IPython*"))
+             (proc (make-pipe-process :name "automatic" :buffer shell))
+             (waited 0)
+             (sent 0))
+        (unwind-protect
+            (cl-letf (((symbol-function 'python-shell-get-process) (lambda () proc))
+                      ((symbol-function 'python-shell-accept-process-output)
+                       (lambda (process _timeout)
+                         (should (eq proc process))
+                         (cl-incf waited)
+                         (setq-local python-shell--first-prompt-received t)))
+                      ((symbol-function 'python-shell-send-buffer)
+                       (lambda () (cl-incf sent))))
+              (dotimes (_ 2) (spacemacs/python-shell-send-buffer))
+              (should (= 2 sent))
+              (should (= 1 waited)))
+          (delete-process proc)
+          (kill-buffer shell))))))
+
 (ert-deftest python-shell-send-with-output-accepts-an-unmarked-line ()
   (python-test--run-isolated
    '(progn
