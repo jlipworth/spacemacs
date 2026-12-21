@@ -51,8 +51,9 @@
       "m" 'ivy-bibtex)))
 
 (defun bibtex/post-init-markdown-mode ()
-  (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
-    "ic" 'org-ref-insert-link))
+  (with-eval-after-load 'markdown-mode
+    (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+      "ic" 'org-ref-insert-link)))
 
 (defun bibtex/post-init-org ()
   (spacemacs/set-leader-keys-for-major-mode 'org-mode

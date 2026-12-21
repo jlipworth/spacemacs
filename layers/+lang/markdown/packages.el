@@ -36,16 +36,14 @@
     (vmd-mode :toggle (eq 'vmd markdown-live-preview-engine))))
 
 (defun markdown/post-init-company ()
-  (dolist (mode markdown--key-bindings-modes)
-    (eval `(spacemacs|add-company-backends
-             :backends company-capf
-             :modes ,mode))))
+  (spacemacs|add-company-backends
+    :backends company-capf
+    :modes markdown-mode))
 
 (defun markdown/post-init-company-emoji ()
-  (dolist (mode markdown--key-bindings-modes)
-    (eval `(spacemacs|add-company-backends
-             :backends company-emoji
-             :modes ,mode))))
+  (spacemacs|add-company-backends
+    :backends company-emoji
+    :modes markdown-mode))
 
 (defun markdown/post-init-emoji-cheat-sheet-plus ()
   (add-hook 'markdown-mode-hook 'emoji-cheat-sheet-plus-display-mode))
@@ -54,12 +52,18 @@
   (use-package gh-md
     :defer t
     :init
-    (dolist (mode markdown--key-bindings-modes)
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "cr" 'gh-md-render-buffer))))
+    (with-eval-after-load 'markdown-mode
+      (dolist (mode markdown--key-bindings-modes)
+        (spacemacs/set-leader-keys-for-major-mode mode
+          "cr" 'gh-md-render-buffer)))))
 
 (defun markdown/post-init-valign ()
-  (add-hook 'markdown-mode-hook 'valign-mode))
+  (add-hook 'markdown-mode-hook #'spacemacs//markdown-maybe-enable-valign)
+  (with-eval-after-load 'markdown-mode
+    (dolist (fn '(markdown-insert-table
+                  markdown-table-align
+                  markdown-table-convert-region))
+      (advice-add fn :after #'spacemacs//markdown-maybe-enable-valign))))
 
 (defun markdown/post-init-smartparens ()
   (add-hook 'markdown-mode-hook #'spacemacs//activate-smartparens))
@@ -85,6 +89,8 @@
     ;; Make markdown-mode behave a bit more like org w.r.t. code blocks i.e.
     ;; use proper syntax highlighting
     (setq markdown-fontify-code-blocks-natively t)
+    (advice-add 'markdown-fontify-code-block-natively
+                :around #'spacemacs//markdown-fontify-code-block-quiet)
 
     ;; Declare prefixes and bind keys
     (dolist (prefix '(("mc" . "markdown/command")
@@ -203,15 +209,17 @@
   (use-package markdown-toc
     :defer t
     :init
-    (dolist (mode markdown--key-bindings-modes)
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "it" 'markdown-toc-generate-toc
-        "p" 'markdown-toc-follow-link-at-point))))
+    (with-eval-after-load 'markdown-mode
+      (dolist (mode markdown--key-bindings-modes)
+        (spacemacs/set-leader-keys-for-major-mode mode
+          "it" 'markdown-toc-generate-toc
+          "p" 'markdown-toc-follow-link-at-point)))))
 
 (defun markdown/init-vmd-mode ()
   (use-package vmd-mode
     :defer t
     :init
-    (dolist (mode markdown--key-bindings-modes)
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "cP" 'vmd-mode))))
+    (with-eval-after-load 'markdown-mode
+      (dolist (mode markdown--key-bindings-modes)
+        (spacemacs/set-leader-keys-for-major-mode mode
+          "cP" 'vmd-mode)))))
