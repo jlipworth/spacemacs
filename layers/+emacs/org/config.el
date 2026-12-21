@@ -94,7 +94,9 @@ ATTENTION: `valign-mode' will be laggy working with tables contain more than 100
 (defvar org-enable-sidebar-support nil
   "If non-nil, enable the org-sidebar tree view in Org buffers.")
 
-(defvar org-enable-roam-support (bound-and-true-p org-enable-roam-ui)
+(defvar org-enable-roam-support
+  (or (bound-and-true-p org-enable-roam-ui)
+      (bound-and-true-p org-enable-roam-protocol))
   "If non-nil, org-roam (https://www.orgroam.com/) is configured")
 
 (defvar org-enable-roam-ui nil

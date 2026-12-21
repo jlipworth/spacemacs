@@ -47,6 +47,7 @@
     (org-jira :toggle org-enable-jira-support)
     org-mime
     (org-modern :toggle org-enable-modern-support)
+    org-superstar
     org-pomodoro
     org-present
     org-cliplink
@@ -86,7 +87,7 @@
   (use-package evil-org
     :defer t
     :init
-    (add-hook 'org-mode-hook 'spacemacs//evil-org-mode)
+    (add-hook 'org-mode-hook #'evil-org-mode)
     (setq evil-org-use-additional-insert t
           evil-org-key-theme `(textobjects
                                navigation
@@ -96,7 +97,8 @@
     (spacemacs|hide-lighter evil-org-mode)))
 
 (defun org/post-init-evil-surround ()
-  (add-hook 'org-mode-hook 'spacemacs/org-setup-evil-surround))
+  (with-eval-after-load 'evil-surround
+    (add-hook 'org-mode-hook #'spacemacs/org-setup-evil-surround)))
 
 (defun org/init-gnuplot ()
   (use-package gnuplot
@@ -161,12 +163,11 @@
                   spacemacs-useless-buffers-regexp
                   :test #'equal))
 
-    (when org-todo-dependencies-strategy
+    (when-let* ((fn (pcase org-todo-dependencies-strategy
+                      ('naive-auto #'spacemacs/org-summary-todo-naive-auto)
+                      ('semiauto #'spacemacs/org-summary-todo-semiauto))))
       (setq org-enforce-todo-dependencies t)
-      (add-hook 'org-after-todo-statistics-hook
-                (cl-case org-todo-dependencies-strategy
-                  (naive-auto #'spacemacs/org-summary-todo-naive-auto)
-                  (semiauto #'spacemacs/org-summary-todo-semiauto))))
+      (add-hook 'org-after-todo-statistics-hook fn))
 
     (with-eval-after-load 'org-indent
       (spacemacs|hide-lighter org-indent-mode))
@@ -178,18 +179,15 @@
 
     ;; Follow the confirm and abort conventions
     (with-eval-after-load 'org-capture
-      (defun spacemacs//org-capture-start ()
-        "Make sure that the keybindings are available for org capture."
-        (spacemacs/set-leader-keys-for-minor-mode 'org-capture-mode
-          dotspacemacs-major-mode-leader-key 'org-capture-finalize
-          "a" 'org-capture-kill
-          "c" 'org-capture-finalize
-          "k" 'org-capture-kill
-          "r" 'org-capture-refile)
-        (evil-normalize-keymaps))
-      ;; Must be done everytime we run org-capture otherwise it will
-      ;; be ignored until insert mode is entered.
-      (add-hook 'org-capture-mode-hook 'spacemacs//org-capture-start))
+      (spacemacs/set-leader-keys-for-minor-mode 'org-capture-mode
+        dotspacemacs-major-mode-leader-key 'org-capture-finalize
+        "a" 'org-capture-kill
+        "c" 'org-capture-finalize
+        "k" 'org-capture-kill
+        "r" 'org-capture-refile)
+      ;; Normalize Evil keymaps on capture entry so minor-mode leader keys
+      ;; are active immediately without entering insert state first.
+      (add-hook 'org-capture-mode-hook #'evil-normalize-keymaps))
 
     (with-eval-after-load 'org-src
       (spacemacs/set-leader-keys-for-minor-mode 'org-src-mode
@@ -454,9 +452,10 @@ Will work on both org-mode and any mode that accepts plain html."
     ;; `dotspacemacs-major-mode-emacs-leader-key' to `C-c' and the key binding
     ;; C-c ' is shadowed by `spacemacs/default-pop-shell', effectively making
     ;; the Emacs user unable to exit src block editing.
-    (define-key org-src-mode-map
-                (kbd (concat dotspacemacs-major-mode-emacs-leader-key " '"))
-                'org-edit-src-exit)
+    (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-emacs-leader-key)
+      (define-key org-src-mode-map
+                  (kbd (concat dotspacemacs-major-mode-emacs-leader-key " '"))
+                  'org-edit-src-exit))
 
     ;; Evilify the calendar tool on C-c .
     (unless (eq 'emacs dotspacemacs-editing-style)
@@ -772,11 +771,18 @@ Headline^^            Visit entry^^               Filter^^                    Da
 (defun org/init-org-modern ()
   (use-package org-modern
     :after org
-    :config
-    (global-org-modern-mode)
+    :init
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       "Tm" 'org-modern-mode
-      "TM" 'global-org-modern-mode)))
+      "TM" 'global-org-modern-mode)
+    :config
+    (global-org-modern-mode)))
+
+(defun org/post-init-org-superstar ()
+  ;; `org-modern' already styles headings and list bullets; avoid double
+  ;; font-lock work and visual conflicts with `org-superstar-mode'.
+  (when org-enable-modern-support
+    (remove-hook 'org-mode-hook 'org-superstar-mode)))
 
 (defun org/init-org-pomodoro ()
   (use-package org-pomodoro
@@ -786,8 +792,6 @@ Headline^^            Visit entry^^               Filter^^                    Da
       (setq org-pomodoro-audio-player "/usr/bin/afplay"))
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       "Cp" 'org-pomodoro)
-    (spacemacs/set-leader-keys-for-major-mode 'org-journal-mode
-      "Cp" 'org-pomodoro)
     (spacemacs/set-leader-keys-for-major-mode 'org-agenda-mode
       "Cp" 'org-pomodoro)))
 
@@ -795,29 +799,15 @@ Headline^^            Visit entry^^               Filter^^                    Da
   (use-package org-present
     :defer t
     :init
-    (defun spacemacs//org-present-start ()
-      "Initiate `org-present' mode"
-      (org-present-big)
-      (org-display-inline-images)
-      (org-present-hide-cursor)
-      (org-present-read-only)
-      (evil-define-key 'normal org-present-mode-keymap
-        "h"             'org-present-prev
-        (kbd "<left>")  'org-present-prev
-        "l"             'org-present-next
-        (kbd "<right>") 'org-present-next
-        "q"             'org-present-quit)
-      ;; evil-normal-state seems to be required to load the above key bindings
-      (evil-normal-state))
-    (defun spacemacs//org-present-end ()
-      "Terminate `org-present' mode"
-      (org-present-small)
-      (if (not org-startup-with-inline-images)
-          (org-remove-inline-images))
-      (org-present-show-cursor)
-      (org-present-read-write))
-    (add-hook 'org-present-mode-hook 'spacemacs//org-present-start)
-    (add-hook 'org-present-mode-quit-hook 'spacemacs//org-present-end)))
+    (add-hook 'org-present-mode-hook #'spacemacs//org-present-start)
+    (add-hook 'org-present-mode-quit-hook #'spacemacs//org-present-end)
+    :config
+    (evil-define-key 'normal org-present-mode-keymap
+      "h"             'org-present-prev
+      (kbd "<left>")  'org-present-prev
+      "l"             'org-present-next
+      (kbd "<right>") 'org-present-next
+      "q"             'org-present-quit)))
 
 (defun org/init-org-cliplink ()
   (use-package org-cliplink
@@ -913,7 +903,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
       "aojt" 'org-journal-new-scheduled-entry
       "aojv" 'org-journal-schedule-view)
 
-    (setq spacemacs-org-journal-mode-map (copy-keymap spacemacs-org-mode-map))
+    (spacemacs/inherit-leader-keys-from-parent-mode 'org-journal-mode 'org-mode)
 
     (spacemacs/set-leader-keys-for-major-mode 'calendar-mode
       "r" 'org-journal-read-entry
@@ -928,9 +918,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
     (spacemacs/set-leader-keys-for-major-mode 'org-journal-mode
       "j" 'org-journal-new-entry
       "n" 'org-journal-next-entry
-      "p" 'org-journal-previous-entry)
-
-    (spacemacs//init-leader-mode-map 'org-journal-mode 'spacemacs-org-journal-mode-map)))
+      "p" 'org-journal-previous-entry)))
 
 (defun org/init-ox-hugo ()
   (use-package ox-hugo :after ox))
@@ -1056,8 +1044,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
     :defer t
     :init
     (add-hook 'org-mode-hook 'valign-mode)
-    (add-hook 'valign-mode-hook (lambda () (unless valign-mode
-                                             (valign-remove-advice))))
+    (add-hook 'valign-mode-hook #'spacemacs//valign-maybe-remove-advice)
     :config
     (spacemacs|diminish valign-mode " ㊣" " E")))
 
@@ -1071,19 +1058,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
           org-appear-autosubmarkers t)
     :config
     (when (eq org-appear-trigger 'manual)
-      (when (eq dotspacemacs-editing-style 'vim)
-        (add-hook 'org-appear-mode-hook
-                  (lambda ()
-                    (add-hook 'evil-insert-state-entry-hook #'org-appear-manual-start nil t)
-                    (add-hook 'evil-insert-state-exit-hook #'org-appear-manual-stop nil t)
-                    )))
-
-      (when (eq dotspacemacs-editing-style 'hybrid)
-        (add-hook 'org-appear-mode-hook
-                  (lambda ()
-                    (add-hook 'evil-hybrid-state-entry-hook #'org-appear-manual-start nil t)
-                    (add-hook 'evil-hybrid-state-exit-hook #'org-appear-manual-stop nil t)
-                    ))))))
+      (add-hook 'org-appear-mode-hook #'spacemacs//org-appear-setup-evil))))
 
 (defun org/init-org-sidebar ()
   (use-package org-sidebar
@@ -1112,9 +1087,8 @@ Headline^^            Visit entry^^               Filter^^                    Da
     :after ox))
 
 (defun org/post-init-helm ()
-  (if (not (boundp 'helm-imenu-extra-modes))
-      (setq helm-imenu-extra-modes '(org-mode)))
-  (add-to-list 'helm-imenu-extra-modes 'org-mode))
+  (with-eval-after-load 'helm-imenu
+    (add-to-list 'helm-imenu-extra-modes 'org-mode)))
 
 (defun org/init-org-roam-ui ()
   (use-package org-roam-ui

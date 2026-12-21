@@ -1247,14 +1247,15 @@ LIST: list of `org-agenda' entries in the todo list."
     (insert list-display-name)
     (setq list (sort list
                      (lambda (a b)
-                       (cond
-                        ((eq "" (cdr (assoc "time" b)))
-                         t)
-                        ((eq "" (cdr (assoc "time" a)))
-                         nil)
-                        (t
-                         (string< (cdr (assoc "time" a))
-                                  (cdr (assoc "time" b))))))))
+                       (let* ((ta (cdr (assoc "time" a)))
+                              (tb (cdr (assoc "time" b)))
+                              (a-empty (or (null ta) (string-empty-p ta)))
+                              (b-empty (or (null tb) (string-empty-p tb))))
+                         (cond
+                          ((and a-empty b-empty) nil)
+                          (b-empty t)
+                          (a-empty nil)
+                          (t (string< ta tb)))))))
     (mapc (lambda (el)
             (let* ((button-prefix
                     (concat
@@ -1264,15 +1265,15 @@ LIST: list of `org-agenda' entries in the todo list."
                      " "
                      (spacemacs-buffer//font-icons-icon "" 'dot)
                      " "))
+                   (time (cdr (assoc "time" el)))
                    (button-text
                     (format "%s %s %s"
                             (let ((filename (cdr (assoc "file" el))))
                               (if dotspacemacs-home-shorten-agenda-source
                                   (file-name-nondirectory filename)
                                 (abbreviate-file-name filename)))
-                            (if (not (eq "" (cdr (assoc "time" el))))
-                                (format "- %s -"
-                                        (cdr (assoc "time" el)))
+                            (if (and (stringp time) (not (string-empty-p time)))
+                                (format "- %s -" time)
                               "-")
                             ;; Replace links in org style in todo entries
                             ;; "[[Link][Name]]" => "[Name]"
@@ -1377,21 +1378,20 @@ LIST-SIZE is specified in `dotspacemacs-startup-lists' for recent entries."
                         (if (listp org-agenda-files)
                             ;; if it's a list, we take that value directly
                             org-agenda-files
-                          ;; but if it's a string, it must be file where the list
-                          ;; of agenda files are stored in that file and we have
-                          ;; to load `org-agenda' to process the list. If org is
-                          ;; already loaded, then we assume that the user has
-                          ;; already called org-agenda-files.
-                          (when (not (featurep 'org))
-                            (warn "`org-agenda-files' is a string and \
+                          ;; If `org-agenda-files' is a file path string, load
+                          ;; `org' if needed and resolve the list of files.
+                          (progn
+                            (unless (featurep 'org)
+                              (warn "`org-agenda-files' is a string and \
 not a list. This requires us to load `org' to process the org agenda files in \
 startup list.")
-                            (require 'org)
+                              (require 'org))
                             (org-agenda-files))))))
            (mapcar #'expand-file-name files)))
         ;; we also need to skip sub-directories of `org-directory'
         (ignore-directory (when (bound-and-true-p org-directory)
-                            (expand-file-name org-directory)))
+                            (file-name-as-directory
+                             (expand-file-name org-directory))))
         (recent-files-list))
     (cl-loop for rfile in recentf-list
              while (> list-size 0)
