@@ -32,7 +32,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 - Inferred interface previews, inline type hints and Merlin refactoring
 - Navigation and selection of whole definitions with Tuareg or tree-sitter
 - Phrase, region and buffer evaluation in plain UTop or =dune utop=
-- Dune builds, test runs and stanza templates
+- Dune builds, test runs, executables and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
 
 * Install
@@ -372,15 +372,26 @@ From OCaml source or Dune files, run commands in a workspace containing
 =opam exec= when Dune is installed in the active switch. Otherwise, the layer
 looks for =dune= on =PATH=. Set =dune-command= to use a custom command.
 
+Press ~SPC m c X~ to choose an executable and enter its arguments. The
+picker uses =dune describe workspace= and, when available, checks
+=dune describe targets= for the actual =.exe=, =.bc.exe= or =.bc= file.
+If discovery is unavailable, use ~SPC m c x~ to
+enter the full command, for example =./bin/main.exe "two words"=. Double
+quotes keep an argument together. Press ~SPC m c .~ to repeat the last run
+for this workspace and opam switch, even after building or changing files.
+
 In the compilation buffer, press ~RET~ on a diagnostic to visit its source
 or use =M-x next-error=.
 
 | Key binding | Description                                 |
 |-------------+---------------------------------------------|
+| ~SPC m c .~ | Repeat the last executable and arguments    |
 | ~SPC m c b~ | Build the workspace                         |
 | ~SPC m c c~ | Compile with an editable command            |
 | ~SPC m c f~ | Check formatting with =dune build @fmt=     |
 | ~SPC m c i~ | Build the project index with =@ocaml-index= |
+| ~SPC m c x~ | Enter an executable and its arguments       |
+| ~SPC m c X~ | Choose an executable and enter arguments    |
 | ~SPC m t a~ | Run all tests                               |
 | ~SPC m t d~ | Run tests under the current directory       |
 | ~SPC m t p~ | Run tests and promote                       |
