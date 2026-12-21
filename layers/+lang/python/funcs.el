@@ -819,18 +819,17 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
   (spacemacs//python-shell-switch-to-insert))
 
 (defun spacemacs/python-shell-send-with-output (start end)
-  "Send region content to shell and show output in comint buffer.
-If region is not active then send line."
-  (interactive "r")
+  "Send START to END directly to the REPL, including IPython magic commands.
+Interactively, send the active region or the current line."
+  (interactive (if (use-region-p)
+                   (list (region-beginning) (region-end))
+                 (list (line-beginning-position) (line-end-position))))
   (spacemacs//python-call-without-hooks
    (lambda ()
-     (let ((process-buffer (python-shell-get-process-or-error))
-           (line-start (line-beginning-position))
-           (line-end (line-end-position)))
-       (if (region-active-p)
-           (comint-send-region process-buffer start end)
-         (comint-send-region process-buffer line-start line-end))
-       (comint-simple-send process-buffer "\r")))))
+     (let ((input (string-trim-right (buffer-substring-no-properties start end) "\n+")))
+       ;; Comint adds one newline.  Multi-line suites need a final blank line.
+       (comint-simple-send (python-shell-get-process-or-error t)
+                           (if (string-search "\n" input) (concat input "\n") input))))))
 
 (defun spacemacs/python-start-or-switch-repl ()
   "Start and/or switch to the REPL."
