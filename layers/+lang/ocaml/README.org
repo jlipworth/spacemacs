@@ -306,6 +306,7 @@ those packages in the matching session.
 | ~SPC m s s~ | Return to the last source buffer from UTop   |
 | ~SPC m s k~ | Interrupt evaluation in UTop                 |
 | ~SPC m s q~ | Exit the current UTop session                |
+| ~TAB~       | Complete an identifier at the UTop prompt    |
 | ~C-l~       | Clear UTop output in Evil insert state       |
 | ~C-j~       | Next history item in UTop                    |
 | ~C-k~       | Previous history item in UTop                |

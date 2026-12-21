@@ -150,6 +150,34 @@
       (with-timeout (10 (ert-fail "UTop failed to stop"))
         (while (process-live-p second) (accept-process-output second 0.1))))))
 
+(ert-deftest ocaml-utop-completes-at-the-prompt-with-or-without-company ()
+  (skip-unless (fboundp 'utop-completion-at-point))
+  (ocaml-sessions--with-projects
+    (insert "let local_answer_for_completion = 42\n")
+    (let ((buffer (spacemacs/utop-eval-buffer)))
+      (ocaml-sessions--wait buffer "val local_answer_for_completion : int = 42")
+      (spacemacs//ocaml-utop-switch buffer)
+      (let ((utop-capf-max-wait-time 2.0)
+            (continuation utop--complete-k))
+        ;; Simulate Company's presence without installing it or changing
+        ;; the buffer's actual front end.
+        (dolist (company '(nil t))
+          (let ((features (if company (cons 'company features) (remq 'company features))))
+            (dolist (input '(("local_ans" . "local_answer_for_completion")
+                             ("let x = local_ans" . "let x = local_answer_for_completion")
+                             ("let x =\n  local_ans" . "let x =\n  local_answer_for_completion")
+                             ("let x=1+local_ans" . "let x=1+local_answer_for_completion")
+                             ("!local_ans" . "!local_answer_for_completion")
+                             ("[1]@List.rev_ap" . "[1]@List.rev_append")
+                             ("List.rev_ap" . "List.rev_append")
+                             ("let f = List.rev_ap" . "let f = List.rev_append")))
+              (delete-region utop-prompt-max (point-max))
+              (insert (car input))
+              (call-interactively (key-binding (kbd "TAB")))
+              (should (equal (cdr input)
+                             (buffer-substring-no-properties utop-prompt-max (point-max))))
+              (should (eq continuation utop--complete-k)))))))))
+
 (ert-deftest ocaml-utop-file-local-packages-use-the-right-project ()
   (ocaml-sessions--with-projects
     (setq-local ocaml-utop-per-project nil)
