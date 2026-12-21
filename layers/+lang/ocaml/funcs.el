@@ -883,22 +883,99 @@ The default extension is exe.  Dune reports names, not enabled link modes."
     (unless args (user-error "No previous Dune run for this workspace and switch"))
     (apply #'spacemacs//ocaml-dune-run 'exec "exec" "--" args)))
 
+;;; Test selection and reruns
+
+(defvar spacemacs--ocaml-dune-last-tests (make-hash-table :test #'equal)
+  "Last Dune test scope in each workspace and switch.")
+
+(defun spacemacs//ocaml-dune-run-tests (target &optional force)
+  "Run TARGET, a path, `all', `last' or (directory DIR).
+With FORCE, ask Dune to rerun even unchanged tests."
+  (let ((key (spacemacs//ocaml-dune-run-key))
+        (options (when force '("--force"))))
+    (when (eq target 'last)
+      (setq target (or (gethash key spacemacs--ocaml-dune-last-tests)
+                       (user-error "No previous test run in this workspace and switch"))))
+    (prog1 (pcase target
+             ('all (apply #'spacemacs//ocaml-dune-run 'runtest "runtest" options))
+             ;; A test binary with the same name takes precedence even
+             ;; with a trailing slash. Request the recursive alias directly.
+             (`(directory ,dir)
+              (apply #'spacemacs//ocaml-dune-run 'runtest "build"
+                     (append options (list "--" (concat "@" dir "runtest")))))
+             ((pred stringp)
+              (apply #'spacemacs//ocaml-dune-run 'runtest "runtest"
+                     (append options (list "--" target))))
+             (_ (user-error "Invalid test target")))
+      (puthash key target spacemacs--ocaml-dune-last-tests))))
+
 (defun spacemacs/ocaml-dune-test (&optional force)
   "Run all tests in the Dune workspace, bypassing the cache with prefix FORCE."
   (interactive "P")
-  (apply #'spacemacs//ocaml-dune-run 'runtest "runtest" (when force '("--force"))))
+  (spacemacs//ocaml-dune-run-tests 'all force))
 
 (defun spacemacs/ocaml-dune-test-directory (&optional force)
   "Run tests under the current directory, bypassing the cache with prefix FORCE."
   (interactive "P")
-  ;; A test binary with the same name takes precedence over the directory.
-  ;; Request the recursive alias explicitly.
-  (let* ((root (or (spacemacs//ocaml-dune-root)
-                   (user-error "No dune-project or dune-workspace found")))
-         (dir (spacemacs//ocaml-dune-relative-name default-directory root)))
-    (apply #'spacemacs//ocaml-dune-run 'runtest "build"
-           (append (when force '("--force"))
-                   (list "--" (concat "@" (file-name-as-directory dir) "runtest"))))))
+  (spacemacs//ocaml-dune-run-tests
+   (list 'directory (file-name-as-directory
+                     (spacemacs//ocaml-dune-relative-name
+                      default-directory (spacemacs//ocaml-dune-root))))
+   force))
+
+(defun spacemacs//ocaml-dune-check-test-version ()
+  "Reject Dune versions without OCaml test targets."
+  (let ((version (spacemacs//ocaml-dune-query "--version")))
+    (when (and version (string-match "\\`[0-9]+\\.[0-9]+" version)
+               (version< (match-string 0 version) "3.22"))
+      (user-error "Test files need Dune 3.22+. Use SPC m t d or SPC m t a"))))
+
+(defun spacemacs//ocaml-dune-read-test (prompt)
+  "Read an enabled Dune test target using PROMPT."
+  (spacemacs//ocaml-dune-check-test-version)
+  (let (targets)
+    (dolist (test (spacemacs//ocaml-dune-describe "tests"))
+      (when-let* (((listp test))
+                  ((equal (cadr (assoc "enabled" test)) "true"))
+                  (dir (cadr (assoc "source_dir" test)))
+                  (name (cadr (assoc "name" test)))
+                  ((and (stringp dir) (stringp name) (not (string-empty-p name)))))
+        (push (if (equal dir ".") name (file-name-concat dir name)) targets)))
+    (unless targets
+      (user-error "No enabled tests found. Check 'dune describe tests' or use SPC m t a"))
+    (setq targets (sort targets #'string<))
+    (let ((target (completing-read prompt targets nil t)))
+      (unless (member target targets) (user-error "Select a Dune test"))
+      target)))
+
+(defun spacemacs/ocaml-dune-test-select ()
+  "Choose an enabled Dune test executable anywhere in the workspace."
+  (interactive)
+  (spacemacs//ocaml-dune-run-tests (spacemacs//ocaml-dune-read-test "Dune test: ") t))
+
+(defun spacemacs/ocaml-dune-test-current ()
+  "Run the Dune tests for the current OCaml file or prompt in Dune files."
+  (interactive)
+  (if (derived-mode-p 'dune-mode)
+      (spacemacs/ocaml-dune-test-select)
+    (unless (and buffer-file-name
+                 (member (file-name-extension buffer-file-name) '("ml" "mli")))
+      (user-error "Visit an OCaml test file or choose a test with SPC m t s"))
+    (spacemacs//ocaml-dune-check-test-version)
+    ;; Let Dune resolve the source path.  Inline tests need not have a
+    ;; corresponding entry in `dune describe tests'.
+    (spacemacs//ocaml-dune-run-tests
+     (spacemacs//ocaml-dune-relative-name buffer-file-name (spacemacs//ocaml-dune-root)) t)))
+
+(defun spacemacs/ocaml-dune-test-last ()
+  "Repeat the last test run for this workspace and switch, even if unchanged."
+  (interactive)
+  (spacemacs//ocaml-dune-run-tests 'last t))
+
+(defun spacemacs/ocaml-dune-test-watch ()
+  "Re-run Dune tests when files in the workspace change."
+  (interactive)
+  (spacemacs//ocaml-dune-run 'watch "runtest" "--watch"))
 
 ;;; UTop sessions and process callbacks
 
