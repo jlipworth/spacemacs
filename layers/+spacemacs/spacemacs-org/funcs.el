@@ -22,13 +22,19 @@
 
 
 (defun spacemacs//toc-org-buffer-has-toc-p ()
-  "Return non-nil if the current buffer contains a `:toc' tag."
+  "Return non-nil if any heading in the current buffer has a `:toc' tag."
   (save-excursion
     (save-restriction
       (widen)
       (goto-char (point-min))
-      (let ((case-fold-search t))
-        (search-forward ":toc" nil t)))))
+      (let ((case-fold-search t)
+            found)
+        (while (and (not found) (search-forward ":toc" nil t))
+          (save-excursion
+            (beginning-of-line)
+            (when (looking-at-p "\\*+ ")
+              (setq found t))))
+        found))))
 
 (defun spacemacs//toc-org-maybe-enable ()
   "Enable `toc-org' when this buffer has a `:toc' tag.
