@@ -10,6 +10,7 @@
 - [[#install][Install]]
   - [[#layer][Layer]]
   - [[#opam-packages][opam packages]]
+  - [[#first-session][First session]]
   - [[#choosing-a-backend][Choosing a backend]]
   - [[#merlin-diagnostics][Merlin diagnostics]]
   - [[#project-switches][Project switches]]
@@ -56,6 +57,19 @@ shell with an initialized switch.
 Make sure Emacs can find the switch's executables on =PATH=. From a shell
 you can start Emacs in the switch with =opam exec -- emacs=. For multiple
 projects see [[#project-switches][Project switches]].
+
+** First session
+Open an =.ml= file and enter two definitions.
+
+#+BEGIN_SRC ocaml
+  let double x = x * 2
+  let answer = double 21
+#+END_SRC
+
+Press ~SPC m s p~ on the first definition and confirm the UTop command.
+Press ~SPC m s P~ on the second to see =val answer : int = 42= in UTop.
+Press ~Esc~ and ~SPC m '~ to return to the file. In a Dune project, use
+~SPC m c b~ to build and ~SPC m t a~ to run all tests.
 
 ** Choosing a backend
 The default is Merlin, even when other languages use LSP. To use
@@ -232,17 +246,45 @@ versions. Run =ocamlmerlin single -commands-help= to check availability.
 
 ** REPL (UTop)
 
-| Key binding | Description                                                      |
-|-------------+------------------------------------------------------------------|
-| ~C-j~       | (in REPL) next item in history                                   |
-| ~C-k~       | (in REPL) previous item in history                               |
-| ~SPC m s b~ | Send buffer to the REPL                                          |
-| ~SPC m s B~ | Send buffer to the REPL and switch to the REPL in =insert state= |
-| ~SPC m s i~ | Start a REPL                                                     |
-| ~SPC m s p~ | Send phrase to the REPL                                          |
-| ~SPC m s P~ | Send phrase to the REPL and switch to the REPL in =insert state= |
-| ~SPC m s r~ | Send region to the REPL                                          |
-| ~SPC m s R~ | Send region to the REPL and switch to the REPL in =insert state= |
+Press ~SPC m s p~ on a definition to start UTop and evaluate the phrase.
+Lowercase send keys keep focus in the source. Their uppercase counterparts
+select the REPL and enter Evil insert state. To return to the source, press
+~M-m m s s~ in insert state or ~SPC m '~ in normal state.
+
+Use ~SPC m s S~ to show the REPL without leaving your file. Clear earlier
+output with ~SPC m s c~ when UTop is idle. The current prompt, unsent
+input, history and definitions remain available.
+
+Start, switch and restart keys work in both OCaml and Dune buffers.
+
+The layer looks for =utop= in the current opam switch and then on =PATH=.
+UTop prompts for the launch command by default. Set =utop-edit-command= to
+=nil= to skip that prompt or set =utop-command= to supply your own command
+including =-emacs=. The layer asks before loading a project-local =.ocamlinit=.
+
+By default UTop uses one =*utop*= buffer. After changing projects or
+switches, press ~SPC m s n~ from the new source file to restart it.
+
+| Key binding | Description                                  |
+|-------------+----------------------------------------------|
+| ~SPC m '~   | Start or switch to UTop, or return to source |
+| ~SPC m s i~ | Start or switch to UTop                      |
+| ~SPC m s S~ | Show UTop without leaving the source         |
+| ~SPC m s c~ | Clear output and keep the current input      |
+| ~SPC m s b~ | Send the buffer                              |
+| ~SPC m s B~ | Send the buffer and switch to UTop           |
+| ~SPC m s p~ | Send the current phrase                      |
+| ~SPC m s P~ | Send the current phrase and switch to UTop   |
+| ~SPC m s r~ | Send the region                              |
+| ~SPC m s R~ | Send the region and switch to UTop           |
+| ~SPC m s n~ | Restart UTop                                 |
+| ~SPC m s N~ | Restart UTop and switch to it                |
+| ~SPC m s s~ | Return to the last source buffer from UTop   |
+| ~SPC m s k~ | Interrupt evaluation in UTop                 |
+| ~SPC m s q~ | Exit the current UTop session                |
+| ~C-l~       | Clear UTop output in Evil insert state       |
+| ~C-j~       | Next history item in UTop                    |
+| ~C-k~       | Previous history item in UTop                |
 
 ** Dune
 
