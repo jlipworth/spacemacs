@@ -92,12 +92,12 @@
       "sR" 'crystal-send-region-and-go
       "ss" 'crystal-switch-to-inf)))
 
-(defun crystal/pre-init-ob-crystal ()
-  (spacemacs|use-package-add-hook org
-    :post-config
-    (use-package ob-crystal
-      :init (add-to-list 'org-babel-load-languages '(crystal . t)))))
-(defun crystal/init-ob-crystal ())
+(defun crystal/init-ob-crystal ()
+  (use-package ob-crystal
+    :defer t
+    :init
+    (spacemacs|use-package-add-hook org
+      :post-config (add-to-list 'org-babel-load-languages '(crystal . t)))))
 
 (defun crystal/init-play-crystal ()
   (use-package play-crystal

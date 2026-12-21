@@ -134,3 +134,28 @@
       ;; `org-roam-ui' defaults are set in `:init' (before user-config override).
       (should (eq t org-roam-ui-sync-theme))
       (should (eq t org-roam-ui-follow)))))
+
+(ert-deftest org-babel-loads-only-requested-language-on-demand ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--org-layer-dir) nil t)
+      (org/init-ob)
+      (require 'org)
+      (setq org-babel-load-languages
+            '((emacs-lisp . t) (shell . t) (python . t) (sql . t) (C . nil)))
+      ;; Alias "sh" loads only `ob-shell', leaving `ob-python' and `ob-sql' unloaded.
+      (spacemacs//org-babel-execute-src-block-advice nil '("sh" "echo hi" nil))
+      (should (featurep 'ob-shell))
+      (should (fboundp 'org-babel-execute:sh))
+      (should-not (featurep 'ob-python))
+      (should-not (featurep 'ob-sql))
+      (should-not (featurep 'ob-C))
+      ;; Export advice loads `ob-python' on demand without loading `ob-sql'.
+      (spacemacs//org-babel-exp-results-advice '("python" "1+1" nil))
+      (should (featurep 'ob-python))
+      (should-not (featurep 'ob-sql))
+      ;; Disabled language (C . nil) is not loaded.
+      (spacemacs//org-babel-load-language "C")
+      (should-not (featurep 'ob-C)))))

@@ -87,12 +87,12 @@
       "tM" 'spacemacs/python-test-pdb-module
       "tm" 'spacemacs/python-test-module)))
 
-(defun hy/pre-init-ob-hy ()
-  (spacemacs|use-package-add-hook org
-    :post-config
-    (use-package ob-hy
-      :init (add-to-list 'org-babel-load-languages '(hy . t)))))
-(defun hy/init-ob-hy ())
+(defun hy/init-ob-hy ()
+  (use-package ob-hy
+    :defer t
+    :init
+    (spacemacs|use-package-add-hook org
+      :post-config (add-to-list 'org-babel-load-languages '(hy . t)))))
 
 (defun hy/pre-init-pyenv-mode ()
   (add-to-list 'spacemacs--python-pyenv-modes 'hy-mode))

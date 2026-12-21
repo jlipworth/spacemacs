@@ -181,12 +181,12 @@
 (defun elixir/post-init-ggtags ()
   (add-hook 'elixir-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
 
-(defun elixir/pre-init-ob-elixir ()
-  (spacemacs|use-package-add-hook org
-    :post-config
-    (use-package ob-elixir
-      :init (add-to-list 'org-babel-load-languages '(elixir . t)))))
-(defun elixir/init-ob-elixir ())
+(defun elixir/init-ob-elixir ()
+  (use-package ob-elixir
+    :defer t
+    :init
+    (spacemacs|use-package-add-hook org
+      :post-config (add-to-list 'org-babel-load-languages '(elixir . t)))))
 
 (defun elixir/pre-init-popwin ()
   (spacemacs|use-package-add-hook popwin

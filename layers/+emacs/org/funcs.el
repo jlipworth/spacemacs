@@ -55,6 +55,52 @@
   (when org-inline-image-overlays
     (org-redisplay-inline-images)))
 
+(defconst spacemacs--org-babel-lang-aliases
+  '(("sh" . "shell")
+    ("bash" . "shell")
+    ("zsh" . "shell")
+    ("dash" . "shell")
+    ("ksh" . "shell")
+    ("csh" . "shell")
+    ("fish" . "shell")
+    ("ash" . "shell")
+    ("mksh" . "shell")
+    ("posh" . "shell")
+    ("C++" . "C")
+    ("cpp" . "C")
+    ("D" . "C")
+    ("elisp" . "emacs-lisp")
+    ("graphviz" . "dot"))
+  "Map common Org Babel source-block language aliases to their `ob-*' module.")
+
+(defun spacemacs//org-babel-load-language (lang)
+  "Lazily load the Org Babel backend for LANG if enabled in `org-babel-load-languages'."
+  (when (and (stringp lang)
+             (not (fboundp (intern (concat "org-babel-execute:" lang)))))
+    (let* ((canonical (or (cdr (assoc lang spacemacs--org-babel-lang-aliases))
+                          lang))
+           (entry (assq (intern canonical) org-babel-load-languages)))
+      (when (cdr entry)
+        (require (intern (concat "ob-" canonical)) nil t)))
+    ;; Fall back for custom/third-party aliases whose `ob-*' module name
+    ;; does not match LANG.
+    (unless (fboundp (intern (concat "org-babel-execute:" lang)))
+      (dolist (pair org-babel-load-languages)
+        (when (cdr pair)
+          (let ((feat (intern (concat "ob-" (symbol-name (car pair))))))
+            (unless (featurep feat)
+              (require feat nil t))))))))
+
+(defun spacemacs//org-babel-execute-src-block-advice (&optional _arg info &rest _)
+  "Load the Babel backend for the source block about to be executed."
+  (when-let* ((block-info (or info (org-babel-get-src-block-info 'no-eval))))
+    (spacemacs//org-babel-load-language (car block-info))))
+
+(defun spacemacs//org-babel-exp-results-advice (info &rest _)
+  "Load the Babel backend for the source block about to be exported."
+  (when (consp info)
+    (spacemacs//org-babel-load-language (car info))))
+
 (defun spacemacs//org-download-dnd (uri action)
   "Lazily load `org-download' for drag-and-drop in Org and Dired buffers."
   (if (or (derived-mode-p 'org-mode)
