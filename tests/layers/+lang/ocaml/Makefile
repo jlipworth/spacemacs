@@ -1,0 +1,45 @@
+## "make" runs offline unit tests without installing packages.
+## "make func_tests OCAML_ELPA=/path/to/elpa/VERSION/BRANCH" also needs
+## Spacemacs base and OCaml packages there, and dune in the
+## current opam switch or on PATH.
+EMACS ?= emacs
+ROOT := ../../../..
+LAYER := $(ROOT)/layers/+lang/ocaml
+
+.PHONY: test unit_tests func_tests
+test: unit_tests
+
+unit_tests: LOAD = $(ROOT)/core/core-jump.el $(LAYER)/config.el $(LAYER)/funcs.el $(wildcard *-utest.el)
+func_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el $(wildcard *-ftest.el)
+
+unit_tests func_tests:
+	@set -eu; \
+	tmp=$${TMPDIR:-/tmp}; \
+	runtime=$$(mktemp -d "$${tmp%/}/ocaml-tests.XXXXXXXX"); \
+	trap 'rm -rf "$$runtime"' EXIT; \
+	mkdir -p "$$runtime/elpa/develop"; \
+	set --; \
+	if [ "$@" != unit_tests ]; then \
+	    test -d "$(OCAML_ELPA)" || { echo "Set OCAML_ELPA to the ELPA package directory"; exit 1; }; \
+	    test -z "$$(find "$(OCAML_ELPA)" -type l -print -quit)" || { echo "Use a package directory without symlinks"; exit 1; }; \
+	    cp -R "$(OCAML_ELPA)/." "$$runtime/elpa/develop/"; \
+	    if bin=$$(opam var bin --readonly 2>/dev/null) && \
+	       test -x "$$bin/dune"; then \
+	        set -- opam exec --readonly --; \
+	    fi; \
+	fi; \
+	"$$@" env HOME="$$runtime" TMPDIR="$$runtime" XDG_CACHE_HOME="$$runtime/.cache" \
+	XDG_CONFIG_HOME="$$runtime/.config" XDG_DATA_HOME="$$runtime/.local/share" \
+	XDG_STATE_HOME="$$runtime/.local/state" \
+	OPAMROOT="$$runtime/.opam" OPAMSWITCH="" SPACEMACSDIR="$$PWD" \
+	$(EMACS) -Q --batch --eval '(progn \
+	  (setenv "DUNE_BUILD_DIR" nil) \
+	  (setq user-emacs-directory (file-name-as-directory (getenv "HOME")) \
+	        package-user-dir (expand-file-name "elpa/develop/" user-emacs-directory) \
+	        package-enable-at-startup nil spacemacs-sync-packages nil \
+	        native-comp-jit-compilation nil) \
+	  (when (and (boundp (quote native-comp-eln-load-path)) \
+	             (fboundp (quote startup-redirect-eln-cache))) \
+	    (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory))) \
+	  (require (quote package)) (package-load-all-descriptors))' \
+	  -l ert $(addprefix -l ,$(LOAD)) -f ert-run-tests-batch-and-exit

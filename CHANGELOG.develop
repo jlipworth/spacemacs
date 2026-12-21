@@ -236,6 +236,9 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 ***** nlinum
 - The =nlinum= layer is deprecated on Emacs 26.1 and newer in favor of native
   line number support (thanks to bmag)
+***** OCaml
+- Added Dune commands to build the workspace (~SPC m c b~), run all tests
+  (~SPC m t a~) and test the current directory recursively (~SPC m t d~).
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
