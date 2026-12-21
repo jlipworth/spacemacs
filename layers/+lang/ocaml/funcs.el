@@ -49,6 +49,15 @@
       (spacemacs-buffer/warning (concat "Cannot find \"opam\" or \"merlin\" executable. "
                                         "The ocaml layer won't work properly.")))))
 
+(defun spacemacs//ocaml-setup-format-on-save ()
+  "Install a buffer-local formatter after reading directory variables."
+  (when (and ocaml-format-on-save
+             buffer-file-name
+             (member (file-name-extension buffer-file-name) '("ml" "mli"))
+             (or (not (eq ocaml-format-on-save 'project))
+                 (locate-dominating-file buffer-file-name ".ocamlformat")))
+    (add-hook 'before-save-hook #'ocamlformat-before-save nil t)))
+
 (defun spacemacs/merlin-locate ()
   (interactive)
   (let ((merlin-locate-in-new-window 'never))
@@ -134,6 +143,11 @@
   "Build the Dune workspace."
   (interactive)
   (spacemacs//ocaml-dune-run 'build "build"))
+
+(defun spacemacs/ocaml-dune-check-format ()
+  "Check Dune workspace formatting and show the proposed changes."
+  (interactive)
+  (spacemacs//ocaml-dune-run 'fmt "build" "@fmt"))
 
 (defun spacemacs/ocaml-dune-test (&optional force)
   "Run all tests in the Dune workspace, bypassing the cache with prefix FORCE."

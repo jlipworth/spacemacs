@@ -65,11 +65,22 @@ Make sure opam is initialized and configured.
 #+END_SRC
 
 ** Enabling formatting on save
-To enable automatic formatting on save with [[https://github.com/ocaml-ppx/ocamlformat][ocamlformat]], set the layer
-variable =ocaml-format-on-save=, e.g.,
+Press ~SPC m f~ to run [[https://github.com/ocaml-ppx/ocamlformat][ocamlformat]] on demand. Formatting on save is off by
+default. Use ='project= to run it when the file's directory or a parent
+contains a =.ocamlformat= configuration.
 
 #+BEGIN_SRC emacs-lisp
-  (ocaml :variables ocaml-format-on-save t)
+  (ocaml :variables ocaml-format-on-save 'project)
+#+END_SRC
+
+For a new project, put ~profile = default~ in a =.ocamlformat= file at the
+project root. Set =ocaml-format-on-save= to =t= to invoke the formatter for
+every =.ml= and =.mli= save. OCamlFormat can still leave unconfigured files
+unchanged. To format outside configured projects too, use the following
+setting in =dotspacemacs/user-config= with a recent =ocamlformat.el=.
+
+#+BEGIN_SRC emacs-lisp
+  (setq ocamlformat-enable 'enable-outside-detected-project)
 #+END_SRC
 
 * Key bindings
@@ -77,6 +88,7 @@ variable =ocaml-format-on-save=, e.g.,
 | Key binding | Description                                              |
 |-------------+----------------------------------------------------------|
 | ~SPC m =~   | Indent buffer.                                           |
+| ~SPC m f~   | Format the buffer with ocamlformat                       |
 | ~SPC m c c~ | Compile                                                  |
 | ~SPC m c p~ | Check .merlin for errors                                 |
 | ~SPC m c r~ | Refresh changed .cmis in merlin                          |
@@ -124,6 +136,7 @@ or use =M-x next-error=.
 |-------------+---------------------------------------------|
 | ~SPC m c b~ | Build the workspace                         |
 | ~SPC m c c~ | Compile with an editable command            |
+| ~SPC m c f~ | Check formatting with =dune build @fmt=     |
 | ~SPC m t a~ | Run all tests                               |
 | ~SPC m t d~ | Run tests under the current directory       |
 | ~SPC m t p~ | Run tests and promote                       |

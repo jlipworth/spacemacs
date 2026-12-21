@@ -27,4 +27,7 @@
 
 (define-obsolete-variable-alias 'ocaml-format-before-save 'ocaml-format-on-save "May 2021")
 (defvar ocaml-format-on-save nil
-  "If non-nil, ocamlformat before saving.")
+  "Whether to run ocamlformat before saving OCaml source files.
+Use t to enable it, or `project' to require a .ocamlformat file.")
+(put 'ocaml-format-on-save 'safe-local-variable
+     (lambda (value) (memq value '(nil t project))))

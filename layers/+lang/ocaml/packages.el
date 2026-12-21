@@ -48,6 +48,7 @@
       (spacemacs/declare-prefix-for-mode mode "mt" "test")
       (spacemacs/set-leader-keys-for-major-mode mode
         "cb" 'spacemacs/ocaml-dune-build
+        "cf" 'spacemacs/ocaml-dune-check-format
         "ta" 'spacemacs/ocaml-dune-test
         "td" 'spacemacs/ocaml-dune-test-directory
         "tP" 'dune-promote
@@ -141,16 +142,17 @@
 
 (defun ocaml/init-ocamlformat ()
   (use-package ocamlformat
-    :defer t
+    :commands ocamlformat
     :init
-    (when ocaml-format-on-save
-      (add-hook 'before-save-hook 'ocamlformat-before-save))))
+    (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-format-on-save)
+    (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
+      "f" #'ocamlformat)))
 
 (defun ocaml/init-ocp-indent ()
   (use-package ocp-indent
     :defer t
     :init
-    (add-hook 'tuareg-mode-hook 'ocp-indent-caml-mode-setup)
+    (add-hook 'tuareg-mode-hook #'ocp-setup-indent)
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "=" 'ocp-indent-buffer)))
 
