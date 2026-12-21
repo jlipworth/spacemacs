@@ -43,13 +43,16 @@
   (use-package dune
     :defer t
     :init
-    (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
-      "tP" 'dune-promote
-      "tp" 'dune-runtest-and-promote)
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mt" "test")
-    (spacemacs/declare-prefix-for-mode 'dune-mode "mc" "compile/check")
+    (dolist (mode '(tuareg-mode dune-mode))
+      (spacemacs/declare-prefix-for-mode mode "mc" "compile/check")
+      (spacemacs/declare-prefix-for-mode mode "mt" "test")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "cb" 'spacemacs/ocaml-dune-build
+        "ta" 'spacemacs/ocaml-dune-test
+        "td" 'spacemacs/ocaml-dune-test-directory
+        "tP" 'dune-promote
+        "tp" 'dune-runtest-and-promote))
     (spacemacs/declare-prefix-for-mode 'dune-mode "mi" "insert-form")
-    (spacemacs/declare-prefix-for-mode 'dune-mode "mt" "test")
     (spacemacs/set-leader-keys-for-major-mode 'dune-mode
       "cc" 'compile
       "ia" 'dune-insert-alias-form
@@ -64,9 +67,7 @@
       "it" 'dune-insert-tests-form
       "iv" 'dune-insert-env-form
       "ix" 'dune-insert-executables-form
-      "iy" 'dune-insert-ocamlyacc-form
-      "tP" 'dune-promote
-      "tp" 'dune-runtest-and-promote)))
+      "iy" 'dune-insert-ocamlyacc-form)))
 
 (defun ocaml/post-init-evil-matchit ()
   (add-hook 'tuareg-mode-hook #'evil-matchit-mode))
@@ -110,7 +111,6 @@
       "hT" 'merlin-type-expr
       "rc" 'merlin-construct
       "rd" 'merlin-destruct)
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mc" "compile/check")
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mE" "errors")
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
