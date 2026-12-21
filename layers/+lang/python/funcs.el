@@ -215,40 +215,76 @@ compatibility."
 (defvar spacemacs--python-global-shell-initialized nil
   "Non-nil once global `python-shell-interpreter' discovery has run.")
 
-(defun spacemacs//python-ensure-global-shell (&rest _)
-  "Lazily initialize global `python-shell-interpreter' if uncustomized."
-  (unless spacemacs--python-global-shell-initialized
-    (setq spacemacs--python-global-shell-initialized t)
-    (when (equal (default-value 'python-shell-interpreter)
-                 spacemacs--python-shell-interpreter-origin)
-      (let* ((pyshell (or (spacemacs/pyenv-executable-find
-                           '("ipython3" "ipython" "python3" "python"))
-                          "python3"))
-             (ipythonp (string-search "ipython" (file-name-nondirectory pyshell))))
-        (setq spacemacs--python-shell-interpreter-origin pyshell)
-        (set-default-toplevel-value 'python-shell-interpreter pyshell)
-        (set-default-toplevel-value 'python-shell-interpreter-args
-                                    (if ipythonp "-i --simple-prompt" "-i"))))))
+(defvar-local spacemacs--python-local-shell nil
+  "Interpreter last chosen automatically for this buffer's virtualenv.")
+
+(defun spacemacs//python-shell-executable (commands &optional venv absolute)
+  "Find the first of COMMANDS, searching only VENV when set.
+Return the command name unless ABSOLUTE requests its full path."
+  (let* ((python-shell-virtualenv-root venv)
+         (path (python-shell-calculate-exec-path))
+         (exec-path (if venv (list (car path)) path))
+         ;; A pyenv shim can point outside a configured virtualenv.
+         (cmd (if venv (cl-find-if #'executable-find commands)
+                (spacemacs/pyenv-executable-find commands))))
+    (if (and cmd absolute) (executable-find cmd) cmd)))
+
+(defun spacemacs//python-find-shell (&optional venv)
+  "Find the preferred Python shell in VENV or on the Python shell path."
+  (or (spacemacs//python-shell-executable '("ipython3" "ipython" "python3" "python") venv)
+      "python3"))
+
+(defun spacemacs//python-shell-args (interpreter)
+  "Return the default arguments for INTERPRETER."
+  (if (string-search "ipython" (file-name-nondirectory interpreter))
+      "-i --simple-prompt"
+    "-i"))
+
+(defun spacemacs//python-shell-automatic-p ()
+  "Return non-nil if neither the interpreter nor its arguments were customized."
+  (let ((origin
+         (if (or (local-variable-p 'python-shell-interpreter)
+                 (local-variable-p 'python-shell-interpreter-args))
+             spacemacs--python-local-shell
+           ;; Evaluating python.el's standard value also searches PATH.
+           (or spacemacs--python-shell-interpreter-origin
+               (let ((exec-path (or spacemacs--python-shell-initial-exec-path exec-path)))
+                 (setq spacemacs--python-shell-interpreter-origin
+                       (eval (car (get 'python-shell-interpreter 'standard-value)))))))))
+    (and origin (equal python-shell-interpreter origin)
+         (equal python-shell-interpreter-args (spacemacs//python-shell-args origin)))))
 
 (defun spacemacs//python-setup-shell (&optional root-dir)
-  "Setup the python shell if no custom preferred value was configured.
-ROOT-DIR should be the directory path for the environment, `nil' for clean up."
-  (if-let* ((default-directory root-dir))
-      (when (or (not (bound-and-true-p python-shell-interpreter))
-                (equal python-shell-interpreter
-                       spacemacs--python-shell-interpreter-origin))
-        (let* ((pyshell (or (spacemacs/pyenv-executable-find
-                             '("ipython3" "ipython" "python3" "python"))
-                            "python3"))
-               (ipythonp (string-search "ipython" (file-name-nondirectory pyshell))))
-          (setq-local python-shell-interpreter pyshell
-                      python-shell-interpreter-args
-                      (if ipythonp "-i --simple-prompt" "-i"))))
-    ;; Clean up buffer-local overrides without setting `python-shell-interpreter' to nil.
-    (when (local-variable-p 'python-shell-interpreter)
-      (kill-local-variable 'python-shell-interpreter))
-    (when (local-variable-p 'python-shell-interpreter-args)
-      (kill-local-variable 'python-shell-interpreter-args))))
+  "Select the shell from ROOT-DIR, or release our local choice on deactivation."
+  ;; pyvenv can activate before python.el loads.  In that case the first
+  ;; launch will discover the interpreter in the activated environment.
+  (when (featurep 'python)
+    (if root-dir
+        (when (spacemacs//python-shell-automatic-p)
+          (let ((shell (spacemacs//python-find-shell root-dir)))
+            (setq-local spacemacs--python-local-shell shell
+                        python-shell-interpreter shell
+                        python-shell-interpreter-args (spacemacs//python-shell-args shell))))
+      (when (and spacemacs--python-local-shell (spacemacs//python-shell-automatic-p))
+        (kill-local-variable 'python-shell-interpreter)
+        (kill-local-variable 'python-shell-interpreter-args))
+      (kill-local-variable 'spacemacs--python-local-shell))))
+
+(defun spacemacs//python-ensure-shell ()
+  "Discover the shell lazily, keeping virtualenv choices buffer-local."
+  ;; pyvenv may have switched or deactivated in a different buffer.
+  (if python-shell-virtualenv-root
+      (spacemacs//python-setup-shell python-shell-virtualenv-root)
+    (when spacemacs--python-local-shell
+      (spacemacs//python-setup-shell nil))
+    (when (and (not spacemacs--python-global-shell-initialized)
+               (spacemacs//python-shell-automatic-p))
+      (let ((shell (spacemacs//python-find-shell)))
+        (setq spacemacs--python-global-shell-initialized t
+              spacemacs--python-shell-interpreter-origin shell)
+        (set-default-toplevel-value 'python-shell-interpreter shell)
+        (set-default-toplevel-value 'python-shell-interpreter-args
+                                    (spacemacs//python-shell-args shell))))))
 
 (defun spacemacs//python-setup-checkers (&optional root-dir)
   "Setup the checkers.

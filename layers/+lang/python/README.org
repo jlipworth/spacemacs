@@ -552,11 +552,11 @@ To enable UV support, add ~uv~ to your ~python-enable-tools~ list:
 
 * Key bindings
 ** Inferior REPL process
-Start a Python or iPython inferior REPL process with ~SPC m s i~.
-If =ipython= is available in system executable search paths, =ipython=
-will be used to launch python shell; otherwise, default =python=
-interpreter will be used. You may change your system executable
-search path by activating a virtual environment.
+Use ~SPC m s i~ or ~SPC m '~ to start or switch to your usual Python REPL.
+Spacemacs respects custom =python-shell-interpreter= and
+=python-shell-interpreter-args= settings. Automatic discovery prefers IPython
+over Python in the same directory. A virtual environment with only Python
+takes precedence over IPython later on the search path.
 
 Send code to inferior process commands:
 

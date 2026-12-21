@@ -78,7 +78,9 @@ This function will change the `default-directory' to the target directory."
       (delete-file ipython0)
       (mkdir pdir)
       (copy-file pypath ipython1)
-      (add-to-list 'exec-path pdir)
-      (with-current-buffer (find-file-noselect (expand-file-name "t1.py" dir))
-        ;; .venv/ on top of exec-path with "python", pdir with "ipython" on 2nd
-        (should (string= "python" (file-name-base python-shell-interpreter)))))))
+      (let ((exec-path (cons pdir exec-path)))
+        (with-current-buffer (find-file-noselect (expand-file-name "t1.py" dir))
+          ;; The active environment isn't reactivated on each file visit.
+          ;; Check the command `run-python' will use, with .venv ahead of pdir.
+          (should (equal (python-shell-calculate-command) "python -i"))
+          (should (local-variable-p 'python-shell-interpreter)))))))
