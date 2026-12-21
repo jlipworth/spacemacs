@@ -43,3 +43,19 @@
                   (should (equal (buffer-string) (caddr example)))))
             (with-current-buffer source (set-buffer-modified-p nil))
             (kill-buffer source)))))))
+
+(ert-deftest ocaml-project-root-follows-dune-outside-version-control ()
+  (require 'project)
+  (ert-with-temp-directory root
+    (let ((before (default-value 'project-find-functions)))
+      (make-directory (expand-file-name "lib" root))
+      (with-temp-file (expand-file-name "dune-project" root)
+        (insert "(lang dune 2.0)\n"))
+      (dolist (file '("lib/example.ml" "lib/dune"))
+        (with-temp-buffer
+          (setq buffer-file-name (expand-file-name file root)
+                default-directory (file-name-directory buffer-file-name))
+          (normal-mode)
+          (should (local-variable-p 'project-find-functions))
+          (should (file-equal-p root (project-root (project-current))))))
+      (should (equal before (default-value 'project-find-functions))))))

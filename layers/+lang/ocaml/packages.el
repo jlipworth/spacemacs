@@ -35,6 +35,7 @@
     merlin-iedit
     ocamlformat
     ocp-indent
+    projectile
     smartparens
     tuareg
     utop))
@@ -156,6 +157,12 @@
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "=" 'ocp-indent-buffer)))
 
+(defun ocaml/pre-init-projectile ()
+  (spacemacs|use-package-add-hook projectile
+    :post-config
+    (dolist (marker '("dune-project" "dune-workspace"))
+      (add-to-list 'projectile-project-root-files marker))))
+
 (defun ocaml/post-init-smartparens ()
   (with-eval-after-load 'smartparens
     ;; don't auto-close apostrophes (type 'a = foo) and backticks (`Foo)
@@ -172,6 +179,9 @@
     :defer t
     :init
     (spacemacs//init-ocaml-opam)
+    (dolist (mode '(tuareg-mode dune-mode tuareg-opam-mode))
+      (let ((hook (intern (format "%s-local-vars-hook" mode))))
+        (add-hook hook #'spacemacs//ocaml-setup-project -80)))
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "ga" 'tuareg-find-alternate-file
       "cc" 'compile)
