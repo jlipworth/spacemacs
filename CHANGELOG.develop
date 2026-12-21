@@ -277,6 +277,7 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   m t l~.
 - Updated the Dune promotion keys to preview and confirm a single file while
   protecting unsaved edits.
+- Added ~SPC m c n~ to initialize a Dune project in a new directory.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

@@ -883,6 +883,32 @@ The default extension is exe.  Dune reports names, not enabled link modes."
     (unless args (user-error "No previous Dune run for this workspace and switch"))
     (apply #'spacemacs//ocaml-dune-run 'exec "exec" "--" args)))
 
+(defun spacemacs/ocaml-dune-new (directory &optional library)
+  "Create a new Dune project in DIRECTORY and visit its dune-project.
+With prefix argument LIBRARY, omit the executable."
+  (interactive (list (read-directory-name "New Dune project directory: ") current-prefix-arg))
+  (let* ((dir (directory-file-name (expand-file-name directory)))
+         (name (file-name-nondirectory dir))
+         (default-directory (file-name-directory dir)))
+    (when (file-remote-p dir) (user-error "Choose a local project directory"))
+    (when (or (file-exists-p dir) (file-symlink-p dir))
+      (user-error "Choose a new directory.  %s already exists" dir))
+    (unless (string-match-p "\\`[A-Za-z][A-Za-z0-9_-]*\\'" name)
+      (user-error "Start the project name with a letter and use letters, digits, - or _"))
+    (let ((command (concat (spacemacs//ocaml-dune-command) " init project "
+                           (when library "--kind=library ")
+                           (shell-quote-argument name) " .")))
+      ;; Reserve the destination before letting Dune generate any files.
+      (make-directory dir)
+      (let* ((default-directory (file-name-as-directory dir))
+             status
+             (log (with-output-to-string
+                    (setq status (process-file shell-file-name nil standard-output
+                                               nil shell-command-switch command)))))
+        (unless (and (eq status 0) (file-regular-p "dune-project"))
+          (user-error "Dune could not initialize %s.  %s" dir (string-trim log)))
+        (find-file (expand-file-name "dune-project"))))))
+
 ;;; Test selection and reruns
 
 (defvar spacemacs--ocaml-dune-last-tests (make-hash-table :test #'equal)
