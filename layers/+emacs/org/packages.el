@@ -1,4 +1,4 @@
-;;; packages.el --- Org Layer packages File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; packages.el --- Org Layer packages File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -31,7 +31,7 @@
     gnuplot
     (helm-org-rifle :toggle (configuration-layer/layer-used-p 'helm))
     htmlize
-    ;; ob, org, org-agenda and org-contacts are installed by `org-contrib'
+    ;; `ob' and `org-agenda' are part of `org'; `org-expiry' is provided by `org-contrib'.
     (ob :location built-in)
     (ob-mermaid :toggle org-enable-mermaid-support)
     (org :location elpa)
@@ -41,7 +41,7 @@
     org-contrib
     (org-vcard :toggle org-enable-org-contacts-support)
     (org-brain :toggle org-enable-org-brain-support)
-    (org-expiry :location built-in)
+    (org-expiry :location built-in :requires org-contrib)
     (org-journal :toggle org-enable-org-journal-support)
     org-download
     (org-jira :toggle org-enable-jira-support)
@@ -147,14 +147,9 @@
           org-directory "~/org" ;; needs to be defined for `org-default-notes-file'
           org-default-notes-file (expand-file-name "notes.org" org-directory)
           org-log-done 'time
-          org-startup-with-inline-images t
           org-latex-prefer-user-labels t
           org-image-actual-width nil
-          org-src-fontify-natively t
-          org-src-tab-acts-natively t
-          ;; this is consistent with the value of
-          ;; `helm-org-headings-max-depth'.
-          org-imenu-depth 8)
+          org-src-tab-acts-natively t)
 
     ;; `org-read-date' pops up the Calendar buffer but it is not usually useful
     ;; to switch to it.
@@ -171,11 +166,6 @@
 
     (with-eval-after-load 'org-indent
       (spacemacs|hide-lighter org-indent-mode))
-
-    (defmacro spacemacs|org-emphasize (fname char)
-      "Make function for setting the emphasis in org mode"
-      `(defun ,fname () (interactive)
-              (org-emphasize ,char)))
 
     ;; Follow the confirm and abort conventions
     (with-eval-after-load 'org-capture
@@ -197,32 +187,14 @@
         "k" 'org-edit-src-abort))
 
     (with-eval-after-load 'org
-      (define-minor-mode spacemacs//org-note-mode
-        "A minor mode to provide Spacemacs key bindings for *Org Node* buffers.")
       (spacemacs/set-leader-keys-for-minor-mode 'spacemacs//org-note-mode
         dotspacemacs-major-mode-leader-key 'org-ctrl-c-ctrl-c
         "c" 'org-ctrl-c-ctrl-c
         "k" 'org-kill-note-or-show-branches)
       (add-hook 'org-log-buffer-setup-hook 'spacemacs//org-note-mode))
 
-    (autoload #'org-clock-jump-to-current-clock "org-clock")
-    (add-hook 'org-mode-hook 'dotspacemacs//prettify-spacemacs-docs)
-
     (let ((dir (configuration-layer/get-layer-local-dir 'org)))
       (setq org-export-async-init-file (concat dir "org-async-init.el")))
-
-    ;; Insert key for org-mode and markdown a la C-h k
-    ;; from SE https://emacs.stackexchange.com/a/2208
-    (defun spacemacs/insert-keybinding-org (key)
-      "Ask for a key then insert its description.
-Will work on both org-mode and any mode that accepts plain html."
-      (interactive "kType key sequence: ")
-      (let* ((tag "@@html:<kbd>@@ %s @@html:</kbd>@@"))
-        (if (null (equal key "\r"))
-            (insert
-             (format tag (help-key-description key nil)))
-          (insert (format tag ""))
-          (forward-char -8))))
 
     (dolist (prefix `(
                       ("mb" . "babel")
@@ -231,7 +203,6 @@ Will work on both org-mode and any mode that accepts plain html."
                       ("me" . "export")
                       ("mf" . "feeds")
                       ("mi" . "insert")
-                      ("miD" . "download")
                       ("mm" . "more")
                       ("ms" . "trees/subtrees")
                       ("mT" . "toggles")
@@ -406,10 +377,7 @@ Will work on both org-mode and any mode that accepts plain html."
       "aof" "feeds"
       "aoC" (org-clocks-prefix))
     ;; org-agenda
-    (unless (when-let* ((pkg (configuration-layer/get-package 'helm-org-rifle)))
-              ;; TODO: `configuration-layer/package-used-p' doesn't check
-              ;; :toggle status.  When it is fixed, we can use it again.
-              (cfgl-package-used-p pkg))
+    (unless (configuration-layer/package-used-p 'helm-org-rifle)
       (spacemacs/set-leader-keys "ao/" 'org-occur-in-agenda-files))
     (spacemacs/set-leader-keys
       "ao#" 'org-agenda-list-stuck-projects
@@ -554,13 +522,9 @@ Headline^^            Visit entry^^               Filter^^                    Da
       ("+" org-agenda-do-date-later)
       ("-" org-agenda-do-date-earlier)
       ("dd" org-agenda-deadline)
-      ("dD" (lambda () (interactive)
-              (let ((current-prefix-arg '(4)))
-                (call-interactively 'org-agenda-deadline))))
+      ("dD" spacemacs//org-agenda-remove-deadline)
       ("ds" org-agenda-schedule)
-      ("dS" (lambda () (interactive)
-              (let ((current-prefix-arg '(4)))
-                (call-interactively 'org-agenda-schedule))))
+      ("dS" spacemacs//org-agenda-remove-schedule)
       ("dt" org-agenda-date-prompt)
 
       ;; View
@@ -714,49 +678,32 @@ Headline^^            Visit entry^^               Filter^^                    Da
   (use-package org-jira
     :defer t
     :init
-    (spacemacs/declare-prefix
-      "aoJ"  "jira"
-      "aoJp" "projects"
-      "aoJi" "issues"
-      "aoJs" "subtasks"
-      "aoJc" "comments"
-      "aoJt" "todos")
-    (spacemacs/set-leader-keys
-      "aoJpg" 'org-jira-get-projects
-      "aoJib" 'org-jira-browse-issue
-      "aoJig" 'org-jira-get-issues
-      "aoJih" 'org-jira-get-issues-headonly
-      "aoJif" 'org-jira-get-issues-from-filter-headonly
-      "aoJiu" 'org-jira-update-issue
-      "aoJiw" 'org-jira-progress-issue
-      "aoJir" 'org-jira-refresh-issue
-      "aoJic" 'org-jira-create-issue
-      "aoJiy" 'org-jira-copy-current-issue-key
-      "aoJsc" 'org-jira-create-subtask
-      "aoJsg" 'org-jira-get-subtasks
-      "aoJcu" 'org-jira-update-comment
-      "aoJtj" 'org-jira-todo-to-jira)
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmj" "jira")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmjp" "projects")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmji" "issues")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmjs" "subtasks")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmjc" "comments")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mmjt" "todos")
-    (spacemacs/set-leader-keys-for-major-mode 'org-mode
-      "mjpg" 'org-jira-get-projects
-      "mjib" 'org-jira-browse-issue
-      "mjig" 'org-jira-get-issues
-      "mjih" 'org-jira-get-issues-headonly
-      "mjif" 'org-jira-get-issues-from-filter-headonly
-      "mjiu" 'org-jira-update-issue
-      "mjiw" 'org-jira-progress-issue
-      "mjir" 'org-jira-refresh-issue
-      "mjic" 'org-jira-create-issue
-      "mjiy" 'org-jira-copy-current-issue-key
-      "mjsc" 'org-jira-create-subtask
-      "mjsg" 'org-jira-get-subtasks
-      "mjcu" 'org-jira-update-comment
-      "mjtj" 'org-jira-todo-to-jira)))
+    (let ((prefixes '((""  . "jira")
+                      ("p" . "projects")
+                      ("i" . "issues")
+                      ("s" . "subtasks")
+                      ("c" . "comments")
+                      ("t" . "todos")))
+          (bindings '(("pg" . org-jira-get-projects)
+                      ("ib" . org-jira-browse-issue)
+                      ("ig" . org-jira-get-issues)
+                      ("ih" . org-jira-get-issues-headonly)
+                      ("if" . org-jira-get-issues-from-filter-headonly)
+                      ("iu" . org-jira-update-issue)
+                      ("iw" . org-jira-progress-issue)
+                      ("ir" . org-jira-refresh-issue)
+                      ("ic" . org-jira-create-issue)
+                      ("iy" . org-jira-copy-current-issue-key)
+                      ("sc" . org-jira-create-subtask)
+                      ("sg" . org-jira-get-subtasks)
+                      ("cu" . org-jira-update-comment)
+                      ("tj" . org-jira-todo-to-jira))))
+      (dolist (p prefixes)
+        (spacemacs/declare-prefix (concat "aoJ" (car p)) (cdr p))
+        (spacemacs/declare-prefix-for-mode 'org-mode (concat "mmj" (car p)) (cdr p)))
+      (dolist (b bindings)
+        (spacemacs/set-leader-keys (concat "aoJ" (car b)) (cdr b))
+        (spacemacs/set-leader-keys-for-major-mode 'org-mode (concat "mj" (car b)) (cdr b))))))
 
 (defun org/init-org-mime ()
   (use-package org-mime
@@ -825,21 +772,20 @@ Headline^^            Visit entry^^               Filter^^                    Da
 
 (defun org/init-org-project-capture ()
   (use-package org-project-capture
-    :commands (org-project-capture-location-for-project)
+    :defer t
     :init
     (spacemacs/set-leader-keys
       "aop" 'spacemacs/org-project-capture-capture
       "po" 'spacemacs/org-project-capture-goto-todos)
     :config
-    (if (and (stringp org-project-capture-projects-file) (file-name-absolute-p org-project-capture-projects-file))
+    (if (and (stringp org-project-capture-projects-file)
+             (file-name-absolute-p org-project-capture-projects-file))
         (progn
-          (setq org-project-capture-projects-file org-project-capture-projects-file)
           (push (org-project-capture-project-todo-entry :empty-lines 1)
                 org-capture-templates)
           (org-project-capture-single-file))
-      (progn
-        (setq org-project-capture-per-project-filepath org-project-capture-projects-file)
-        (org-project-capture-per-project)))))
+      (setq org-project-capture-per-project-filepath org-project-capture-projects-file)
+      (org-project-capture-per-project))))
 
 (defun org/init-org-projectile ()
   (use-package org-projectile
@@ -866,9 +812,10 @@ Headline^^            Visit entry^^               Filter^^                    Da
     :body
     (let ((agenda-files (org-agenda-files)))
       (if agenda-files
-          (progn (find-file (if org-persp-startup-org-file org-persp-startup-org-file (cl-first agenda-files)))
-                 (if org-persp-startup-with-agenda (org-agenda nil org-persp-startup-with-agenda)))
-
+          (progn
+            (find-file (or org-persp-startup-org-file (car agenda-files)))
+            (when org-persp-startup-with-agenda
+              (org-agenda nil org-persp-startup-with-agenda)))
         (user-error "Error: No agenda files configured, nothing to display.")))))
 
 (defun org/init-org-contacts ()
@@ -956,40 +903,27 @@ Headline^^            Visit entry^^               Filter^^                    Da
     ;; upstream is merged.
     (advice-add 'org-roam-fontify-like-in-org-mode :around #'spacemacs/with-save-excursion)
 
-    (spacemacs/declare-prefix
-      "aor"  "org-roam"
-      "aord" "org-roam-dailies"
-      "aort" "org-roam-tags")
-    (spacemacs/set-leader-keys
-      "aordy" 'org-roam-dailies-goto-yesterday
-      "aordt" 'org-roam-dailies-goto-today
-      "aordT" 'org-roam-dailies-goto-tomorrow
-      "aordd" 'org-roam-dailies-goto-date
-      "aorc" 'org-roam-capture
-      "aorf" 'org-roam-node-find
-      "aorg" 'org-roam-graph
-      "aori" 'org-roam-node-insert
-      "aorl" 'org-roam-buffer-toggle
-      "aorta" 'org-roam-tag-add
-      "aortr" 'org-roam-tag-remove
-      "aora" 'org-roam-alias-add)
-
-    (spacemacs/declare-prefix-for-mode 'org-mode "mr" "org-roam")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mrd" "org-roam-dailies")
-    (spacemacs/declare-prefix-for-mode 'org-mode "mrt" "org-roam-tags")
-    (spacemacs/set-leader-keys-for-major-mode 'org-mode
-      "rdy" 'org-roam-dailies-goto-yesterday
-      "rdt" 'org-roam-dailies-goto-today
-      "rdT" 'org-roam-dailies-goto-tomorrow
-      "rdd" 'org-roam-dailies-goto-date
-      "rc" 'org-roam-capture
-      "rf" 'org-roam-node-find
-      "rg" 'org-roam-graph
-      "ri" 'org-roam-node-insert
-      "rl" 'org-roam-buffer-toggle
-      "rta" 'org-roam-tag-add
-      "rtr" 'org-roam-tag-remove
-      "ra" 'org-roam-alias-add)
+    (let ((prefixes '((""  . "org-roam")
+                      ("d" . "org-roam-dailies")
+                      ("t" . "org-roam-tags")))
+          (bindings '(("dy" . org-roam-dailies-goto-yesterday)
+                      ("dt" . org-roam-dailies-goto-today)
+                      ("dT" . org-roam-dailies-goto-tomorrow)
+                      ("dd" . org-roam-dailies-goto-date)
+                      ("c"  . org-roam-capture)
+                      ("f"  . org-roam-node-find)
+                      ("g"  . org-roam-graph)
+                      ("i"  . org-roam-node-insert)
+                      ("l"  . org-roam-buffer-toggle)
+                      ("ta" . org-roam-tag-add)
+                      ("tr" . org-roam-tag-remove)
+                      ("a"  . org-roam-alias-add))))
+      (dolist (p prefixes)
+        (spacemacs/declare-prefix (concat "aor" (car p)) (cdr p))
+        (spacemacs/declare-prefix-for-mode 'org-mode (concat "mr" (car p)) (cdr p)))
+      (dolist (b bindings)
+        (spacemacs/set-leader-keys (concat "aor" (car b)) (cdr b))
+        (spacemacs/set-leader-keys-for-major-mode 'org-mode (concat "r" (car b)) (cdr b))))
 
     :config
     (spacemacs|hide-lighter org-roam-mode)
