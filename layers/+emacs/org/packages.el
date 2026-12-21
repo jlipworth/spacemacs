@@ -494,8 +494,6 @@ Will work on both org-mode and any mode that accepts plain html."
     :defer t
     :init
     (setq org-agenda-restore-windows-after-quit t)
-    (with-eval-after-load 'org
-      (add-to-list 'org-modules 'org-habit))
     (dolist (prefix `(("mC" . ,(org-clocks-prefix))
                       ("md" . "dates")
                       ("mi" . "insert")
@@ -604,8 +602,8 @@ Headline^^            Visit entry^^               Filter^^                    Da
       ("." org-agenda-goto-today)
       ("gd" org-agenda-goto-date))
     :config
-    (when org-enable-org-contacts-support
-      (use-package org-contacts))
+    (add-to-list 'org-modules 'org-habit)
+    (require 'org-habit nil t)
     (evilified-state-evilify-map org-agenda-mode-map
       :mode org-agenda-mode
       :pre-bindings
@@ -690,14 +688,29 @@ Headline^^            Visit entry^^               Filter^^                    Da
 (defun org/init-org-download ()
   (use-package org-download
     :commands (org-download-enable
+               org-download-dnd
+               org-download-dnd-base64
                org-download-yank
                org-download-screenshot)
     :init
-    (add-hook 'org-mode-hook 'org-download-enable)
+    ;; Register lightweight drag-and-drop dispatchers instead of hooking
+    ;; `org-download-enable' on `org-mode-hook', so `org-download' (and its
+    ;; `url-http'/`async'/`org-attach' dependency chain) stays unloaded until
+    ;; drag-and-drop or a download command is actually used.
+    (unless (rassq 'spacemacs//org-download-dnd dnd-protocol-alist)
+      (setq dnd-protocol-alist
+            `(("^\\(https?\\|ftp\\|file\\|nfs\\):" . spacemacs//org-download-dnd)
+              ("^data:" . spacemacs//org-download-dnd-base64)
+              ,@dnd-protocol-alist)))
     (spacemacs/declare-prefix-for-mode 'org-mode "miD" "download")
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       "iDy" 'org-download-yank
-      "iDs" 'org-download-screenshot)))
+      "iDs" 'org-download-screenshot)
+    :config
+    (setq dnd-protocol-alist
+          (rassq-delete-all 'spacemacs//org-download-dnd
+                            (rassq-delete-all 'spacemacs//org-download-dnd-base64
+                                              dnd-protocol-alist)))))
 
 (defun org/init-org-jira ()
   (use-package org-jira
@@ -846,20 +859,17 @@ Headline^^            Visit entry^^               Filter^^                    Da
     (setq org-project-capture-default-backend
           (make-instance 'org-project-capture-projectile-backend))))
 
-(defun org/pre-init-ox-epub ()
-  (spacemacs|use-package-add-hook org :post-config (require 'ox-epub)))
-(defun org/init-ox-epub ())
+(defun org/init-ox-epub ()
+  (use-package ox-epub :after ox))
 
-(defun org/pre-init-ox-twbs ()
-  (spacemacs|use-package-add-hook org :post-config (require 'ox-twbs)))
-(defun org/init-ox-twbs ())
+(defun org/init-ox-twbs ()
+  (use-package ox-twbs :after ox))
 
 (defun org/init-ox-gfm ()
   (use-package ox-gfm :after ox))
 
-(defun org/pre-init-org-re-reveal ()
-  (spacemacs|use-package-add-hook org :post-config (require 'org-re-reveal)))
-(defun org/init-org-re-reveal ())
+(defun org/init-org-re-reveal ()
+  (use-package org-re-reveal :after ox))
 
 (defun org/post-init-persp-mode ()
   (spacemacs|define-custom-layout "@Org"
@@ -874,7 +884,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
 
 (defun org/init-org-contacts ()
   (use-package org-contacts
-    :defer t
+    :after org-agenda
     :init
     (spacemacs/set-leader-keys-for-major-mode 'org-agenda-mode
       "Cf" 'org-contacts-find-file)
@@ -1044,7 +1054,7 @@ Headline^^            Visit entry^^               Filter^^                    Da
 
 (defun org/init-valign ()
   (use-package valign
-    :after org
+    :defer t
     :init
     (add-hook 'org-mode-hook 'valign-mode)
     (add-hook 'valign-mode-hook (lambda () (unless valign-mode
@@ -1109,14 +1119,13 @@ Headline^^            Visit entry^^               Filter^^                    Da
 
 (defun org/init-org-roam-ui ()
   (use-package org-roam-ui
-    :after org-roam
+    :defer t
     :init
-    (spacemacs/set-leader-keys
-      "aoru" 'org-roam-ui-mode)
-    (spacemacs/set-leader-keys-for-major-mode 'org-mode
-      "ru" 'org-roam-ui-mode)
-    :config
     (setq org-roam-ui-sync-theme t
           org-roam-ui-follow t
           org-roam-ui-update-on-save t
-          org-roam-ui-open-on-start t)))
+          org-roam-ui-open-on-start t)
+    (spacemacs/set-leader-keys
+      "aoru" 'org-roam-ui-mode)
+    (spacemacs/set-leader-keys-for-major-mode 'org-mode
+      "ru" 'org-roam-ui-mode)))
