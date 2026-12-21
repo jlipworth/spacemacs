@@ -173,11 +173,8 @@ The buffer's major mode should be `org-mode'."
   (unless (derived-mode-p 'org-mode)
     (user-error "org-mode should be enabled in the current buffer."))
   (if (require 'space-doc nil t)
-      (space-doc-mode)
-    ;; Make ~SPC ,~ work, reference:
-    ;; https://stackoverflow.com/a/24173780
-    (setcar (nthcdr 2 org-emphasis-regexp-components) " \t\n")
-    (org-set-emph-re 'org-emphasis-regexp-components org-emphasis-regexp-components)
+      (unless (bound-and-true-p space-doc-mode)
+        (space-doc-mode 1))
     (setq-local org-emphasis-alist '(("*" bold)
                                      ("/" italic)
                                      ("_" underline)
@@ -197,23 +194,25 @@ If EXPAND-SCOPE is `subtree' then run `outline-show-subtree' at the matched line
 If EXPAND-SCOPE is `all' then run `outline-show-all' at the matched line."
   (interactive)
   (find-file file)
-  (spacemacs/prettify-org-buffer)
+  (unless (bound-and-true-p space-doc-mode)
+    (spacemacs/prettify-org-buffer))
   (goto-char (point-min))
   (when anchor-text
     ;; If `anchor-text' is GitHub style link.
     (if (string-prefix-p "#" anchor-text)
-        ;; If the toc-org package is loaded.
-        (if (configuration-layer/package-used-p 'toc-org)
+        ;; If the toc-org package is available.
+        (if (and (configuration-layer/package-used-p 'toc-org)
+                 (require 'toc-org nil t))
             ;; For each heading. Search the heading that corresponds
             ;; to `anchor-text'.
-            (while (and (re-search-forward "^[\\*]+\s\\(.*\\).*$" nil t)
+            (while (and (re-search-forward "^\\*+ \\(.*\\)$" nil t)
                         (not (string= (toc-org-hrefify-gh (match-string 1))
                                       anchor-text))))
           ;; This is not a problem because without the space-doc package
           ;; those links will be opened in the browser.
-          (message (format (concat "Can't follow the GitHub style anchor: '%s' "
-                                   "without the org layer.") anchor-text)))
-      (re-search-forward anchor-text)))
+          (message "Can't follow the GitHub style anchor: '%s' without the org layer."
+                   anchor-text))
+      (re-search-forward anchor-text nil t)))
   (beginning-of-line)
   (cond
    ((eq expand-scope 'subtree)
