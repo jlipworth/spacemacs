@@ -655,11 +655,33 @@ from an old process must also leave its replacement alone."
   "Pass protocol OUTPUT to the UTop session that owns PROCESS."
   (spacemacs//ocaml-utop-callback #'utop-process-output process output))
 
+(defun spacemacs//ocaml-utop-complete ()
+  "Offer UTop candidates to `completion-at-point', even with Company loaded."
+  ;; utop.el routes replies to Company's continuation whenever Company
+  ;; is loaded, even in buffers where company-mode is off. Collect only
+  ;; this synchronous request there. Leave the async Company backend alone.
+  (when (and (eq utop-state 'edit) (>= (point) utop-prompt-max))
+    (let ((utop--complete-k (lambda (candidates)
+                              (setq utop-capf-completion-candidates candidates)))
+          ;; Complete only the trailing identifier. Keep module paths
+          ;; together, even when an operator touches the identifier.
+          (utop-prompt-max
+           (save-excursion
+             (skip-chars-backward "[:alnum:]_.'" utop-prompt-max)
+             (if (and (looking-at-p (rx (any alpha "_")))
+                      (not (memq (char-before) '(?# ?~ ??))))
+                 (point)
+               utop-prompt-max))))
+      (utop-completion-at-point))))
+
 (defun spacemacs//ocaml-utop-connect ()
   "Route UTop callbacks to the process buffer, including for shared sessions."
   ;; Native editing, history, interrupt and exit consult this value too.
   ;; Never redirect input to another session after a user renames a buffer.
   (setq-local utop-buffer-name (current-buffer))
+  (when (fboundp 'utop-completion-at-point)
+    (remove-hook 'completion-at-point-functions #'utop-completion-at-point t)
+    (add-hook 'completion-at-point-functions #'spacemacs//ocaml-utop-complete nil t))
   (when (eq (process-filter utop-process) #'utop-process-output)
     (set-process-filter utop-process #'spacemacs//ocaml-utop-output))
   (when (eq (process-sentinel utop-process) #'utop-sentinel)

@@ -264,6 +264,7 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   routed file-local packages to the matching session.
 - Added explicit Dune UTop sessions for the current project (~SPC m s d~) or a
   selected directory (~SPC m s t~).
+- Enabled ~TAB~ completion at the UTop prompt, with or without Company.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
