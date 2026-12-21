@@ -67,7 +67,7 @@
       "upstreamBranch": "master",
       "files": ["layers/+spacemacs/spacemacs-org/packages.el"],
       "tracking": "jlipworth/spacemacs#61",
-      "upstreamRefs": [],
+      "upstreamRefs": ["integral-dw/org-superstar-mode#64"],
       "reason": "Remove unused eager org-element/wid-edit requires, section-cached plain-list block check (O(N^2) -> O(N)), remove redundant full-buffer font-lock-ensure, guard unused pre/post-command-hook"
     },
     {
@@ -76,7 +76,7 @@
       "upstreamBranch": "master",
       "files": ["layers/+emacs/org/packages.el"],
       "tracking": "jlipworth/spacemacs#61",
-      "upstreamRefs": [],
+      "upstreamRefs": ["alphapapa/org-sticky-header#29"],
       "reason": "Per-window header-line memoization (30-80x faster steady redisplay) plus fixes for org-f global leak, always-show-header nil crash, level 9+ faces, empty headings, Org 9.8 numeric priorities, and CJK/narrow truncation"
     },
     {
@@ -85,7 +85,7 @@
       "upstreamBranch": "master",
       "files": ["layers/+emacs/org/packages.el"],
       "tracking": "jlipworth/spacemacs#61",
-      "upstreamRefs": [],
+      "upstreamRefs": ["alphapapa/org-rifle#88"],
       "reason": "Fix Org 9.x removed org-element-timestamp-successor crash and broken link display, avoid org-mode-hook cascade in hidden fontify buffer, batch fontification + cached outline paths (3-3.6x faster candidate retrieval)"
     }
   ]
