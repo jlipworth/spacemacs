@@ -21,6 +21,37 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
+(require 'cl-lib)
+
+(defun spacemacs//markdown-has-table-p ()
+  "Return non-nil if the current buffer appears to contain a table."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (re-search-forward "^[ \t]*[|+┌]" nil t))))
+
+(defun spacemacs//markdown-maybe-enable-valign (&rest _)
+  "Enable `valign-mode' in graphical buffers once a table is present."
+  (when (and (display-graphic-p)
+             (not (local-variable-p 'valign-mode)))
+    (if (spacemacs//markdown-has-table-p)
+        (progn
+          (remove-hook 'after-save-hook #'spacemacs//markdown-maybe-enable-valign t)
+          (valign-mode 1))
+      (add-hook 'after-save-hook #'spacemacs//markdown-maybe-enable-valign nil t))))
+
+(defun spacemacs//markdown-fontify-code-block-quiet (orig-fn &rest args)
+  "Suppress mode hooks and messages in hidden code-block fontification buffers."
+  (let ((inhibit-message t)
+        (orig-run-mode-hooks (symbol-function 'run-mode-hooks)))
+    (cl-letf (((symbol-function 'run-mode-hooks)
+               (lambda (&rest hooks)
+                 (unless (string-prefix-p " *markdown-code-fontification:"
+                                          (buffer-name))
+                   (apply orig-run-mode-hooks hooks)))))
+      (apply orig-fn args))))
+
 ;; Insert key for org-mode and markdown a la C-h k
 ;; Based on SE https://emacs.stackexchange.com/a/2208
 (defun spacemacs/insert-keybinding-markdown (key)
