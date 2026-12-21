@@ -243,6 +243,8 @@
       (spacemacs/set-leader-keys-for-major-mode mode
         "'"  'spacemacs/ocaml-start-or-switch-repl
         "si" 'spacemacs/ocaml-start-or-switch-repl
+        "sd" 'spacemacs/ocaml-dune-utop
+        "st" 'spacemacs/ocaml-dune-utop-target
         "sS" 'spacemacs/ocaml-utop-show
         "sc" 'spacemacs/ocaml-utop-clear
         "sk" 'spacemacs/ocaml-utop-interrupt
