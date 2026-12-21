@@ -98,34 +98,42 @@ Will work on both org-mode and any mode that accepts plain html."
     ("cpp" . "C")
     ("D" . "C")
     ("elisp" . "emacs-lisp")
-    ("graphviz" . "dot"))
+    ("graphviz" . "dot")
+    ("matlab" . "octave")
+    ("clojurescript" . "clojure"))
   "Map common Org Babel source-block language aliases to their `ob-*' module.")
 
 (defun spacemacs//org-babel-load-language (lang)
-  "Lazily load the Org Babel backend for LANG if enabled in `org-babel-load-languages'."
+  "Lazily load the Org Babel backend for LANG if enabled.
+Respects `org-babel-load-languages': explicitly disabled entries
+are never loaded and do not trigger the fallback scan."
   (when (and (stringp lang)
              (not (fboundp (intern (concat "org-babel-execute:" lang)))))
     (let* ((canonical (or (cdr (assoc lang spacemacs--org-babel-lang-aliases))
                           lang))
            (entry (assq (intern canonical) org-babel-load-languages)))
-      (when (cdr entry)
-        (require (intern (concat "ob-" canonical)) nil t)))
-    ;; Fall back for custom/third-party aliases whose `ob-*' module name
-    ;; does not match LANG.
-    (unless (fboundp (intern (concat "org-babel-execute:" lang)))
-      (dolist (pair org-babel-load-languages)
-        (when (cdr pair)
-          (let ((feat (intern (concat "ob-" (symbol-name (car pair))))))
-            (unless (featurep feat)
-              (require feat nil t))))))))
+      (cond
+       ;; Known entry in `org-babel-load-languages': load only if enabled.
+       (entry
+        (when (cdr entry)
+          (require (intern (concat "ob-" canonical)) nil t)))
+       ;; Unknown alias: fall back to loading remaining enabled backends.
+       (t
+        (dolist (pair org-babel-load-languages)
+          (when (cdr pair)
+            (let ((feat (intern (concat "ob-" (symbol-name (car pair))))))
+              (unless (featurep feat)
+                (require feat nil t))))))))))
+
+(defun spacemacs//org-babel-get-src-block-info-advice (&optional _no-eval datum)
+  "Load the Babel backend before `org-babel-get-src-block-info' reads defaults."
+  (when-let* ((el (or datum (org-element-context)))
+              ((memq (org-element-type el) '(src-block inline-src-block)))
+              (lang (org-element-property :language el)))
+    (spacemacs//org-babel-load-language lang)))
 
 (defun spacemacs//org-babel-execute-src-block-advice (&optional _arg info &rest _)
-  "Load the Babel backend for the source block about to be executed."
-  (when-let* ((block-info (or info (org-babel-get-src-block-info 'no-eval))))
-    (spacemacs//org-babel-load-language (car block-info))))
-
-(defun spacemacs//org-babel-exp-results-advice (info &rest _)
-  "Load the Babel backend for the source block about to be exported."
+  "Load the Babel backend when pre-built INFO is passed programmatically."
   (when (consp info)
     (spacemacs//org-babel-load-language (car info))))
 
@@ -137,12 +145,26 @@ Will work on both org-mode and any mode that accepts plain html."
     (let ((dnd-protocol-alist
            (rassq-delete-all 'spacemacs//org-download-dnd
                              (copy-alist dnd-protocol-alist))))
-      (dnd-handle-one-url nil action uri))))
+      (if (fboundp 'dnd-handle-multiple-urls)
+          (dnd-handle-multiple-urls (selected-window) (list uri) action)
+        (with-no-warnings
+          (dnd-handle-one-url (selected-window) action uri))))))
 
 (defun spacemacs//org-download-dnd-base64 (uri action)
   "Lazily load `org-download' for base64 drag-and-drop in Org buffers."
   (when (derived-mode-p 'org-mode)
     (org-download-dnd-base64 uri action)))
+
+(defun spacemacs//org-download-setup-dnd ()
+  "Prepend lazy `org-download' DND handlers to buffer-local `dnd-protocol-alist'.
+Preserves `file://' drag-and-drop priority over Org 9.7+'s buffer-local
+handler without eagerly loading `org-download'."
+  (unless (or (featurep 'org-download)
+              (eq (cdar dnd-protocol-alist) 'spacemacs//org-download-dnd))
+    (setq-local dnd-protocol-alist
+                `(("^\\(https?\\|ftp\\|file\\|nfs\\):" . spacemacs//org-download-dnd)
+                  ("^data:" . spacemacs//org-download-dnd-base64)
+                  ,@dnd-protocol-alist))))
 
 
 

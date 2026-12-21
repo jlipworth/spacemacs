@@ -42,6 +42,25 @@
 (require 'org-compat)
 (require 'org-indent)
 
+(defvar dotspacemacs-line-numbers)
+(defvar spacemacs-start-directory)
+(declare-function spacemacs/toggle-line-numbers-off "core-toggle")
+(declare-function spacemacs/toggle-line-numbers-on "core-toggle")
+(declare-function spacemacs/view-org-file "core-funcs")
+
+(defconst spacemacs--space-doc-line-tags-regexp
+  (concat "^[ \t]*\\(?:"
+          "\\(?1:#\\+TITLE:[ \t]*\\)"
+          "\\|\\(?2:#\\+CAPTION:.*\\|:\\(?:PROPERTIES\\|CUSTOM_ID\\|END\\):.*\\)"
+          "\\|\\(?3:#\\+begin_src.*\\)"
+          "\\|\\(?4:#\\+end_src.*\\)"
+          "\\)")
+  "Anchored single-pass regexp matching line-based `space-doc' meta tags.")
+
+(defconst spacemacs--space-doc-toc-tag-regexp
+  "\\([ \t]*:toc\\(?:[@_][0-9]\\(?:[@_][a-zA-Z]+\\)?\\)?:\\(?:$\\|[^ ]*:$\\)\\)"
+  "Regexp matching `toc-org' tags in group 1.")
+
 (defgroup space-doc nil "Minor mode for viewing Spacemacs documentation files."
   :group 'spacemacs)
 
@@ -99,14 +118,17 @@ keeping their content visible.
   :group 'space-doc
   (if (derived-mode-p 'org-mode)
       (let ((inhibit-read-only t))
-        (when space-doc-mode
+        (when (and space-doc-mode
+                   (not (memq 'alternative-emphasis
+                              spacemacs-space-doc-modificators)))
           (spacemacs//space-doc-set-cache t))
         (dolist (modificator spacemacs-space-doc-modificators-functions)
           (when (memq (car modificator)
                       spacemacs-space-doc-modificators)
             (funcall (cdr modificator) space-doc-mode)))
         (unless space-doc-mode
-          (spacemacs//space-doc-set-cache nil)
+          (spacemacs//space-doc-set-cache nil))
+        (when font-lock-mode
           (font-lock-flush)))
     (message "space-doc-mode error: %s isn't an org-mode buffer"
              (buffer-name))
@@ -135,23 +157,12 @@ This functions is aimed to be used with `spacemacs-space-doc-modificators'."
   marker-face
   btn-marker-face
   kbd-marker
-  tag-patterns)
+  hide-begin-src-nl
+  hide-end-src-nl)
 
 (defvar-local spacemacs--space-doc-cache nil
   "Buffer-local struct `spacemacs--space-doc-cache-struct'.
 It is set by `spacemacs//space-doc-set-cache'.")
-
-(defun spacemacs//space-doc-compute-tag-patterns ()
-  "Return the list of tag-hiding regexps for the current theme faces."
-  (delq nil
-        (list spacemacs--space-doc-base-tags-regexp
-              ;; Keep `:toc:' and block-delimiter passes separate so
-              ;; overlapping constructs match identically.
-              spacemacs--space-doc-toc-tag-regexp
-              (unless (face-background 'org-block-begin-line)
-                "\n\\(\n\\)[ \t]*#\\+begin_src.*$")
-              (unless (face-background 'org-block-end-line)
-                "^[ \t]*#\\+end_src.*\n\\(\n\\)[^*]"))))
 
 (defun spacemacs//space-doc-set-cache (&optional flag)
   "Set `spacemacs--space-doc-cache' when FLAG is non-nil, or clear it."
@@ -177,10 +188,11 @@ It is set by `spacemacs//space-doc-set-cache'.")
                     (when (member 'org-kbd el)
                       (cl-return (car el))))))
             (make-spacemacs--space-doc-cache-struct
-             :marker-face     marker-face
-             :btn-marker-face btn-marker-face
-             :kbd-marker      kbd-marker
-             :tag-patterns    (spacemacs//space-doc-compute-tag-patterns))))))
+             :marker-face       marker-face
+             :btn-marker-face   btn-marker-face
+             :kbd-marker        kbd-marker
+             :hide-begin-src-nl (not (face-background 'org-block-begin-line))
+             :hide-end-src-nl   (not (face-background 'org-block-end-line)))))))
 
 (defun spacemacs//space-doc-hide-line-numbers (&optional enable)
   "If ENABLE is non-nil then toggle off the line numbers.
@@ -214,7 +226,7 @@ Uses `match-data' set by `org-do-emphasis-faces' and returns FOUND."
   found)
 
 (defun spacemacs//space-doc-maybe-remove-emphasis-advice ()
-  "Remove global `org-do-emphasis-faces' advice when no `space-doc-mode' buffer remains."
+  "Remove `org-do-emphasis-faces' advice if no `space-doc-mode' buffer lives."
   (unless (cl-some (lambda (buf)
                      (and (not (eq buf (current-buffer)))
                           (buffer-local-value 'space-doc-mode buf)))
@@ -325,56 +337,71 @@ If ENABLE is non-nil then resize inline images.
 This function is aimed to be used with `spacemacs-space-doc-modificators'."
   ;; Resizing is always performed even when the image is smaller,
   ;; so we don't resize in README.org buffers for now.
-  (if enable
-      (let ((org-image-actual-width
-             (and (not (and buffer-file-name
-                            (string-match-p "README\\.org\\'" buffer-file-name)))
-                  600)))
-        (org-display-inline-images))
-    (when org-inline-image-overlays
-      (org-redisplay-inline-images))))
-
-(defconst spacemacs--space-doc-base-tags-regexp
-  (mapconcat
-   #'identity
-   '(;; Hide TITLE tag.
-     "\\(?1:[ \t]*#\\+TITLE:[ \t]*\\)"
-     ;; Hide CAPTION logo meta line.
-     "\\(?1:\n.*#\\+CAPTION:.*\\)"
-     ;; Hide PROPERTIES lines.
-     "\\(?1:\n.*:PROPERTIES:.*\\)"
-     "\\(?1:\n.*:CUSTOM_ID:.*\\)"
-     "\\(?1:\n.*:END:.*\\)")
-   "\\|")
-  "Combined regexp matching unconditional line-based `space-doc' meta tags in group 1.")
-
-(defconst spacemacs--space-doc-toc-tag-regexp
-  "\\([ \t]*:toc\\(?:[@_][0-9]\\(?:[@_][a-zA-Z]+\\)?\\)?:\\(?:$\\|[^ ]*:$\\)\\)"
-  "Regexp matching `toc-org' tags in group 1.")
+  (with-no-warnings
+    (if enable
+        (let ((org-image-actual-width
+               (and (not (and buffer-file-name
+                              (string-match-p "README\\.org\\'" buffer-file-name)))
+                    600)))
+          (org-display-inline-images))
+      (when org-inline-image-overlays
+        (org-redisplay-inline-images)))))
 
 (defvar-local spacemacs--space-doc-orig-fontify-region-fn nil
   "Prior buffer-local `font-lock-fontify-region-function' before `space-doc-mode'.")
 
 (defsubst spacemacs//space-doc-tags-fontify (startish endish)
-  "Fontify `org-mode' tags in the fuzzy region around STARTISH..ENDISH."
-  (let ((patterns
-         (or (and spacemacs--space-doc-cache
-                  (spacemacs--space-doc-cache-struct-tag-patterns
-                   spacemacs--space-doc-cache))
-             (spacemacs//space-doc-compute-tag-patterns)))
-        (case-fold-search t)
-        (start (save-excursion (goto-char (or startish (point-min)))
-                               (line-beginning-position -2)))
-        (end   (save-excursion (goto-char (or endish (point-max)))
-                               (line-end-position 2))))
-    (dolist (re patterns)
-      (save-excursion
-        (goto-char start)
-        (while (re-search-forward re end t)
-          (add-text-properties
-           (match-beginning 1)
-           (match-end 1)
-           '(invisible spacemacs--space-doc-invisible-marker)))))))
+  "Fontify `org-mode' meta tags in the fuzzy region around STARTISH..ENDISH."
+  (let* ((cache spacemacs--space-doc-cache)
+         (hide-bb (if cache
+                      (spacemacs--space-doc-cache-struct-hide-begin-src-nl cache)
+                    (not (face-background 'org-block-begin-line))))
+         (hide-bn (if cache
+                      (spacemacs--space-doc-cache-struct-hide-end-src-nl cache)
+                    (not (face-background 'org-block-end-line))))
+         (case-fold-search t)
+         (start (save-excursion (goto-char (or startish (point-min)))
+                                (line-beginning-position -2)))
+         (end   (save-excursion (goto-char (or endish (point-max)))
+                                (line-end-position 2)))
+         (prop '(invisible spacemacs--space-doc-invisible-marker)))
+    (save-excursion
+      (goto-char start)
+      (while (re-search-forward spacemacs--space-doc-line-tags-regexp end t)
+        (cond
+         ;; #+TITLE:
+         ((match-beginning 1)
+          (add-text-properties (match-beginning 0) (match-end 0) prop))
+         ;; #+CAPTION:, :PROPERTIES:, :CUSTOM_ID:, :END:
+         ((match-beginning 2)
+          (let ((beg (if (eq (char-before (match-beginning 0)) ?\n)
+                         (1- (match-beginning 0))
+                       (match-beginning 0))))
+            (add-text-properties beg (match-end 0) prop)))
+         ;; Blank newline before #+begin_src
+         ((match-beginning 3)
+          (when (and hide-bb
+                     (>= (match-beginning 0) (+ (point-min) 2))
+                     (eq (char-before (match-beginning 0)) ?\n)
+                     (eq (char-before (1- (match-beginning 0))) ?\n))
+            (add-text-properties (1- (match-beginning 0)) (match-beginning 0) prop)))
+         ;; Blank newline after #+end_src (when followed by non-heading)
+         ((match-beginning 4)
+          (when (and hide-bn
+                     (< (+ (match-end 0) 2) end)
+                     (eq (char-after (match-end 0)) ?\n)
+                     (eq (char-after (1+ (match-end 0))) ?\n)
+                     (not (eq (char-after (+ (match-end 0) 2)) ?*)))
+            (add-text-properties (1+ (match-end 0)) (+ (match-end 0) 2) prop)))))
+      ;; Fast C pre-guard for `:toc:' tags so non-TOC chunks skip regex work.
+      (goto-char start)
+      (while (search-forward ":toc" end t)
+        (let ((bol (line-beginning-position))
+              (eol (min end (line-end-position))))
+          (goto-char bol)
+          (when (re-search-forward spacemacs--space-doc-toc-tag-regexp eol t)
+            (add-text-properties (match-beginning 1) (match-end 1) prop))
+          (goto-char eol))))))
 
 (defun spacemacs//space-doc-font-lock-fontify-region-function
     (start end &optional verbose)

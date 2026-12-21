@@ -60,9 +60,9 @@
       (should (rassq 'spacemacs//org-download-dnd-base64 dnd-protocol-alist))
       ;; Dragging onto a non-Org buffer falls back without loading `org-download'.
       (let ((fallback-called nil))
-        (cl-letf (((symbol-function 'dnd-handle-one-url)
-                   (lambda (_win action uri)
-                     (setq fallback-called (list action uri))
+        (cl-letf (((symbol-function 'dnd-handle-multiple-urls)
+                   (lambda (_win urls action)
+                     (setq fallback-called (list action (car urls)))
                      action)))
           (with-temp-buffer
             (text-mode)
@@ -71,15 +71,16 @@
             (should-not (featurep 'org-download))
             (should-not (spacemacs//org-download-dnd-base64 "data:image/png;base64,AA==" 'copy))
             (should-not (featurep 'org-download)))))
-      ;; Dragging onto an Org buffer delegates to `org-download-dnd'.
+      ;; In Org 9.7+, buffer-local `dnd-protocol-alist' still routes file:// to lazy dispatcher.
       (let ((dnd-called nil))
         (cl-letf (((symbol-function 'org-download-dnd)
                    (lambda (uri action) (setq dnd-called (list uri action)) 'copy)))
           (with-temp-buffer
             (org-mode)
             (should-not (featurep 'org-download))
-            (should (eq 'copy (spacemacs//org-download-dnd "https://example.com/a.png" 'copy)))
-            (should (equal '("https://example.com/a.png" copy) dnd-called))))))))
+            (should (eq 'spacemacs//org-download-dnd (cdar dnd-protocol-alist)))
+            (should (eq 'copy (spacemacs//org-download-dnd "file:///tmp/a.png" 'copy)))
+            (should (equal '("file:///tmp/a.png" copy) dnd-called))))))))
 
 (ert-deftest org-habit-deferred-until-org-agenda-loads ()
   (org-test--run-isolated
@@ -153,12 +154,20 @@
       (should-not (featurep 'ob-sql))
       (should-not (featurep 'ob-C))
       ;; Export advice loads `ob-python' on demand without loading `ob-sql'.
-      (spacemacs//org-babel-exp-results-advice '("python" "1+1" nil))
+      (spacemacs//org-babel-execute-src-block-advice nil '("python" "1+1" nil))
       (should (featurep 'ob-python))
       (should-not (featurep 'ob-sql))
-      ;; Disabled language (C . nil) is not loaded.
+      ;; Disabled language (C . nil) must NOT load `ob-C' OR trigger fallback on `ob-sql'.
       (spacemacs//org-babel-load-language "C")
-      (should-not (featurep 'ob-C)))))
+      (should-not (featurep 'ob-C))
+      (should-not (featurep 'ob-sql))
+      ;; `org-babel-get-src-block-info' advice loads `ob-sql' on demand before reading headers.
+      (with-temp-buffer
+        (insert "#+begin_src sql\nSELECT 1;\n#+end_src\n")
+        (org-mode)
+        (goto-char (point-min))
+        (should (equal "sql" (car (org-babel-get-src-block-info 'no-eval))))
+        (should (featurep 'ob-sql))))))
 
 (ert-deftest spacemacs-org-no-double-post-config-and-lazy-toc-org ()
   (org-test--run-isolated
@@ -176,13 +185,13 @@
         (spacemacs-org/init-space-doc)
         ;; `space-doc-mode' is autoloaded by `spacemacs-org'.
         (should (autoloadp (symbol-function 'space-doc-mode)))
-        ;; Non-TOC org buffer must not load `toc-org'.
+        ;; Prose containing `:toc:' (not on a heading) must NOT load `toc-org'.
         (with-temp-buffer
-          (insert "* Heading\nSome notes\n")
+          (insert "* Heading\nMentioning :toc: in prose does not enable toc-org.\n")
           (org-mode)
           (should-not (featurep 'toc-org))
           (should (memq 'spacemacs//toc-org-maybe-enable-on-save before-save-hook))
-          ;; Adding a :TOC: heading and running `before-save-hook' lazily loads `toc-org'.
+          ;; Adding a real :TOC: heading and running `before-save-hook' lazily loads `toc-org'.
           (goto-char (point-min))
           (insert "* Contents :TOC:\n\n")
           (run-hooks 'before-save-hook)
@@ -213,7 +222,7 @@
             (progn
               ;; Works without `org-kbd' face defined and with nil `buffer-file-name'.
               (with-current-buffer buf1
-                (insert "#+TITLE: Test\n* Heading\n~SPC f f~ and *bold*\n[[https://example.com][ex]]\n")
+                (insert "#+TITLE: Test\n* Heading\nMid-line #+TITLE: stays visible.\n~SPC f f~ and *bold*\n[[https://example.com][ex]]\n")
                 (org-mode)
                 (space-doc-mode 1)
                 (should space-doc-mode)
@@ -225,11 +234,16 @@
                             (org-link-get-parameter "https" :follow)))
                 ;; Global org-emphasis-regexp-components untouched.
                 (should (equal orig-emph org-emphasis-regexp-components))
-                ;; Fontify wrapper preserves jit-lock return value.
+                ;; Fontify wrapper preserves jit-lock return value and does not hide mid-line #+TITLE:.
                 (font-lock-set-defaults)
                 (let ((res (funcall font-lock-fontify-region-function
                                     (point-min) (point-max))))
-                  (should (eq 'jit-lock-bounds (car-safe res))))
+                  (should (eq 'jit-lock-bounds (car-safe res)))
+                  (goto-char (point-min))
+                  (should (eq 'spacemacs--space-doc-invisible-marker
+                              (get-text-property (point) 'invisible)))
+                  (search-forward "Mid-line ")
+                  (should-not (get-text-property (point) 'invisible)))
                 ;; Advice is attached via :filter-return while active.
                 (should (advice-member-p #'spacemacs//space-doc-org-do-emphasis-faces-advice
                                          'org-do-emphasis-faces)))

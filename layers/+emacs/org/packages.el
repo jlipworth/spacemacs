@@ -119,10 +119,10 @@
   (use-package ob
     :defer t
     :init
+    (advice-add 'org-babel-get-src-block-info :before
+                #'spacemacs//org-babel-get-src-block-info-advice)
     (advice-add 'org-babel-execute-src-block :before
                 #'spacemacs//org-babel-execute-src-block-advice)
-    (advice-add 'org-babel-exp-results :before
-                #'spacemacs//org-babel-exp-results-advice)
     ;; Fix redisplay of inline images after a code block evaluation.
     (add-hook 'org-babel-after-execute-hook 'spacemacs/ob-fix-inline-images)))
 
@@ -659,20 +659,27 @@ Headline^^            Visit entry^^               Filter^^                    Da
     ;; `org-download-enable' on `org-mode-hook', so `org-download' (and its
     ;; `url-http'/`async'/`org-attach' dependency chain) stays unloaded until
     ;; drag-and-drop or a download command is actually used.
-    (unless (rassq 'spacemacs//org-download-dnd dnd-protocol-alist)
-      (setq dnd-protocol-alist
-            `(("^\\(https?\\|ftp\\|file\\|nfs\\):" . spacemacs//org-download-dnd)
-              ("^data:" . spacemacs//org-download-dnd-base64)
-              ,@dnd-protocol-alist)))
+    (unless (rassq 'spacemacs//org-download-dnd (default-value 'dnd-protocol-alist))
+      (setq-default dnd-protocol-alist
+                    `(("^\\(https?\\|ftp\\|file\\|nfs\\):" . spacemacs//org-download-dnd)
+                      ("^data:" . spacemacs//org-download-dnd-base64)
+                      ,@(default-value 'dnd-protocol-alist))))
+    (add-hook 'org-mode-hook #'spacemacs//org-download-setup-dnd)
     (spacemacs/declare-prefix-for-mode 'org-mode "miD" "download")
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       "iDy" 'org-download-yank
       "iDs" 'org-download-screenshot)
     :config
-    (setq dnd-protocol-alist
-          (rassq-delete-all 'spacemacs//org-download-dnd
-                            (rassq-delete-all 'spacemacs//org-download-dnd-base64
-                                              dnd-protocol-alist)))))
+    (remove-hook 'org-mode-hook #'spacemacs//org-download-setup-dnd)
+    (setq-default dnd-protocol-alist
+                  (rassq-delete-all 'spacemacs//org-download-dnd
+                                    (rassq-delete-all 'spacemacs//org-download-dnd-base64
+                                                      (default-value 'dnd-protocol-alist))))
+    (when (local-variable-p 'dnd-protocol-alist)
+      (setq dnd-protocol-alist
+            (rassq-delete-all 'spacemacs//org-download-dnd
+                              (rassq-delete-all 'spacemacs//org-download-dnd-base64
+                                                dnd-protocol-alist))))))
 
 (defun org/init-org-jira ()
   (use-package org-jira
