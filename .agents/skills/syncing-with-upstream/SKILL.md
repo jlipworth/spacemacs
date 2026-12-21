@@ -99,8 +99,13 @@ not to merge the two.
    PACKAGE-DESC: (wrong-type-argument arrayp nil)`), and startup then dies
    with `void-variable evil-evilified-state-map`.
    For GUI verification follow the isolated-instance rules in `AGENTS.md`.
-8. **Push:** `git push --force-with-lease origin working`
-   (`develop` needs no push — it just mirrors upstream).
+8. **Push:** keep `origin/develop` fast-forwarded to the upstream mirror and
+   push the rebased `working` branch:
+   ```sh
+   git push origin develop
+   git push --force-with-lease origin working
+   ```
+   Never force-push `develop` — it is a pure mirror of `syl20bnr/develop`.
    Then reconcile `.upstream/queue/` so rebased SHAs and newly merged upstream
    PRs stay current (`managing-upstream-queue` skill):
    ```sh
