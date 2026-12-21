@@ -114,12 +114,14 @@
       "go" 'merlin-occurrences
       "gO" 'merlin-project-occurrences
       "gt" 'merlin-locate-type
+      "v" 'spacemacs/ocaml-expand-selection
       "hh" 'merlin-document
       "ht" 'merlin-type-enclosing
       "hT" 'merlin-type-expr
       "hs" 'merlin-search
       "rc" 'merlin-construct
       "rd" 'merlin-destruct
+      "rx" 'spacemacs/ocaml-extract-region
       "ro" 'merlin-refactor-open
       "rO" 'merlin-refactor-open-qualify)))
 
