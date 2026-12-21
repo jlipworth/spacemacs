@@ -29,7 +29,10 @@
     evil-org
     evil-surround
     gnuplot
-    (helm-org-rifle :toggle (configuration-layer/layer-used-p 'helm))
+    (helm-org-rifle :toggle (configuration-layer/layer-used-p 'helm)
+                    :location (recipe :fetcher github
+                                      :repo "jlipworth/org-rifle"
+                                      :commit "ae59592f48341508c115d64bd3f1f0857f7c9717"))
     htmlize
     ;; `ob' and `org-agenda' are part of `org'; `org-expiry' is provided by `org-contrib'.
     (ob :location built-in)
@@ -62,7 +65,10 @@
     (ox-hugo :toggle org-enable-hugo-support)
     (ox-jira :toggle org-enable-jira-support)
     (org-trello :toggle org-enable-trello-support)
-    (org-sticky-header :toggle org-enable-sticky-header)
+    (org-sticky-header :toggle org-enable-sticky-header
+                       :location (recipe :fetcher github
+                                         :repo "jlipworth/org-sticky-header"
+                                         :commit "76212289c66ecbc3a9dba1186e9c408791c6a062"))
     (verb :toggle org-enable-verb-support)
     (org-roam :toggle org-enable-roam-support)
     (org-roam-ui :toggle org-enable-roam-ui)
