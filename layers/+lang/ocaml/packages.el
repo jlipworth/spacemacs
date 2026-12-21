@@ -200,10 +200,12 @@
     (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-backend)
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mh" "help")
+    (spacemacs/declare-prefix-for-mode 'tuareg-mode "mT" "toggle")
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "ga" 'tuareg-find-alternate-file
       "gA" 'ff-find-other-file-other-window
       "hi" 'spacemacs/ocaml-preview-interface
+      "Ti" 'spacemacs/ocaml-toggle-inlay-hints
       "cc" 'compile)
     ;; Make OCaml-generated files invisible to filename completion
     (dolist (ext '(".cmo" ".cmx" ".cma" ".cmxa" ".cmi" ".cmxs" ".cmt" ".cmti" ".annot"))

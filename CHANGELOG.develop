@@ -249,6 +249,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   navigation in another window (~SPC m g A~).
 - Added expression selection (~SPC m v~) and extraction into a named binding
   (~SPC m r x~) with Merlin.
+- Added a Merlin type hint toggle (~SPC m T i~). Hints expire when the buffer
+  changes.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
