@@ -75,3 +75,28 @@
       (with-temp-buffer
         (insert-file-contents "taken/dune-project")
         (should (equal (buffer-string) "original"))))))
+
+(ert-deftest ocaml-dune-documentation-uses-a-single-local-success-hook ()
+  (ert-with-temp-directory root
+    (let (opened)
+      (cl-letf (((symbol-function 'browse-url-of-file) (lambda (index) (push index opened))))
+        (with-temp-buffer
+          (setq-local default-directory root
+                      process-environment (cons "DUNE_BUILD_DIR=out" process-environment))
+          (let ((index (expand-file-name "out/default/_doc/_html/index.html")))
+            (make-directory (file-name-directory index) t)
+            (with-temp-file index (insert "index"))
+            (cl-letf (((symbol-function 'spacemacs//ocaml-dune-run)
+                       (lambda (label &rest args)
+                         (should (eq label 'doc))
+                         (should (equal args '("build" "@doc")))
+                         (current-buffer))))
+              (spacemacs/ocaml-dune-doc)
+              (with-temp-buffer
+                (should-not (memq #'spacemacs//ocaml-dune-finished compilation-finish-functions)))
+              (run-hook-with-args 'compilation-finish-functions (current-buffer) "failed\n")
+              (should-not opened)
+              (spacemacs/ocaml-dune-doc)
+              (dotimes (_ 2)
+                (run-hook-with-args 'compilation-finish-functions (current-buffer) "finished\n"))
+              (should (equal opened (list index))))))))))
