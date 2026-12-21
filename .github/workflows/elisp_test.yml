@@ -90,6 +90,9 @@ jobs:
 
     - uses: actions/checkout@v7
 
+    - name: OCaml layer unit tests (offline)
+      run: make -C tests/layers/+lang/ocaml unit_tests
+
     - name: Fetch Spacemacs elpa mirror
       run: |
         curl -L \
