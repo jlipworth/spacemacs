@@ -1,0 +1,26 @@
+{
+  "id": "spacemacs-scala-ts-mode",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[scala] Support optional scala-ts-mode with a grammar and query check",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[scala] Support optional scala-ts-mode with a grammar and query check"
+    ],
+    "shas": [
+      "75784c498"
+    ]
+  },
+  "upstreamIssues": [
+    17195
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

@@ -1,0 +1,32 @@
+{
+  "id": "valign-issue-performance",
+  "kind": "issue",
+  "targetRepo": "casouri/valign",
+  "targetBase": "master",
+  "title": "Performance: cache table-start regexp, eliminate per-cell allocations, reuse right-aligned cell widths, and drop runtime requires",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/valign",
+    "localPath": "~/Projects/valign",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Cache box-charset patterns and optimize valign-region hot path",
+      "Eliminate per-cell regexp overhead and optimize text-property cleanup",
+      "Optimize table analysis and reuse cell geometry during rendering",
+      "Remove unnecessary runtime requires, dead helpers, and byte-compile warnings"
+    ],
+    "shas": [
+      "129dacc",
+      "711f4f8",
+      "7d996d2",
+      "5f4feff"
+    ]
+  },
+  "upstreamIssues": [],
+  "issue": 43,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "FSF/GNU ELPA package — submitted as issue #43 with benchmark table (7.95x cold load, 13.4x prose scan, 73.6x typing, 1.8x tables)."
+}

@@ -29,18 +29,22 @@ that would spam upstream issue timelines on rebase.
 | Path | Purpose |
 |---|---|
 | `.upstream/config.json` | GitHub author, `defaultCap`, per-repo `caps`, `countDraftsTowardCap` |
-| `.upstream/queue/<id>.json` | One queued, held, draft, open, or completed upstream PR |
-| `.upstream/queue.py` | CLI for capacity checks, GitHub PR sync, rebase reconciliation, and CRUD |
+| `.upstream/queue/<id>.json` | One queued, held, draft, open, or completed upstream PR or issue |
+| `.upstream/queue.py` | CLI for capacity checks, GitHub PR/issue sync, rebase reconciliation, and CRUD |
 | `.upstream/test-queue.py` | Isolated offline unit tests (`python3 .upstream/test-queue.py`) |
+
+Allowed `kind` values:
+- `pr` (default) — upstream Pull Request (`pr` number tracked via `gh search prs` / `gh pr view`)
+- `issue` — upstream GitHub Issue submission for FSF / GNU ELPA packages where issues are filed instead of PRs, e.g. `casouri/valign` or `emacs-ess/ESS` (`issue` number tracked via `gh search issues` / `gh issue view`)
 
 Allowed `status` values:
 - `queued` — verified and ready to submit as soon as a WIP slot opens and `dependsOn` items are `merged`
 - `needs-work` — held locally because known review findings or fixes remain before submitting
-- `draft` / `open` — PR is currently live upstream (`pr` number required)
-- `merged` — landed upstream (automatically unblocks dependents)
-- `closed` — closed without merge (eligible to re-queue/resubmit with updated notes)
+- `draft` / `open` — PR or issue is currently live upstream (`pr` or `issue` number required)
+- `merged` — landed upstream (or issue closed as `COMPLETED`; automatically unblocks dependents)
+- `closed` — closed without merge (eligible to re-queue/resubmit after reviewing maintainer feedback)
 - `dropped` — superseded upstream or intentionally abandoned
-- `fork-only` — intentionally kept only in the fork (suppresses untracked warnings in `reconcile`)
+- `fork-only` — intentionally kept only in the fork (e.g. unmaintained upstream; suppresses untracked warnings in `reconcile`)
 
 Priority tiers: `P1` (verified fix for an open upstream issue) > `P2` (high-ROI perf/bugfix) > `P3` (feature series / lower-ROI / needs-work).
 
@@ -53,10 +57,10 @@ python3 .upstream/queue.py status
 python3 .upstream/queue.py next
 ```
 
-- `status` queries live open PRs on GitHub (`gh search prs`), flags any `open`/`draft` queue items that have since merged or closed, and lists every repo's `open/cap`, available slots, ready candidates, and blocked items (with exact cap or dependency blockers).
-- If `status` reports merged/closed PRs, apply those transitions first:
+- `status` queries live open PRs (`gh search prs`) and live open upstream issues (`gh search issues`), flags any `open`/`draft` queue items that have since merged or closed, flags any unlisted live PRs/issues in tracked repos, and lists every repo's `open/cap`, available slots, ready candidates, closed-without-merge items, and blocked items.
+- If `status` reports merged/closed PRs or issues, apply those transitions first:
   ```sh
-  python3 .upstream/queue.py sync-prs --apply
+  python3 .upstream/queue.py sync --apply
   ```
 - Use `--offline` when testing without network access, or `--repo syl20bnr/spacemacs` to filter to one upstream repo.
 
@@ -109,4 +113,5 @@ python3 .upstream/queue.py validate
 - **Ignoring WIP caps** — always check `queue.py status` (live GitHub) before opening a new PR; live PRs opened outside the queue still count against the repo cap.
 - **Putting upstream `#NNNN` autolinks in `working` commit messages** — keep upstream issue numbers in `.upstream/queue/<id>.json`'s `upstreamIssues` array (integers only) and mention `Fixes #NNNN` only in the final upstream PR body.
 - **Forgetting to update queue state after opening or merging a PR** — stale `open` entries hide freed slots; run `sync-prs --apply` after merges and `set <id> --status open --pr N` right after `gh pr create`.
-- **Editing JSON by hand without validating** — run `python3 .upstream/queue.py validate` to catch typos, missing `pr` numbers, broken `dependsOn` IDs, or dependency cycles.
+- **Posting walls of generated text upstream** — keep upstream PR and issue descriptions short, focused on one clear change, and concisely written (e.g. `unhammer/org-rich-yank#26` was closed specifically for an overly long generated description).
+- **Editing JSON by hand without validating** — run `python3 .upstream/queue.py validate` to catch typos, missing `pr`/`issue` numbers, broken `dependsOn` IDs, or dependency cycles.

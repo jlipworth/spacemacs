@@ -1,6 +1,6 @@
 {
   "id": "gh-md-defer-and-leak-fix",
-  "targetRepo": "emacs-pe/gh-md.el",
+  "targetRepo": "emacsorphanage/gh-md",
   "targetBase": "master",
   "title": "Defer heavy requires and fix HTTP buffer leak in gh-md--callback",
   "status": "needs-work",

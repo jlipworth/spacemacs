@@ -1,0 +1,32 @@
+{
+  "id": "spacemacs-dead-code-cleanup-bundle",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[core,spacemacs-navigation] Dead code removal and obsolete <29.1 shim cleanup (#57)",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[core] Remove unused vendored spinner.el and package-recipe-mode.el",
+      "[core] Remove empty core-emacs-backports.el",
+      "[core] Remove unused spacemacs//git-checkout",
+      "[core] Remove unreachable Emacs <= 28 guard in core-dotspacemacs.el",
+      "[spacemacs-navigation] Remove always-true Emacs 29.1 version guard"
+    ],
+    "shas": [
+      "dd7b29dc2",
+      "76800d53e",
+      "f5dba2a6d",
+      "7d0719191",
+      "2c6bf2048"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#57",
+  "notes": "Remove vendored spinner/package-recipe-mode, empty core-emacs-backports.el, unused git-checkout, and unreachable Emacs <=28/29.1 guards."
+}

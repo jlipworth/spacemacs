@@ -1,0 +1,34 @@
+{
+  "id": "smartparens-perf-memoization-followups",
+  "kind": "pr",
+  "targetRepo": "Fuco1/smartparens",
+  "targetBase": "master",
+  "title": "Memoize texmathp and sp--strict-regexp-opt, short-circuit opener checks, and avoid double post-self-insert",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [
+    "smartparens-latex-auctex14-bounded-lookback"
+  ],
+  "source": {
+    "repo": "jlipworth/smartparens",
+    "localPath": "~/Projects/smartparens",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "perf: check trigger/opener match before sp--do-action-p in sp--all-pairs-to-insert",
+      "perf: memoize texmathp in sp-in-math-p per buffer state and config",
+      "fix: avoid double post-self-insert execution for special self-insert commands",
+      "perf: avoid syntax-table copy and memoize sp--strict-regexp-opt"
+    ],
+    "shas": [
+      "3b3ee6a",
+      "808cc3a",
+      "afbf615",
+      "7e32771"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "4 remaining commits on jlipworth/smartparens spacemacs-pin not yet in PR #1248; split into focused PR(s) once #1248 lands."
+}

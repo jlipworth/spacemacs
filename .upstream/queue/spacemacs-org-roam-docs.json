@@ -1,0 +1,27 @@
+{
+  "id": "spacemacs-org-roam-docs",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[org] Document Org-roam node display and backlink wrapping",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[org] Document Org-roam node display and backlink wrapping"
+    ],
+    "shas": [
+      "876ba494b"
+    ]
+  },
+  "upstreamIssues": [
+    16519,
+    16393
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

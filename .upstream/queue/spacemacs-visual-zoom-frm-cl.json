@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-visual-zoom-frm-cl",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[spacemacs-visual] Modernize obsolete cl aliases in zoom-frm",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[spacemacs-visual] Modernize obsolete cl aliases in zoom-frm"
+    ],
+    "shas": [
+      "c2879e661"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

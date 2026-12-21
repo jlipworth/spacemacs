@@ -5,6 +5,18 @@
   "caps": {
     "syl20bnr/spacemacs": 2,
     "jrblevin/markdown-mode": 1,
-    "emacs-ess/ESS": 2
+    "casouri/valign": 2,
+    "emacs-ess/ESS": 4,
+    "Fuco1/smartparens": 1,
+    "vedang/pdf-tools": 1,
+    "zk-phi/magic-latex-buffer": 1,
+    "TheBB/company-reftex": 1,
+    "integral-dw/org-superstar-mode": 1,
+    "alphapapa/org-sticky-header": 1,
+    "alphapapa/org-rifle": 1,
+    "emacs-helm/helm-org": 1,
+    "unhammer/org-rich-yank": 1,
+    "wyuenho/emacs-pet": 1,
+    "emacs-jp/helm-c-yasnippet": 1
   }
 }

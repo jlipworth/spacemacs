@@ -1,0 +1,26 @@
+{
+  "id": "pdf-tools-cancel-prefetch-timer",
+  "kind": "pr",
+  "targetRepo": "vedang/pdf-tools",
+  "targetBase": "master",
+  "title": "fix(pdf-cache): cancel prefetch idle timer on buffer kill and major-mode change",
+  "status": "open",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/pdf-tools",
+    "localPath": "~/Projects/pdf-tools",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "fix(pdf-cache): cancel prefetch idle timer on buffer kill and major-mode change"
+    ],
+    "shas": [
+      "2cc0350"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 379,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Open PR #379; 2 pdf-sync commits remain queued behind it."
+}

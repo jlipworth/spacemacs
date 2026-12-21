@@ -1,0 +1,28 @@
+{
+  "id": "magic-latex-buffer-matcher-and-overlay-cleanup",
+  "kind": "pr",
+  "targetRepo": "zk-phi/magic-latex-buffer",
+  "targetBase": "master",
+  "title": "Eliminate matcher exceptions and per-overlay allocations",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/magic-latex-buffer",
+    "localPath": "~/Projects/magic-latex-buffer",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Eliminate exceptions and uncompiled lambdas in search matchers",
+      "Share compiled overlay deletion hook and avoid sorting in ml/overlay-at"
+    ],
+    "shas": [
+      "fb160bd",
+      "1b36271"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 51,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Open PR #51 (branch pr/iterative-matchers-and-overlay-cleanup); remaining spacemacs-pin commits queued behind it."
+}

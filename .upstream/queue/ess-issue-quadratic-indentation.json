@@ -1,0 +1,20 @@
+{
+  "id": "ess-issue-quadratic-indentation",
+  "kind": "issue",
+  "targetRepo": "emacs-ess/ESS",
+  "targetBase": "master",
+  "title": "Quadratic indentation scaling in ess-maximum-args-indent and R syntax climbers due to line-number-at-pos",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/ESS",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "issue": 1346,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "FSF/ESS issue #1346; fork pinned in layers/+lang/ess/packages.el (also tracks existing ESS#490)."
+}

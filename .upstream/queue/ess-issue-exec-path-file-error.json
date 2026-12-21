@@ -1,0 +1,20 @@
+{
+  "id": "ess-issue-exec-path-file-error",
+  "kind": "issue",
+  "targetRepo": "emacs-ess/ESS",
+  "targetBase": "master",
+  "title": "ess-find-exec-completions signals file-error on execute-only exec-path directories, aborting (require 'ess-r-mode)",
+  "status": "open",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/ESS",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "issue": 1345,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "FSF/ESS issue #1345; fork pinned in layers/+lang/ess/packages.el (also tracks existing ESS#490)."
+}

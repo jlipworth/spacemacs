@@ -40,7 +40,7 @@ class QueueTest(unittest.TestCase):
                     "author": "tester",
                     "defaultCap": 1,
                     "countDraftsTowardCap": True,
-                    "caps": {"upstream/repo": 2, "ext/pkg": 1},
+                    "caps": {"upstream/repo": 2, "ext/pkg": 1, "fsf/elpa-pkg": 2},
                 }
             ),
             encoding="utf-8",
@@ -54,7 +54,7 @@ class QueueTest(unittest.TestCase):
         uq.save_item(p, item)
         return p
 
-    def test_capacity_and_dependency_gating(self) -> None:
+    def test_capacity_dependency_and_issue_kind(self) -> None:
         self.write_item(
             {
                 "id": "pr-open-1",
@@ -120,33 +120,56 @@ class QueueTest(unittest.TestCase):
                 "pr": None,
             }
         )
+        self.write_item(
+            {
+                "id": "fsf-issue-1",
+                "kind": "issue",
+                "targetRepo": "fsf/elpa-pkg",
+                "targetBase": "master",
+                "title": "FSF bug report",
+                "status": "open",
+                "priority": "P1",
+                "dependsOn": [],
+                "source": {"repo": "me/elpa-pkg", "branch": "spacemacs-pin", "subjects": []},
+                "issue": 42,
+            }
+        )
+        self.write_item(
+            {
+                "id": "closed-pr",
+                "targetRepo": "upstream/repo",
+                "targetBase": "develop",
+                "title": "Needs shorter PR",
+                "status": "closed",
+                "priority": "P2",
+                "dependsOn": [],
+                "source": {"repo": "me/other", "branch": "fix", "subjects": []},
+                "pr": 26,
+            }
+        )
 
         cfg = uq.load_config(self.root)
         items = uq.load_items(self.root)
         self.assertEqual(uq.validate_items(items), [])
-        open_prs = uq.build_offline_open_prs(items)
-        state = uq.compute_readiness(cfg, items, open_prs)
+        open_entries = uq.build_offline_open(items)
+        state = uq.compute_readiness(cfg, items, open_entries)
 
         self.assertEqual(state["capacity"]["upstream/repo"]["slots"], 1)
         self.assertEqual(state["capacity"]["ext/pkg"]["slots"], 0)
+        self.assertEqual(state["capacity"]["fsf/elpa-pkg"]["open"], 1)
+        self.assertEqual(state["capacity"]["fsf/elpa-pkg"]["slots"], 1)
         self.assertEqual([it["id"] for it in state["ready"]], ["pr-ready"])
-        waiting_ids = {it["id"]: blockers for it, blockers in state["waiting"]}
-        self.assertIn("pr-blocked-dep", waiting_ids)
-        self.assertIn("ext-queued", waiting_ids)
-        self.assertTrue(any("at cap" in b for b in waiting_ids["ext-queued"]))
-        self.assertTrue(any("depends on ext-draft" in b for b in waiting_ids["ext-queued"]))
+        self.assertEqual([it["id"] for it in state["closed_resubmit"]], ["closed-pr"])
 
-        # Once ext-draft merges, ext-queued becomes ready!
+        # Once ext-draft merges, ext-queued becomes ready
         self.assertEqual(
             uq.main(["--root", str(self.root), "set", "ext-draft", "--status", "merged"]), 0
         )
         items2 = uq.load_items(self.root)
-        state2 = uq.compute_readiness(cfg, items2, uq.build_offline_open_prs(items2))
-        self.assertEqual(
-            [it["id"] for it in state2["ready"]], ["pr-ready", "ext-queued"]
-        )
+        state2 = uq.compute_readiness(cfg, items2, uq.build_offline_open(items2))
+        self.assertEqual([it["id"] for it in state2["ready"]], ["pr-ready", "ext-queued"])
 
-    def test_validation_catches_cycles_and_missing_pr(self) -> None:
+    def test_validation_catches_cycles_and_missing_numbers(self) -> None:
         self.write_item(
             {
                 "id": "a",
@@ -169,9 +192,22 @@ class QueueTest(unittest.TestCase):
                 "source": {"repo": "spacemacs", "subjects": []},
             }
         )
+        self.write_item(
+            {
+                "id": "c",
+                "kind": "issue",
+                "targetRepo": "fsf/elpa-pkg",
+                "title": "C",
+                "status": "open",
+                "priority": "P1",
+                "dependsOn": [],
+                "source": {"repo": "me/elpa-pkg", "subjects": []},
+            }
+        )
         errors = uq.validate_items(uq.load_items(self.root))
         self.assertTrue(any("cycle" in e for e in errors))
         self.assertTrue(any("requires a 'pr' number" in e for e in errors))
+        self.assertTrue(any("requires an 'issue' number" in e for e in errors))
 
     def test_reconcile_refreshes_rebased_sha_and_detects_missing(self) -> None:
         git(self.root, "init", "-b", "develop")

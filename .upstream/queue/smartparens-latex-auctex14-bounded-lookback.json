@@ -1,0 +1,28 @@
+{
+  "id": "smartparens-latex-auctex14-bounded-lookback",
+  "kind": "pr",
+  "targetRepo": "Fuco1/smartparens",
+  "targetBase": "master",
+  "title": "LaTeX: bound looking-back in sp-latex-point-after-backslash and fix AUCTeX 14 escaped delimiter skipping",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/smartparens",
+    "localPath": "~/Projects/smartparens",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "perf(latex): bound looking-back in sp-latex-point-after-backslash",
+      "fix(latex): register AUCTeX 14 modes with odd-backslash skip predicate"
+    ],
+    "shas": [
+      "b7d8a3a",
+      "5fd8cb9"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 1248,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Open upstream PR #1248; 4 follow-up perf commits remain queued behind it."
+}

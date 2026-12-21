@@ -1,0 +1,26 @@
+{
+  "id": "spacemacs-python-pylsp-ruff-docs",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[python] Document Ruff severity settings for pylsp",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[python] Document Ruff severity settings for pylsp"
+    ],
+    "shas": [
+      "265974001"
+    ]
+  },
+  "upstreamIssues": [
+    16937
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}
