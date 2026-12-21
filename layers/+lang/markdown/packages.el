@@ -70,13 +70,15 @@
 
 (defun markdown/init-edit-indirect ()
   (use-package edit-indirect
-    :commands (edit-indirect-abort edit-indirect-commit)
+    :defer t
     :config
     (spacemacs/set-leader-keys-for-minor-mode 'edit-indirect--overlay
-      dotspacemacs-major-mode-leader-key 'edit-indirect-commit
       "c" 'edit-indirect-commit
       "a" 'edit-indirect-abort
-      "k" 'edit-indirect-abort)))
+      "k" 'edit-indirect-abort)
+    (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-leader-key)
+      (spacemacs/set-leader-keys-for-minor-mode 'edit-indirect--overlay
+        dotspacemacs-major-mode-leader-key 'edit-indirect-commit))))
 
 (defun markdown/init-markdown-mode ()
   (use-package markdown-mode
@@ -85,10 +87,12 @@
      ("\\.mdk\\'" . markdown-mode)
      ("\\.mdx\\'" . markdown-mode))
     :defer t
-    :config
+    :init
     ;; Make markdown-mode behave a bit more like org w.r.t. code blocks i.e.
-    ;; use proper syntax highlighting
-    (setq markdown-fontify-code-blocks-natively t)
+    ;; use proper syntax highlighting, without clobbering user config
+    (unless (boundp 'markdown-fontify-code-blocks-natively)
+      (setq markdown-fontify-code-blocks-natively t))
+    :config
     (advice-add 'markdown-fontify-code-block-natively
                 :around #'spacemacs//markdown-fontify-code-block-quiet)
 

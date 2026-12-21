@@ -31,9 +31,9 @@
   (gt-start translate//word-translator))
 
 (defun translate//set-translate-mode-paragraph-functions ()
-  (cond ((eq major-mode 'markdown-mode)
-         (setq translate-forward-paragraph-function 'markdown-forward-paragraph
-               translate-backward-paragraph-function 'markdown-backward-paragraph))
-        ((eq major-mode 'org-mode)
-         (setq translate-forward-paragraph-function 'org-forward-paragraph
-               translate-backward-paragraph-function 'org-backward-paragraph))))
+  (cond ((derived-mode-p 'markdown-mode)
+         (setq-local translate-forward-paragraph-function 'markdown-forward-paragraph
+                     translate-backward-paragraph-function 'markdown-backward-paragraph))
+        ((derived-mode-p 'org-mode)
+         (setq-local translate-forward-paragraph-function 'org-forward-paragraph
+                     translate-backward-paragraph-function 'org-backward-paragraph))))

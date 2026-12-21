@@ -193,5 +193,135 @@
           (emacs-lisp-mode)
           (should (= hook-count 1)))))))
 
+(ert-deftest markdown-edit-indirect-guards-nil-major-mode-leader ()
+  (markdown-test--run-isolated
+   `(progn
+      (require 'bind-map)
+      (require 'which-key)
+      (require 'evil)
+      (defvar dotspacemacs-leader-key "SPC")
+      (defvar dotspacemacs-emacs-leader-key "M-m")
+      (defvar dotspacemacs-major-mode-leader-key nil)
+      (defvar dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+      (load ,(expand-file-name "core/core-keybindings.el" markdown-test--repo-root) nil t)
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      (markdown/init-edit-indirect)
+      (should-not (featurep 'edit-indirect))
+      (require 'edit-indirect)
+      (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "c"))
+                  'edit-indirect-commit))
+      (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "a"))
+                  'edit-indirect-abort))
+      (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "k"))
+                  'edit-indirect-abort)))))
+
+(ert-deftest markdown-fontify-code-blocks-natively-respects-user-config ()
+  (markdown-test--run-isolated
+   `(progn
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar spacemacs-editing-style-hook nil)
+      (defun spacemacs/declare-prefix-for-mode (&rest _))
+      (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
+      (defun evil-define-key (&rest _))
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      ;; User sets nil before layer init (e.g. via `:variables' or `user-init').
+      (setq markdown-fontify-code-blocks-natively nil)
+      (markdown/init-markdown-mode)
+      (require 'markdown-mode)
+      (should-not markdown-fontify-code-blocks-natively)))
+  (markdown-test--run-isolated
+   `(progn
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar spacemacs-editing-style-hook nil)
+      (defun spacemacs/declare-prefix-for-mode (&rest _))
+      (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
+      (defun evil-define-key (&rest _))
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      ;; Default when unset is t, and user-config setting nil after init sticks.
+      (markdown/init-markdown-mode)
+      (should (eq markdown-fontify-code-blocks-natively t))
+      (setq markdown-fontify-code-blocks-natively nil)
+      (require 'markdown-mode)
+      (should-not markdown-fontify-code-blocks-natively))))
+
+(ert-deftest markdown-insert-keybinding-handles-ret-and-keys ()
+  (markdown-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (with-temp-buffer
+        (spacemacs/insert-keybinding-markdown "\r")
+        (should (equal (buffer-string) "~~"))
+        (should (= (point) 2)))
+      (with-temp-buffer
+        (spacemacs/insert-keybinding-markdown (kbd "C-c C-c"))
+        (should (equal (buffer-string) "~C-c C-c~"))))))
+
+(ert-deftest markdown-hjkl-promotion-demotion-binds-and-unbinds ()
+  (markdown-test--run-isolated
+   `(progn
+      (require 'evil)
+      (require 'markdown-mode)
+      (defun spacemacs//support-hjkl-navigation-p (&optional style)
+        (memq style '(vim hybrid)))
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (spacemacs//markdown-hjkl-promotion-demotion 'vim)
+      (let ((nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal)))
+        (should (eq (lookup-key nmap (kbd "M-h")) 'markdown-promote))
+        (should (eq (lookup-key nmap (kbd "M-l")) 'markdown-demote)))
+      (spacemacs//markdown-hjkl-promotion-demotion 'emacs)
+      (let ((nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal)))
+        (should-not (lookup-key nmap (kbd "M-h")))
+        (should-not (lookup-key nmap (kbd "M-l")))))))
+
+(ert-deftest markdown-cross-layer-chrome-translate-and-auto-layer-fixes ()
+  (markdown-test--run-isolated
+   `(progn
+      ;; 1. chrome/init-gmail-message-mode must not reference removed
+      ;;    `spacemacs/set-markdown-keybindings'.
+      (load ,(expand-file-name "layers/+tools/chrome/packages.el"
+                               markdown-test--repo-root)
+            nil t)
+      (defun configuration-layer/layer-used-p (_) t)
+      (chrome/init-gmail-message-mode)
+      (provide 'gmail-message-mode)
+      ;; 2. translate//set-translate-mode-paragraph-functions supports derived
+      ;;    `gfm-mode' and sets buffer-local variables.
+      (require 'markdown-mode)
+      (defvar translate-forward-paragraph-function 'default-fwd)
+      (defvar translate-backward-paragraph-function 'default-bwd)
+      (load ,(expand-file-name "layers/+tools/translate/funcs.el"
+                               markdown-test--repo-root)
+            nil t)
+      (with-temp-buffer
+        (gfm-mode)
+        (translate//set-translate-mode-paragraph-functions)
+        (should (eq translate-forward-paragraph-function 'markdown-forward-paragraph))
+        (should (eq translate-backward-paragraph-function 'markdown-backward-paragraph))
+        (should (local-variable-p 'translate-forward-paragraph-function)))
+      (should (eq (default-value 'translate-forward-paragraph-function) 'default-fwd))
+      ;; 3. auto-layer.el markdown regex is anchored at end of filename.
+      (let ((md-regex nil))
+        (defun configuration-layer/lazy-install (layer &rest props)
+          (when (eq layer 'markdown)
+            (setq md-regex (car (plist-get props :extensions)))))
+        (load ,(expand-file-name "layers/auto-layer.el" markdown-test--repo-root)
+              nil t)
+        (should md-regex)
+        (should (string-match-p md-regex "README.md"))
+        (should (string-match-p md-regex "doc.markdown"))
+        (should (string-match-p md-regex "notes.mkd"))
+        (should (string-match-p md-regex "paper.mdk"))
+        (should (string-match-p md-regex "page.mdx"))
+        (should-not (string-match-p md-regex "notes.mkd.bak"))
+        (should-not (string-match-p md-regex "foo.md.txt"))))))
+
 (provide 'markdown-utest)
 ;;; markdown-utest.el ends here
