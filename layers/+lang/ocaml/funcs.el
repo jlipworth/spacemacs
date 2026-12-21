@@ -154,6 +154,78 @@
         (evil-local-set-key 'normal "q" #'View-quit))
       preview)))
 
+;;; Expression and phrase selection
+
+(defun spacemacs//ocaml-visual-region ()
+  "Keep an Emacs selection active for the next Evil command."
+  (when (and (bound-and-true-p evil-local-mode)
+             (or (evil-normal-state-p) (evil-visual-state-p)))
+    (evil-visual-select (region-beginning) (region-end) 'inclusive -1)))
+
+(defun spacemacs/ocaml-expand-selection ()
+  "Use Merlin to select the next enclosing expression."
+  (interactive)
+  (merlin-enclosing-expand)
+  (spacemacs//ocaml-visual-region))
+
+;;; Merlin refactoring
+
+(defun spacemacs//ocaml-check-extracted-comments (start end text)
+  "Reject a replacement of START through END with TEXT if it loses comments."
+  ;; Merlin pretty-prints the extracted expression. Comments inside it
+  ;; can disappear even when the refactoring succeeds.
+  (save-excursion
+    (goto-char start)
+    (let ((offset 0))
+      (while (search-forward "(*" end t)
+        (let ((begin (- (point) 2)))
+          (when (nth 4 (syntax-ppss (point)))
+            (goto-char begin)
+            (unless (and (forward-comment 1) (<= (point) end)
+                         (setq offset (string-search
+                                       (buffer-substring-no-properties begin (point))
+                                       text offset)))
+              (user-error "Extraction would drop a comment. Move it outside the expression"))
+            (setq offset (+ offset (- (point) begin)))))))))
+
+(defun spacemacs/ocaml-extract-region (start end name)
+  "Ask Merlin to extract START to END into a function named NAME."
+  (interactive
+   (if (use-region-p)
+       (list (region-beginning) (region-end) (read-string "Extract as: "))
+     (user-error "Select an OCaml expression first")))
+  (unless (bound-and-true-p merlin-mode)
+    (user-error "Enable Merlin to extract an expression"))
+  (barf-if-buffer-read-only)
+  (unless (and (< start end) (<= (point-min) start end (point-max)))
+    (user-error "Select an OCaml expression first"))
+  (let ((case-fold-search nil))
+    (unless (and (string-match-p "\\`[a-z_][a-zA-Z0-9_']*\\'" name)
+                 (not (equal name "_")))
+      (user-error "Expected a lowercase OCaml value name")))
+  (let* ((tick (buffer-chars-modified-tick))
+         (edit (merlin-call "refactoring-extract-region"
+                            "-start" (merlin-unmake-point start)
+                            "-end" (merlin-unmake-point end)
+                            "-extract-name" name))
+         (from (when-let* ((pos (alist-get 'start edit))) (merlin-make-point pos)))
+         (to (when-let* ((pos (alist-get 'end edit))) (merlin-make-point pos)))
+         (text (alist-get 'content edit)))
+    ;; The edit replaces the whole enclosing definition. Reject partial or
+    ;; ill-typed replies without touching the source, including when narrowed.
+    (unless (and (= tick (buffer-chars-modified-tick))
+                 from to (<= (point-min) from start end to (point-max))
+                 (stringp text) (not (string-blank-p text))
+                 (not (string-search "*type-error*" text)))
+      (user-error "Merlin could not extract this expression"))
+    (spacemacs//ocaml-check-extracted-comments from to text)
+    (atomic-change-group
+      (goto-char from)
+      (delete-region from to)
+      (insert text))
+    (goto-char from)
+    (deactivate-mark)))
+
 ;;; Dune workspaces
 
 (defun spacemacs//ocaml-dune-root ()

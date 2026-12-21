@@ -23,7 +23,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 
 ** Features
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
-- Inferred interface previews
+- Inferred interface previews and Merlin refactoring
 - Phrase, region and buffer evaluation in UTop
 - Dune builds, test runs and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
@@ -101,6 +101,12 @@ For project-wide occurrences, press ~SPC m c i~ to build the index and
 ~SPC m g O~ on an identifier. This requires Dune support for =@ocaml-index=
 and the =ocaml-index= tool in your switch.
 
+Press ~SPC m v~ repeatedly to select an enclosing expression, then
+~SPC m r x~ to extract it into a named binding. Merlin computes the
+arguments from the variables in scope. If Merlin would drop a comment,
+move the comment outside the selected expression and try again.
+Check for =refactoring-extract-region= with =ocamlmerlin single -commands-help=.
+
 | Key binding | Description                                         |
 |-------------+-----------------------------------------------------|
 | ~SPC m c p~ | Check the Merlin configuration                      |
@@ -127,6 +133,8 @@ and the =ocaml-index= tool in your switch.
 | ~SPC m r e~ | Edit occurrences together with iedit                |
 | ~SPC m r o~ | Shorten paths made available by an open statement   |
 | ~SPC m r O~ | Qualify paths that depend on an open statement      |
+| ~SPC m r x~ | Extract the selected expression into a binding      |
+| ~SPC m v~   | Expand the selection to an enclosing expression     |
 
 ** REPL (UTop)
 
