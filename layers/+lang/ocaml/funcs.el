@@ -71,6 +71,78 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
     (when (and (eq ocaml-backend 'merlin) (not (executable-find "ocamlmerlin")))
       (spacemacs-buffer/warning "Install ocamlmerlin or opam to use the Merlin backend."))))
 
+(defun spacemacs//ocaml-opam-env (output)
+  "Read the name and value pairs printed by opam env --sexp in OUTPUT."
+  ;; OCaml quotes non-ASCII bytes using three decimal digits. The Lisp
+  ;; reader expects octal. Leave escaped backslashes intact, including
+  ;; those followed by digits in a filename.
+  (let* ((read-circle nil)
+         (text (replace-regexp-in-string
+                (rx "\\" (or "\\" (= 3 digit)))
+                (lambda (escape)
+                  (if (= (length escape) 2) escape
+                    (let ((byte (string-to-number (substring escape 1))))
+                      (when (> byte 255) (error "Invalid byte in opam output"))
+                      (format "\\%03o" byte))))
+                output t t))
+         (parsed (read-from-string text))
+         (entries (car parsed)))
+    (when (and (consp entries) (proper-list-p entries)
+               (string-blank-p (substring text (cdr parsed)))
+               (seq-every-p (lambda (entry)
+                              (pcase entry
+                                (`(,(pred stringp) ,(pred stringp))
+                                 (and (not (string-empty-p (car entry)))
+                                      (not (string-match-p "[=\0]" (car entry)))
+                                      (not (string-match-p "\0" (cadr entry)))))))
+                            entries))
+      (mapcar (lambda (entry)
+                (mapcar (lambda (s) (decode-coding-string s 'utf-8-unix)) entry))
+              entries))))
+
+(defun spacemacs//ocaml-setup-opam-switch ()
+  "Apply the selected opam switch to this buffer without switching globally."
+  (when-let* (ocaml-opam-switch
+              ((not (file-remote-p default-directory)))
+              (switch (if (eq ocaml-opam-switch 'local)
+                          (when-let* ((root (locate-dominating-file
+                                             default-directory
+                                             "_opam/.opam-switch/switch-config")))
+                            (directory-file-name (expand-file-name root)))
+                        ocaml-opam-switch)))
+    ;; Read opam's data format. Never evaluate shell output or change the
+    ;; global environment, even when two projects use different compilers.
+    (let* ((output (with-output-to-string
+                     (unless (equal 0 (process-file
+                                       "opam" nil (list standard-output nil) nil
+                                       "env" "--sexp" "--set-switch"
+                                       (concat "--switch=" switch)))
+                       (user-error "Could not load opam switch %s" switch))))
+           (entries (ignore-errors (spacemacs//ocaml-opam-env output))))
+      (unless entries
+        (user-error "Unexpected environment from opam for switch %s" switch))
+      (setq-local process-environment (copy-sequence process-environment))
+      (dolist (entry entries)
+        (setenv (car entry) (cadr entry)))
+      (setq-local exec-path (append (parse-colon-path (getenv "PATH"))
+                                    (list exec-directory)))
+      ;; Merlin's own opam lookup runs in a temporary buffer, which would
+      ;; lose the environment we just selected. Respect custom commands.
+      (when (and (derived-mode-p 'tuareg-mode)
+                 (eq ocaml-backend 'merlin)
+                 (or (not (boundp 'merlin-command)) (eq merlin-command 'opam)))
+        (setq-local merlin-command "ocamlmerlin")))))
+
+(defun spacemacs//ocaml-tool (program)
+  "Return the command for PROGRAM in the current opam switch or on PATH."
+  (let ((bin (spacemacs//ocaml-opam-path "bin"))
+        (remote (file-remote-p default-directory)))
+    (cond
+     ((and bin (let ((exec-path (list (concat remote bin)))) (executable-find program)))
+      (concat "opam exec -- " program))
+     ((executable-find program t) program)
+     (t (user-error "Cannot find %s in the current opam switch or on PATH" program)))))
+
 ;;; Project roots, backends and diagnostics
 
 (defun spacemacs//ocaml-dune-project (directory)
@@ -378,11 +450,11 @@ Merlin hints expire on the next edit, without polling the compiler."
          (split-string relative "/") "/")))))
 
 (defun spacemacs//ocaml-dune-command ()
-  "Use `dune-command' when customized, otherwise use Dune on PATH."
+  "Use `dune-command' when customized, otherwise locate Dune."
   (require 'dune nil t)
   (if (and (boundp 'dune-command) (not (equal dune-command "dune")))
       dune-command
-    "dune"))
+    (spacemacs//ocaml-tool "dune")))
 
 (defun spacemacs//ocaml-dune-compilation-mode ()
   "Set up a Dune compilation buffer, including on `recompile'."

@@ -25,6 +25,11 @@
 
 (spacemacs|define-jump-handlers tuareg-mode)
 
+(defvar ocaml-opam-switch nil
+  "Optional opam switch for OCaml and Dune buffers.
+Use `local' to follow a project's _opam directory, or a switch name.
+The default nil keeps the environment inherited by Emacs.")
+
 (defvar ocaml-backend 'merlin
   "Backend for OCaml navigation, completion and diagnostics.
 Use `merlin' (default), `lsp' or `eglot'. Both LSP clients use ocamllsp.")

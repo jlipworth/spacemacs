@@ -215,6 +215,7 @@
     (dolist (mode '(tuareg-mode dune-mode tuareg-opam-mode))
       (add-hook (intern (format "%s-hook" mode)) #'spacemacs//ocaml-load-opam-libraries -95)
       (let ((hook (intern (format "%s-local-vars-hook" mode))))
+        (add-hook hook #'spacemacs//ocaml-setup-opam-switch -90)
         (add-hook hook #'spacemacs//ocaml-setup-project -80)))
     (add-hook 'tuareg-mode-local-vars-hook #'spacemacs//ocaml-setup-backend)
     (spacemacs/declare-prefix-for-mode 'tuareg-mode "mg" "goto")

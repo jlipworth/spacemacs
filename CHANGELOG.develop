@@ -254,6 +254,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 - Added optional =ocamllsp= support via =lsp-mode= or Eglot. Merlin remains
   the default backend.
 - Deferred the opam library lookup until the first OCaml, Dune or opam buffer.
+- Added optional buffer-local opam switch selection for OCaml, Dune and opam
+  files.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
