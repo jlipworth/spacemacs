@@ -33,7 +33,10 @@
     ;; layer. So it is easier for users to steal the ownership of the
     ;; `org' package.
     (default-org-config :location built-in)
-    org-superstar
+    (org-superstar
+     :location (recipe :fetcher github
+                       :repo "jlipworth/org-superstar-mode"
+                       :commit "c1bba0ed8607c11e871d903fa3d502793d6086a3"))
     (space-doc :location (recipe :fetcher local))
     toc-org
     ))
