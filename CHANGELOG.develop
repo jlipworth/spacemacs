@@ -245,6 +245,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   outside version control.
 - Updated Merlin navigation, indexed occurrences, completion and refactoring.
   Kept native error reporting when Flycheck cannot check a file.
+- Added an inferred interface preview (~SPC m h i~) and alternate-file
+  navigation in another window (~SPC m g A~).
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

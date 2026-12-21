@@ -23,6 +23,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 
 ** Features
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
+- Inferred interface previews
 - Phrase, region and buffer evaluation in UTop
 - Dune builds, test runs and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
@@ -75,14 +76,22 @@ setting in =dotspacemacs/user-config= with a recent =ocamlformat.el=.
 
 * Key bindings
 
+From an =.ml= buffer, press ~SPC m h i~ to preview its inferred interface,
+including unsaved changes. Review which definitions to expose and copy
+the declarations you want into the =.mli= file. The preview is read-only
+and leaves existing files and unsaved interface edits alone. Press ~q~
+to close the preview and return to the source.
+
 | Key binding | Description                                    |
 |-------------+------------------------------------------------|
 | ~SPC m =~   | Indent the buffer with ocp-indent (Merlin)     |
 | ~SPC m f~   | Format the buffer with ocamlformat             |
 | ~SPC m c c~ | Compile                                        |
 | ~SPC m g a~ | Switch between an implementation and interface |
+| ~SPC m g A~ | Open the alternate file in another window      |
 | ~SPC m g g~ | Jump to a definition                           |
 | ~SPC m g G~ | Jump to a definition in another window         |
+| ~SPC m h i~ | Preview the inferred interface                 |
 
 ** Merlin
 To fill in a program incrementally, leave an underscore (a typed hole) where
