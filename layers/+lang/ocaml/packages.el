@@ -236,20 +236,52 @@
     :defer t
     :init
     (add-hook 'tuareg-mode-hook #'utop-minor-mode)
-    (spacemacs/register-repl 'utop 'utop "ocaml")
+    (add-hook 'utop-mode-hook #'spacemacs//ocaml-utop-connect)
+    (spacemacs/register-repl 'utop 'spacemacs/ocaml-start-or-switch-repl "ocaml")
+    (dolist (mode '(tuareg-mode dune-mode))
+      (spacemacs/declare-prefix-for-mode mode "ms" "repl")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "'"  'spacemacs/ocaml-start-or-switch-repl
+        "si" 'spacemacs/ocaml-start-or-switch-repl
+        "sS" 'spacemacs/ocaml-utop-show
+        "sc" 'spacemacs/ocaml-utop-clear
+        "sk" 'spacemacs/ocaml-utop-interrupt
+        "sq" 'spacemacs/ocaml-utop-exit
+        "sn" 'spacemacs/ocaml-utop-restart
+        "sN" 'spacemacs/ocaml-utop-restart-and-go))
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
-      "'"  'utop
-      "sb" 'utop-eval-buffer
+      "sb" 'spacemacs/utop-eval-buffer
       "sB" 'spacemacs/utop-eval-buffer-and-go
-      "si" 'utop
-      "sp" 'utop-eval-phrase
+      "sp" 'spacemacs/utop-eval-phrase
       "sP" 'spacemacs/utop-eval-phrase-and-go
-      "sr" 'utop-eval-region
+      "sr" 'spacemacs/utop-eval-region
       "sR" 'spacemacs/utop-eval-region-and-go)
-    (spacemacs/declare-prefix-for-mode 'tuareg-mode "ms" "send")
+    (spacemacs/declare-prefix-for-mode 'utop-mode "ms" "repl")
+    (spacemacs/set-leader-keys-for-major-mode 'utop-mode
+      "'"  'spacemacs/ocaml-utop-switch-back
+      "ss" 'spacemacs/ocaml-utop-switch-back
+      "sc" 'spacemacs/ocaml-utop-clear
+      "sn" 'spacemacs/ocaml-utop-restart
+      "sk" 'utop-interrupt
+      "sq" 'utop-exit)
     :config
-    (if (executable-find "opam")
-        (setq utop-command "opam config exec -- utop -emacs")
-      (spacemacs-buffer/warning "Cannot find \"opam\" executable."))
+    ;; Keep the native UTop shortcuts in Tuareg on the same session.
+    (with-eval-after-load 'tuareg
+      (define-key tuareg-mode-map [remap utop] #'spacemacs/ocaml-start-or-switch-repl)
+      (define-key tuareg-mode-map [remap utop-switch-to-repl] #'spacemacs/ocaml-start-or-switch-repl)
+      (define-key tuareg-mode-map [remap utop-kill] #'spacemacs/ocaml-utop-kill)
+      (define-key tuareg-mode-map [remap utop-interrupt] #'spacemacs/ocaml-utop-interrupt)
+      (define-key tuareg-mode-map [remap utop-exit] #'spacemacs/ocaml-utop-exit)
+      (define-key tuareg-mode-map [remap utop-eval-phrase] #'spacemacs/utop-eval-phrase)
+      (define-key tuareg-mode-map [remap utop-eval-region] #'spacemacs/utop-eval-region)
+      (define-key tuareg-mode-map [remap utop-eval-buffer] #'spacemacs/utop-eval-buffer))
+    (define-key utop-mode-map [remap utop] #'spacemacs/ocaml-start-or-switch-repl)
+    (define-key utop-mode-map [remap utop-switch-to-recent-buffer]
+                #'spacemacs/ocaml-utop-switch-back)
+    (with-eval-after-load 'evil
+      (evil-define-key 'insert utop-mode-map
+        (kbd "C-l") #'spacemacs/ocaml-utop-clear
+        (kbd "C-j") #'utop-history-goto-next
+        (kbd "C-k") #'utop-history-goto-prev))
     (define-key utop-mode-map (kbd "C-j") 'utop-history-goto-next)
     (define-key utop-mode-map (kbd "C-k") 'utop-history-goto-prev)))
