@@ -198,8 +198,9 @@ first `org-mode' buffer open."
 (defun spacemacs//org-link-preview-region-fast-skip
     (orig-fn &optional include-linked refresh beg end)
   "Skip `org-link-preview-region' when BEG..END contains no previewable links.
-Falls straight through when REFRESH is non-nil or when any non-default
-link type registers a `:preview' handler."
+Falls straight through when existing `org-link-preview-overlays' need
+clearing (REFRESH with active overlays) or when any non-default link type
+registers a `:preview' handler."
   (let* ((only-default
           (cl-every (lambda (entry)
                       (or (not (plist-get (cdr entry) :preview))
@@ -207,9 +208,11 @@ link type registers a `:preview' handler."
                     org-link-parameters))
          (ext-re (or spacemacs--org-image-ext-regexp
                      (setq spacemacs--org-image-ext-regexp
-                           (replace-regexp-in-string
-                            "\\\\'\\'" "" (image-file-name-regexp))))))
-    (when (or refresh
+                           (concat "\\(?:"
+                                   (replace-regexp-in-string
+                                    "\\\\'" "" (image-file-name-regexp) t t)
+                                   "\\)\\(?:[^[:alnum:]]\\|\\'\\)")))))
+    (when (or (and refresh (bound-and-true-p org-link-preview-overlays))
               (not only-default)
               (save-excursion
                 (goto-char (or beg (point-min)))
