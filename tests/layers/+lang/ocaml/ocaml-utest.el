@@ -54,6 +54,26 @@
         (should (equal opam-load-path site))
         (should (equal (car load-path) site))))))
 
+(ert-deftest ocaml-tool-prefers-switch-and-falls-back-to-path ()
+  (with-temp-buffer
+    (setq-local exec-path '("/tools")
+                process-environment '("OPAMSWITCH=local"))
+    (cl-letf (((symbol-function 'process-file)
+               (lambda (cmd _in out _display &rest args)
+                 (should (equal (getenv "OPAMSWITCH") "local"))
+                 (should (equal (cons cmd args) '("/tools/opam" "var" "bin" "--readonly")))
+                 (with-current-buffer (car out) (insert "/switch\n"))
+                 0))
+              ((symbol-function 'executable-find)
+               (lambda (cmd &optional _remote)
+                 (when (or (member "/tools" exec-path) (member "/switch" exec-path))
+                   (concat (car exec-path) "/" cmd)))))
+      (should (equal (spacemacs//ocaml-tool "dune") "opam exec -- dune"))
+      (cl-letf (((symbol-function 'process-file) (lambda (&rest _) 2)))
+        (should (equal (spacemacs//ocaml-tool "dune") "dune")))
+      (setq exec-path nil)
+      (should-error (spacemacs//ocaml-tool "dune") :type 'user-error))))
+
 (defun ocaml-test--wrapped-command (action &rest args)
   "Expected command for a custom Dune wrapper, quoting ARGS for the local shell."
   (concat "my-wrapper dune " action " " (mapconcat #'shell-quote-argument args " ")))
