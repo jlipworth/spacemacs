@@ -39,3 +39,26 @@
             (should (equal (buffer-string) ""))
             (should (equal (with-current-buffer owner (buffer-string)) "live")))
         (delete-process proc)))))
+
+(ert-deftest ocaml-dune-utop-keeps-split-diagnostics-and-protocol-lines ()
+  (with-temp-buffer
+    (let ((proc (make-pipe-process :name "utop-test" :buffer (current-buffer) :noquery t))
+          (utop-output "") messages protocol)
+      (unwind-protect
+          (cl-letf (((symbol-function 'utop-insert-output)
+                     (lambda (line face)
+                       (should (eq face 'utop-stderr))
+                       (push line messages)))
+                    ((symbol-function 'utop-process-output)
+                     (lambda (_proc text) (push (concat utop-output text) protocol))))
+            (spacemacs//ocaml-dune-utop-filter proc "a\nb\nwarning: prompt: fo")
+            (should (equal messages '("b" "a")))
+            (spacemacs//ocaml-dune-utop-filter proc "o\n\nprotocol-ver")
+            (should (equal messages '("" "warning: prompt: foo" "b" "a")))
+            (should-not protocol)
+            (spacemacs//ocaml-dune-utop-filter proc "sion:2\nprompt:\nstdout:par")
+            (should (eq (process-filter proc) #'spacemacs//ocaml-utop-output))
+            (should (equal protocol '("protocol-version:2\nprompt:\nstdout:par"))))
+        (delete-process proc)))))
+
+;;; ocaml-sessions-utest.el ends here

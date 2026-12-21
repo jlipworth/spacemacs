@@ -187,6 +187,7 @@
       (should (member (list mode "cb" 'spacemacs/ocaml-dune-build) bindings))
       (should (member (list mode "cf" 'spacemacs/ocaml-dune-check-format) bindings))
       (should (member (list mode "ci" 'spacemacs/ocaml-dune-index) bindings))
+      (should (member (list mode "sd" 'spacemacs/ocaml-dune-utop) bindings))
       (should (member (list mode "ta" 'spacemacs/ocaml-dune-test) bindings))
       (should (member (list mode "td" 'spacemacs/ocaml-dune-test-directory) bindings)))
     (should-not (featurep 'utop))

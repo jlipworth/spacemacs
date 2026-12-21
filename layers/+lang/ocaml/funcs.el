@@ -591,6 +591,9 @@ With PROJECT, stop at the nearest project or workspace boundary."
 (defvar-local spacemacs--ocaml-utop-source nil
   "Source buffer that last used this UTop session.")
 
+(defvar-local spacemacs--ocaml-utop-dune nil
+  "Relative directory passed to Dune UTop, or nil for plain UTop.")
+
 (defvar-local spacemacs--ocaml-utop-packages nil
   "Packages awaiting the source buffer's project and switch selection.")
 
@@ -664,6 +667,29 @@ from an old process must also leave its replacement alone."
                           (apply-partially #'spacemacs//ocaml-utop-callback
                                            #'utop-sentinel))))
 
+(defun spacemacs//ocaml-dune-utop-filter (process output)
+  "Show Dune diagnostics in OUTPUT until PROCESS starts the UTop protocol."
+  (with-current-buffer (process-buffer process)
+    ;; utop.el silently discards lines that do not belong to its protocol.
+    ;; Keep partial lines between calls, including a split protocol header.
+    (let* ((data (concat utop-output output))
+           (protocol (string-match
+                      (rx line-start (or "protocol-version" "phrase-terminator"
+                                         "prompt" "stdout" "stderr")
+                          ":" (* nonl) "\n")
+                      data))
+           (start 0) end)
+      ;; Copy only the current diagnostic, never the whole remaining chunk.
+      (while (and (not (equal start protocol))
+                  (setq end (string-match "\n" data start)))
+        (let ((utop-inhibit-check t) (inhibit-read-only t))
+          (utop-insert-output (substring data start end) 'utop-stderr))
+        (setq start (1+ end)))
+      (setq utop-output (substring data start))
+      (when protocol
+        (set-process-filter process #'spacemacs//ocaml-utop-output)
+        (utop-process-output process "")))))
+
 (defun spacemacs//ocaml-utop-environment (args &optional switch)
   "Prepare a private environment for UTop ARGS, pinning SWITCH when supplied.
 An opam switch using the system compiler can omit the path to the
@@ -683,8 +709,9 @@ shared libraries its bytecode needs, even under `opam exec'."
                 (string-join (cons stubs (delete stubs paths)) path-separator))))
     process-environment))
 
-(defun spacemacs//ocaml-utop-start (command project switch)
-  "Start UTop in SWITCH, prompting for COMMAND before replacing a session."
+(defun spacemacs//ocaml-utop-start (command dune project switch)
+  "Start UTop for PROJECT in SWITCH, prompting for COMMAND before replacing a session.
+When DUNE is non-nil, display build diagnostics before the first prompt."
   (let* ((directory default-directory)
          (edit utop-edit-command)
          (args (let ((utop-command command))
@@ -711,6 +738,7 @@ shared libraries its bytecode needs, even under `opam exec'."
       (setq default-directory directory)
       (let ((utop-command command)
             (utop-edit-command nil)
+            (process-connection-type (and (not dune) process-connection-type))
             (exec-path path)
             (process-environment env))
         (if (derived-mode-p 'utop-mode)
@@ -721,10 +749,15 @@ shared libraries its bytecode needs, even under `opam exec'."
               (utop-restart)
               (spacemacs//ocaml-utop-connect))
           (utop-mode)))
+      (when (and dune (zerop utop-command-number))
+        (set-process-filter utop-process
+                            (apply-partially #'spacemacs//ocaml-utop-callback
+                                             #'spacemacs//ocaml-dune-utop-filter)))
       ;; Record even the absence of a switch. A later opam selection
       ;; cannot change the compiler of an already running process.
       (process-put utop-process 'spacemacs-ocaml-switch switch)
       (setq-local spacemacs--ocaml-utop-project project
+                  spacemacs--ocaml-utop-dune dune
                   utop-command command
                   utop-edit-command edit
                   exec-path path
@@ -737,12 +770,32 @@ shared libraries its bytecode needs, even under `opam exec'."
            (process-get utop-process 'spacemacs-ocaml-switch))
       (spacemacs//ocaml-switch-id)))
 
-(defun spacemacs//ocaml-utop-buffer (&optional action)
+(defun spacemacs//ocaml-dune-utop-directory (directory)
+  "Return the Dune UTop argument for DIRECTORY under `default-directory'."
+  (cond
+   ((or (null directory) (spacemacs//ocaml-same-directory-p directory default-directory))
+    ".")
+   ((and (file-directory-p directory) (file-in-directory-p directory default-directory))
+    ;; A symlink on just one side can produce ../ even for a subdirectory.
+    ;; Dune rejects targets that step outside its workspace.
+    (concat "./" (directory-file-name
+                  (spacemacs//ocaml-dune-relative-name
+                   (file-truename directory) (file-truename default-directory)))))
+   (t (user-error "Select a directory in %s" default-directory))))
+
+(defun spacemacs//ocaml-utop-buffer (&optional action directory)
   "Get the current project's UTop buffer, starting it if needed.
-ACTION can be `restart' to replace it or `existing' to require a live session."
+ACTION can be `restart' to replace the session, `dune' to load libraries
+from DIRECTORY, or `existing' to require a matching live session."
   (require 'utop)
   (let* ((source (current-buffer))
-         (default-directory (or (spacemacs//ocaml-dune-root t) default-directory))
+         (default-directory
+          (or (spacemacs//ocaml-dune-root t)
+              (if (eq action 'dune)
+                  (user-error "No dune-project or dune-workspace found")
+                default-directory)))
+         (target (when (eq action 'dune)
+                   (spacemacs//ocaml-dune-utop-directory directory)))
          (switch (spacemacs//ocaml-utop-switch-id))
          (project (if (derived-mode-p 'utop-mode)
                       spacemacs--ocaml-utop-project
@@ -753,7 +806,9 @@ ACTION can be `restart' to replace it or `existing' to require a live session."
          (live (and buffer (process-live-p (buffer-local-value 'utop-process buffer))))
          (previous (and buffer (buffer-local-value 'default-directory buffer)))
          (same (and previous (spacemacs//ocaml-same-directory-p default-directory previous)
-                    (equal switch (with-current-buffer buffer (spacemacs//ocaml-utop-switch-id))))))
+                    (equal switch (with-current-buffer buffer (spacemacs//ocaml-utop-switch-id)))))
+         (same-dune (and same (buffer-local-value 'spacemacs--ocaml-utop-dune buffer)))
+         (new-dune (and target (not (and live (equal target same-dune))))))
     (when (and buffer (not (with-current-buffer buffer (derived-mode-p 'utop-mode))))
       (user-error "%s is not a UTop buffer" utop-buffer-name))
     (when (and (eq action 'existing) (not live))
@@ -761,14 +816,20 @@ ACTION can be `restart' to replace it or `existing' to require a live session."
     (when (and live (not same) (memq action '(nil existing)))
       (user-error "UTop belongs to another project or switch (%s). Use SPC m s n to restart here"
                   previous))
-    (when (or (eq action 'restart) (not live))
+    (when (and live new-dune
+               (not (y-or-n-p (format "Replace UTop in %s with Dune UTop? " previous))))
+      (user-error "Keeping the current UTop session"))
+    (when (or (eq action 'restart) new-dune (not live))
       (setq buffer
             (spacemacs//ocaml-utop-start
              (cond
+              (new-dune (concat (spacemacs//ocaml-dune-command) " utop "
+                                (combine-and-quote-strings (list target)) " -- -emacs"))
               ((and (eq action 'restart) same) (buffer-local-value 'utop-command buffer))
               ((equal utop-command "utop -emacs")
                (concat (spacemacs//ocaml-tool "utop") " -emacs"))
               (t utop-command))
+             (or target (and (eq action 'restart) same-dune))
              project switch)))
     (unless (eq source buffer)
       (with-current-buffer buffer
@@ -829,6 +890,21 @@ ACTION can be `restart' to replace it or `existing' to require a live session."
   (interactive)
   (with-current-buffer (spacemacs//ocaml-utop-buffer 'existing)
     (utop-kill)))
+
+(defun spacemacs/ocaml-dune-utop ()
+  "Start or switch to UTop with libraries from the current Dune project."
+  (interactive)
+  (spacemacs//ocaml-utop-switch (spacemacs//ocaml-utop-buffer 'dune)))
+
+(defun spacemacs/ocaml-dune-utop-target (directory)
+  "Start or switch to UTop with libraries defined under DIRECTORY."
+  (interactive
+   (list (read-directory-name "Dune UTop directory: "
+                              (or (spacemacs//ocaml-dune-root t)
+                                  (user-error "No dune-project or dune-workspace found"))
+                              nil t)))
+  (spacemacs//ocaml-utop-switch
+   (spacemacs//ocaml-utop-buffer 'dune (expand-file-name directory))))
 
 (defun spacemacs/ocaml-utop-switch-back ()
   "Return to the source buffer that last used UTop."
