@@ -585,6 +585,15 @@ shell. A package with its own =.venv=, lockfile or Git root stays separate.
 With an older uv, activate the environment first or set
 =python-shell-virtualenv-root= in the source buffer.
 
+Use ~SPC m s s~ on a line such as =%pwd=, or select a whole IPython cell
+and press ~SPC m s s~. This also works for a cell magic such as the following.
+
+#+BEGIN_SRC python
+  %%time
+  total = sum(range(1000))
+  print(total)
+#+END_SRC
+
 Use ~SPC m s r~ for ordinary Python regions. On macOS, simple-prompt IPython
 uses a pipe and Python's fallback completion to prevent terminal echo from
 interfering with ~TAB~.

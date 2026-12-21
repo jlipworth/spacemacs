@@ -385,6 +385,7 @@
         (let ((transient-mark-mode t) sent)
           (cl-letf (((symbol-function 'python-shell-get-process-or-error)
                      (lambda (&rest _) 'shell))
+                    ((symbol-function 'process-command) (lambda (_) '("python" "-i")))
                     ((symbol-function 'comint-send-string)
                      (lambda (proc text) (should (eq proc 'shell)) (push text sent))))
             (should-not (mark t))
@@ -512,6 +513,25 @@
             (should (equal python-shell-interpreter-args "-i -q")))
           (delete-process ipython)
           (delete-process plain))))))
+
+(ert-deftest python-shell-sends-an-ipython-cell-as-one-input ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (with-temp-buffer
+        (insert "%%time\nx = \"你好\"\n\nprint(x)\n")
+        (let (code)
+          (cl-letf (((symbol-function 'python-shell-get-process-or-error)
+                     (lambda (&rest _) 'shell))
+                    ((symbol-function 'process-command)
+                     (lambda (_) '("/path with spaces/ipython3" "--simple-prompt")))
+                    ((symbol-function 'python-shell-send-string)
+                     (lambda (text proc) (should (eq proc 'shell)) (setq code text))))
+            (spacemacs/python-shell-send-with-output (point-min) (point-max))
+            (should (multibyte-string-p code))
+            (should (string-match "\\`get_ipython().run_cell(\\(.*\\))\npass\\'" code))
+            (should (equal (json-parse-string (match-string 1 code))
+                           (string-trim-right (buffer-string))))))))))
 
 (ert-deftest python-sort-imports-runs-locally-before-formatters ()
   (python-test--run-isolated

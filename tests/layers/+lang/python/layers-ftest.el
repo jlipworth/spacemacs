@@ -22,6 +22,52 @@
 
 (require 'ert-x)
 
+(ert-deftest python-shell-ipython-first-cell-and-completion ()
+  "Exercise a real shell when SPACEMACS_TEST_IPYTHON_VENV names a test venv."
+  (skip-unless (getenv "SPACEMACS_TEST_IPYTHON_VENV"))
+  (require 'python)
+  (ert-with-temp-directory root
+    (save-window-excursion
+      (let ((source (generate-new-buffer "example.py"))
+            (process-environment (copy-sequence process-environment))
+            shell)
+        (unwind-protect
+            (progn
+              (setenv "IPYTHONDIR" (expand-file-name ".ipython" root))
+              (setenv "PYTHONSTARTUP" nil)
+              (switch-to-buffer source)
+              (setq default-directory root)
+              (with-temp-file "pyproject.toml" (insert "[project]\n"))
+              (python-mode)
+              (setq-local python-shell-virtualenv-root
+                          (getenv "SPACEMACS_TEST_IPYTHON_VENV"))
+              (insert "%%time\nimport math\n\nprint('résultat', 6 * 7)\n")
+              (spacemacs/python-start-or-switch-ipython)
+              (setq shell (current-buffer))
+              ;; Send before waiting for the startup banner or first prompt.
+              (with-current-buffer source
+                (spacemacs/python-shell-send-with-output (point-min) (point-max)))
+              (let ((proc (get-buffer-process shell)))
+                (with-timeout (15 (ert-fail (buffer-string)))
+                  (while (and (process-live-p proc)
+                              (not (string-match-p "résultat 42" (buffer-string))))
+                    (accept-process-output proc 0.1))
+                  (should (string-match-p "résultat 42" (buffer-string)))
+                  (unless (string-match-p "In \\[[0-9]+\\]: \\'" (buffer-string))
+                    (should (python-shell-accept-process-output proc 2)))
+                  (should-not (string-match-p "__PYTHON_EL_\\|<ExecutionResult "
+                                              (buffer-string)))
+                  (goto-char (process-mark proc))
+                  (insert "math.sq")
+                  (python-shell-completion-complete-or-indent)
+                  (should (equal (buffer-substring-no-properties
+                                  (process-mark proc) (point-max))
+                                 "math.sqrt")))))
+          (when (buffer-live-p shell)
+            (when-let* ((proc (get-buffer-process shell))) (delete-process proc))
+            (kill-buffer shell))
+          (kill-buffer source))))))
+
 (defmacro pytest-in-temp-directory (pyname dir pypath &rest body)
   "Bind DIR to the name of a new temporary directory and bind PYPATH to
 the path of python interpreter, then evaluate BODY.

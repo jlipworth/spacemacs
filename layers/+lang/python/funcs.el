@@ -888,10 +888,20 @@ Interactively, send the active region or the current line."
                  (list (line-beginning-position) (line-end-position))))
   (spacemacs//python-shell-send
    (lambda ()
-     (let ((input (string-trim-right (buffer-substring-no-properties start end) "\n+")))
-       ;; Comint adds one newline.  Multi-line suites need a final blank line.
-       (comint-simple-send (python-shell-get-process-or-error t)
-                           (if (string-search "\n" input) (concat input "\n") input))))))
+     (let ((process (python-shell-get-process-or-error t))
+           (input (string-trim-right (buffer-substring-no-properties start end) "\n+")))
+       (cond
+        ((not (string-search "\n" input)) (comint-simple-send process input))
+        ((spacemacs//python-ipython-command-p (process-command process))
+         ;; Send one cell, including embedded blank lines and %% magics.
+         ;; The final pass hides run_cell's ExecutionResult.  Keep the inner
+         ;; string multibyte for python.el's own JSON encoding.
+         (require 'json)
+         (python-shell-send-string
+          (format "get_ipython().run_cell(%s)\npass" (json-encode-string input))
+          process))
+        ;; Comint adds one newline.  Python suites need a final blank line.
+        (t (comint-simple-send process (concat input "\n"))))))))
 
 (defun spacemacs//python-ipython-root ()
   "Find the project for an explicit IPython session.
