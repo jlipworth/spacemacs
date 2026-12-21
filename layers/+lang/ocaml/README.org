@@ -264,6 +264,19 @@ including =-emacs=. The layer asks before loading a project-local =.ocamlinit=.
 
 By default UTop uses one =*utop*= buffer. After changing projects or
 switches, press ~SPC m s n~ from the new source file to restart it.
+To work in parallel, give each Dune project and opam switch its own REPL.
+
+#+BEGIN_SRC emacs-lisp
+  (ocaml :variables ocaml-utop-per-project t)
+#+END_SRC
+
+Files in the same project and switch share a session. Outside Dune, each
+directory counts as a project. Use the layer bindings or the native keys
+in Tuareg. For example, ~C-c C-s~ shows the matching REPL and ~C-c C-k~
+kills only that session. Restarting
+discards that session's definitions. Other projects keep running.
+If a file specifies =utop-package-list=, the layer asks before loading
+those packages in the matching session.
 
 | Key binding | Description                                  |
 |-------------+----------------------------------------------|
