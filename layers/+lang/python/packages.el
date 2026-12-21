@@ -507,7 +507,12 @@
     ;; `run-python' computes its interactive arguments before :before advice
     ;; would run.  Defer discovery until it constructs the command instead.
     (advice-add 'python-shell-calculate-command :before
-                #'spacemacs//python-ensure-shell)))
+                #'spacemacs//python-ensure-shell)
+    (when (eq system-type 'darwin)
+      (unless (boundp 'python-shell-setup-code)
+        (add-hook 'python-shell-first-prompt-hook #'spacemacs//python-disable-tty-echo -90))
+      (advice-add 'python-shell-make-comint :around
+                  #'spacemacs//python-shell-ipython-pipe))))
 
 (defun python/post-init-semantic ()
   (unless (memq python-backend '(lsp eglot))

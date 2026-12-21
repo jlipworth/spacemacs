@@ -321,6 +321,59 @@
           (delete-process proc)
           (kill-buffer shell))))))
 
+(ert-deftest python-shell-legacy-echo-setup-is-limited-to-plain-ptys ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (let ((tty "/dev/ttys001") argv calls)
+        (cl-letf (((symbol-function 'get-buffer-process) (lambda (_) 'shell))
+                  ((symbol-function 'process-tty-name) (lambda (_) tty))
+                  ((symbol-function 'process-command) (lambda (_) argv))
+                  ((symbol-function 'python-shell-send-string-no-output)
+                   (lambda (_code proc) (push proc calls))))
+          (dolist (cmd '(("python3" "-m" "IPython") ("custom" "-i")
+                         ("ipython" "-i") ("python" "-i" "-q")))
+            (setq argv cmd)
+            (spacemacs//python-disable-tty-echo))
+          (should-not calls)
+          (setq argv '("/venv/bin/python3.13" "-i"))
+          (spacemacs//python-disable-tty-echo)
+          (setq tty nil)
+          (spacemacs//python-disable-tty-echo)
+          (should (equal calls '(shell))))))))
+
+(ert-deftest python-shell-ipython-pipe-is-limited-to-simple-prompts ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      ;; Emacs 29 does not define the terminal setup snippet.
+      (defvar python-shell-setup-code nil)
+      (let ((process-connection-type t)
+            (python-shell-completion-native-enable t)
+            (python-shell-setup-code "termios.tcgetattr(0)")
+            (inferior-python-mode-hook nil))
+        (dolist (case '(("ipython3 -i --simple-prompt" nil)
+                        ("\"/a b/ipython\" --simple-prompt" nil)
+                        ("python3.13 -m IPython --simple-prompt" nil)
+                        ("ipython -i" t)
+                        ("python3 -i" t)
+                        ("python -m another --simple-prompt" t)))
+          (spacemacs//python-shell-ipython-pipe
+           (lambda (command name)
+             (should (equal command (car case)))
+             (should (equal name "Shell"))
+             (should (eq process-connection-type (cadr case)))
+             (with-temp-buffer
+               (run-hooks 'inferior-python-mode-hook)
+               (should (equal python-shell-setup-code
+                              (if (cadr case) "termios.tcgetattr(0)" "pass")))
+               (should (eq python-shell-completion-native-enable (cadr case)))))
+           (car case) "Shell")
+          (should process-connection-type)
+          (should (equal python-shell-setup-code "termios.tcgetattr(0)"))
+          (should python-shell-completion-native-enable)
+          (should-not inferior-python-mode-hook))))))
+
 (ert-deftest python-shell-send-with-output-accepts-an-unmarked-line ()
   (python-test--run-isolated
    '(progn

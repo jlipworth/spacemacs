@@ -829,6 +829,52 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
   (spacemacs/python-shell-send-statement)
   (spacemacs//python-shell-switch-to-insert))
 
+(defun spacemacs//python-ipython-command-p (argv)
+  "Return non-nil if ARGV starts IPython directly or as a Python module."
+  (when-let* ((program (car argv)))
+    (let ((name (file-name-base program)))
+      (or (member name '("ipython" "ipython3"))
+          (and (string-match-p (rx bos "python" (* (any digit ".")) eos) name)
+               (equal (cadr (member "-m" argv)) "IPython"))))))
+
+(defun spacemacs//python-disable-tty-echo ()
+  "Keep python.el's helper calls out of a standard macOS Python 3 REPL.
+Emacs 29 lacks the terminal setup code in newer python.el versions."
+  (when-let* ((proc (get-buffer-process (current-buffer)))
+              ((process-tty-name proc))
+              (argv (process-command proc))
+              ((equal (cdr argv) '("-i")))
+              ((string-match-p (rx bos "python" (? "3" (* (any digit "."))) eos)
+                               (file-name-nondirectory (car argv)))))
+    ;; Use a private namespace so sending a command leaves no Python names.
+    (python-shell-send-string-no-output
+     (concat "exec('import termios as t; attrs = t.tcgetattr(0); "
+             "attrs[3] &= ~t.ECHO; t.tcsetattr(0, t.TCSADRAIN, attrs)', {})")
+     proc)))
+
+(defun spacemacs//python-setup-ipython-pipe ()
+  "Use completion and startup code suitable for a pipe in this shell."
+  (setq-local python-shell-completion-native-enable nil)
+  ;; A pipe has no terminal echo to turn off. In Emacs 31 the failing
+  ;; tcgetattr would also abort installation of the completion helpers.
+  (when (and (stringp (bound-and-true-p python-shell-setup-code))
+             (string-search "termios.tcgetattr(0)" python-shell-setup-code))
+    (setq-local python-shell-setup-code "pass")))
+
+(defun spacemacs//python-shell-ipython-pipe (fn cmd &rest args)
+  "Run simple-prompt IPython over a pipe on macOS.
+Libedit can restore terminal echo after python.el disables it.  The echoed
+setup code then becomes part of completion results.  Leave other shells
+and interactive terminals alone."
+  (let ((argv (split-string-and-unquote cmd)))
+    (if (and (member "--simple-prompt" argv)
+             (spacemacs//python-ipython-command-p argv))
+        (let ((process-connection-type nil)
+              (inferior-python-mode-hook
+               (cons #'spacemacs//python-setup-ipython-pipe inferior-python-mode-hook)))
+          (apply fn cmd args))
+      (apply fn cmd args))))
+
 (defun spacemacs/python-shell-send-with-output (start end)
   "Send START to END directly to the REPL, including IPython magic commands.
 Interactively, send the active region or the current line."
