@@ -224,6 +224,9 @@
     (spacemacs/set-leader-keys-for-major-mode 'tuareg-mode
       "ga" 'tuareg-find-alternate-file
       "gA" 'ff-find-other-file-other-window
+      "g[" 'spacemacs/ocaml-previous-phrase
+      "g]" 'spacemacs/ocaml-next-phrase
+      "V" 'spacemacs/ocaml-mark-phrase
       "hi" 'spacemacs/ocaml-preview-interface
       "Ti" 'spacemacs/ocaml-toggle-inlay-hints
       "cc" 'compile)

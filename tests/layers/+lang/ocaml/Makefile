@@ -48,7 +48,7 @@ unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	    fi; \
 	fi; \
 	"$$@" env HOME="$$runtime" TMPDIR="$$runtime" XDG_CACHE_HOME="$$runtime/.cache" \
-	OCAML_TEST_CLIENT="$(OCAML_CLIENT)" \
+	OCAML_GRAMMAR_DIR="$(OCAML_GRAMMAR_DIR)" OCAML_TEST_CLIENT="$(OCAML_CLIENT)" \
 	XDG_CONFIG_HOME="$$runtime/.config" XDG_DATA_HOME="$$runtime/.local/share" \
 	XDG_STATE_HOME="$$runtime/.local/state" \
 	OPAMROOT="$$runtime/.opam" OPAMSWITCH="$(OCAML_TEST_SWITCH)" SPACEMACSDIR="$$PWD" \
@@ -58,6 +58,8 @@ unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	        package-user-dir (expand-file-name "elpa/develop/" user-emacs-directory) \
 	        package-enable-at-startup nil spacemacs-sync-packages nil \
 	        native-comp-jit-compilation nil) \
+	  (unless (equal "" (getenv "OCAML_GRAMMAR_DIR")) \
+	    (setq treesit-extra-load-path (list (getenv "OCAML_GRAMMAR_DIR")))) \
 	  (when (and (boundp (quote native-comp-eln-load-path)) \
 	             (fboundp (quote startup-redirect-eln-cache))) \
 	    (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory))) \
