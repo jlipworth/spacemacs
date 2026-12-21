@@ -168,7 +168,7 @@
   (merlin-enclosing-expand)
   (spacemacs//ocaml-visual-region))
 
-;;; Merlin refactoring
+;;; Merlin refactoring and type hints
 
 (defun spacemacs//ocaml-check-extracted-comments (start end text)
   "Reject a replacement of START through END with TEXT if it loses comments."
@@ -225,6 +225,42 @@
       (insert text))
     (goto-char from)
     (deactivate-mark)))
+
+(defvar-local spacemacs--ocaml-inlay-hints nil
+  "Temporary Merlin type hints in this buffer.")
+
+(defun spacemacs//ocaml-clear-inlay-hints (&rest _)
+  "Remove this buffer's Merlin type hints when source or mode changes."
+  (mapc #'delete-overlay spacemacs--ocaml-inlay-hints)
+  (setq spacemacs--ocaml-inlay-hints nil)
+  (dolist (hook '(after-change-functions change-major-mode-hook merlin-mode-hook))
+    (remove-hook hook #'spacemacs//ocaml-clear-inlay-hints t)))
+
+(defun spacemacs/ocaml-toggle-inlay-hints ()
+  "Toggle type hints from the active OCaml backend.
+Merlin hints expire on the next edit, without polling the compiler."
+  (interactive)
+  (cond
+   (spacemacs--ocaml-inlay-hints (spacemacs//ocaml-clear-inlay-hints))
+   ((bound-and-true-p merlin-mode)
+    (let ((hints (merlin-call "inlay-hints"
+                              "-start" (merlin-unmake-point (point-min))
+                              "-end" (merlin-unmake-point (point-max))
+                              "-let-binding" "true" "-pattern-binding" "true"
+                              "-function-params" "true")))
+      (dolist (hint hints)
+        (when-let* ((point-data (alist-get 'pos hint))
+                    (pos (merlin-make-point point-data))
+                    (label (alist-get 'label hint))
+                    ((<= (point-min) pos (point-max))))
+          (let ((overlay (make-overlay pos pos)))
+            (overlay-put overlay 'after-string
+                         (propertize (concat " : " label) 'face 'shadow))
+            (push overlay spacemacs--ocaml-inlay-hints))))
+      (unless spacemacs--ocaml-inlay-hints (user-error "No type hints for this buffer"))
+      (dolist (hook '(after-change-functions change-major-mode-hook merlin-mode-hook))
+        (add-hook hook #'spacemacs//ocaml-clear-inlay-hints nil t))))
+   (t (user-error "Enable Merlin first"))))
 
 ;;; Dune workspaces
 
