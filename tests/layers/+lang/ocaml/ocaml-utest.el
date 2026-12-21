@@ -124,6 +124,8 @@
       (should (equal (spacemacs/ocaml-dune-test) "my-wrapper dune runtest"))
       (should (equal (spacemacs/ocaml-dune-test-directory)
                      (ocaml-test--wrapped-command "build" "--" "@nested tests/runtest")))
+      (should (equal (spacemacs/ocaml-dune-exec "./bin/main.exe \"a; b\"")
+                     (ocaml-test--wrapped-command "exec" "--" "./bin/main.exe" "a; b")))
       (should (equal compile-command "make")))))
 
 (ert-deftest ocaml-implicit-switch-follows-external-changes ()
@@ -161,10 +163,14 @@
           (should (equal (cadr (spacemacs//ocaml-switch-id)) "pinned"))
           (should (= probes 7)))))))
 
-(ert-deftest ocaml-dune-rejects-missing-project ()
+(ert-deftest ocaml-dune-rejects-empty-exec-and-missing-project ()
   (cl-letf (((symbol-function 'spacemacs//ocaml-dune-root) #'ignore)
             ((symbol-function 'compilation-start) (lambda (&rest _) (ert-fail "Unexpected compile"))))
-    (should-error (spacemacs/ocaml-dune-build) :type 'user-error)))
+    (should-error (spacemacs/ocaml-dune-build) :type 'user-error))
+  (cl-letf (((symbol-function 'spacemacs//ocaml-dune-run)
+             (lambda (&rest _) (ert-fail "Unexpected dune exec"))))
+    (should-error (spacemacs/ocaml-dune-exec " ") :type 'user-error)
+    (should-error (spacemacs/ocaml-dune-exec "\"\"") :type 'user-error)))
 
 (ert-deftest ocaml-registers-repl-and-project-commands-without-starting-tools ()
   (let (bindings repl)

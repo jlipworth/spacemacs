@@ -39,12 +39,16 @@
         (should (eq (zerop (process-exit-status process)) (not failure)))))
     (buffer-string)))
 
-(ert-deftest ocaml-dune-build-test-and-visit-error ()
+(ert-deftest ocaml-dune-build-test-run-and-visit-error ()
   (let* ((root (ocaml-test--project))
          (default-directory (expand-file-name "test/" root)))
     (should (file-equal-p (spacemacs//ocaml-dune-root) root))
     (ocaml-test--compile (spacemacs/ocaml-dune-build))
     (ocaml-test--compile (spacemacs/ocaml-dune-test-directory))
+    (should (string-match-p
+             "42 hello; world"
+             (ocaml-test--compile
+              (spacemacs/ocaml-dune-exec "./bin/main.exe \"hello; world\""))))
     (with-temp-file "check.ml" (insert "let () =\n  Demo.missing ()\n"))
     (let ((errors (spacemacs/ocaml-dune-test)))
       (ocaml-test--compile errors t)
