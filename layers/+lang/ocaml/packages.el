@@ -73,6 +73,8 @@
         "tt" 'spacemacs/ocaml-dune-test-current
         "tT" 'spacemacs/ocaml-dune-alcotest
         "tw" 'spacemacs/ocaml-dune-test-watch
+        "tc" 'spacemacs/ocaml-dune-coverage
+        "tC" 'spacemacs/ocaml-dune-coverage-open
         "tP" 'spacemacs/ocaml-dune-promote
         "tp" 'spacemacs/ocaml-dune-runtest-and-promote))
     (spacemacs/declare-prefix-for-mode 'dune-mode "mi" "insert-form")
