@@ -39,6 +39,4 @@
 
 (defun pandoc/init-ox-pandoc ()
   (use-package ox-pandoc
-    :defer t
-    :init
-    (with-eval-after-load 'org (require 'ox-pandoc))))
+    :after ox))

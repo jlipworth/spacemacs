@@ -124,10 +124,10 @@
       (:around (f paragraph contents info) org-html-paragraph-advice)
     "Join consecutive Chinese lines into a single long line without
 unwanted space when exporting org-mode to html."
-    (let* ((origin-contents contents)
-           (fix-regexp "[[:multibyte:]]")
-           (fixed-contents
-            (replace-regexp-in-string
-             (concat
-              "\\(" fix-regexp "\\) *\n *\\(" fix-regexp "\\)") "\\1\\2" origin-contents)))
+    (let ((fixed-contents
+           (if (stringp contents)
+               (replace-regexp-in-string
+                "\\([[:multibyte:]]\\) *\n *\\([[:multibyte:]]\\)"
+                "\\1\\2" contents)
+             contents)))
       (funcall f paragraph fixed-contents info))))
