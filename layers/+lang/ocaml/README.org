@@ -23,7 +23,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 
 ** Features
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
-- Inferred interface previews and Merlin refactoring
+- Inferred interface previews, inline type hints and Merlin refactoring
 - Phrase, region and buffer evaluation in UTop
 - Dune builds, test runs and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
@@ -92,6 +92,7 @@ to close the preview and return to the source.
 | ~SPC m g g~ | Jump to a definition                           |
 | ~SPC m g G~ | Jump to a definition in another window         |
 | ~SPC m h i~ | Preview the inferred interface                 |
+| ~SPC m T i~ | Toggle inline type hints                       |
 
 ** Merlin
 To fill in a program incrementally, leave an underscore (a typed hole) where
@@ -105,7 +106,10 @@ Press ~SPC m v~ repeatedly to select an enclosing expression, then
 ~SPC m r x~ to extract it into a named binding. Merlin computes the
 arguments from the variables in scope. If Merlin would drop a comment,
 move the comment outside the selected expression and try again.
-Check for =refactoring-extract-region= with =ocamlmerlin single -commands-help=.
+Press ~SPC m T i~ for a snapshot of inferred types. The hints disappear
+on the next edit. These commands
+use =refactoring-extract-region= and =inlay-hints= in recent Merlin
+versions. Run =ocamlmerlin single -commands-help= to check availability.
 
 | Key binding | Description                                         |
 |-------------+-----------------------------------------------------|
