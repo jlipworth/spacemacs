@@ -802,6 +802,26 @@ The default extension is exe.  Dune reports names, not enabled link modes."
                                                 (concat base ".bc"))))
                  when target collect (concat dir target))))))
 
+;;; Compilation, execution and documentation
+
+(defvar-local spacemacs--ocaml-dune-callback nil
+  "Function to run once if this Dune compilation succeeds.")
+
+(defun spacemacs//ocaml-dune-finished (buffer status)
+  "Finish the current Dune command in BUFFER according to STATUS."
+  (with-current-buffer buffer
+    (remove-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-finished t)
+    (let ((callback spacemacs--ocaml-dune-callback))
+      (setq spacemacs--ocaml-dune-callback nil)
+      (when (and callback (equal status "finished\n")) (funcall callback)))))
+
+(defun spacemacs//ocaml-dune-after-success (buffer callback)
+  "Run CALLBACK with no arguments if compilation in BUFFER succeeds."
+  (with-current-buffer buffer
+    (setq spacemacs--ocaml-dune-callback callback)
+    (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-finished nil t))
+  buffer)
+
 (defun spacemacs//ocaml-dune-compilation-mode ()
   "Set up a Dune compilation buffer, including on `recompile'."
   (compilation-mode)
@@ -908,6 +928,21 @@ With prefix argument LIBRARY, omit the executable."
         (unless (and (eq status 0) (file-regular-p "dune-project"))
           (user-error "Dune could not initialize %s.  %s" dir (string-trim log)))
         (find-file (expand-file-name "dune-project"))))))
+
+(defun spacemacs//ocaml-dune-browse-doc ()
+  "Visit the generated odoc index in this compilation's workspace."
+  (let ((index (expand-file-name "default/_doc/_html/index.html"
+                                 (or (getenv "DUNE_BUILD_DIR") "_build"))))
+    (if (file-regular-p index)
+        (browse-url-of-file index)
+      (message "No odoc index at %s.  Check the project's public packages" index))))
+
+(defun spacemacs/ocaml-dune-doc ()
+  "Build the workspace documentation and open its index after success."
+  (interactive)
+  (spacemacs//ocaml-dune-after-success
+   (spacemacs//ocaml-dune-run 'doc "build" "@doc")
+   #'spacemacs//ocaml-dune-browse-doc))
 
 ;;; Test selection and reruns
 

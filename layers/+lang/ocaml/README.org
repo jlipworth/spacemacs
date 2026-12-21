@@ -386,14 +386,17 @@ enter the full command, for example =./bin/main.exe "two words"=. Double
 quotes keep an argument together. Press ~SPC m c .~ to repeat the last run
 for this workspace and opam switch, even after building or changing files.
 
-In the compilation buffer, press ~RET~ on a diagnostic to visit its source
-or use =M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
+With =odoc= installed in the switch, press ~SPC m c d~ to build =@doc= and
+open the default context's HTML index after a successful build. In the
+compilation buffer, press ~RET~ on a diagnostic to visit its source or use
+=M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
 
 | Key binding | Description                                 |
 |-------------+---------------------------------------------|
 | ~SPC m c .~ | Repeat the last executable and arguments    |
 | ~SPC m c b~ | Build the workspace                         |
 | ~SPC m c c~ | Compile with an editable command            |
+| ~SPC m c d~ | Build and open project documentation        |
 | ~SPC m c f~ | Check formatting with =dune build @fmt=     |
 | ~SPC m c i~ | Build the project index with =@ocaml-index= |
 | ~SPC m c n~ | Create a new Dune project                   |
