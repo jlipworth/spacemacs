@@ -306,7 +306,9 @@
       (should (member (list mode "tl" 'spacemacs/ocaml-dune-test-last) bindings))
       (should (member (list mode "ts" 'spacemacs/ocaml-dune-test-select) bindings))
       (should (member (list mode "tt" 'spacemacs/ocaml-dune-test-current) bindings))
-      (should (member (list mode "tw" 'spacemacs/ocaml-dune-test-watch) bindings)))
+      (should (member (list mode "tw" 'spacemacs/ocaml-dune-test-watch) bindings))
+      (should (member (list mode "tp" 'spacemacs/ocaml-dune-runtest-and-promote) bindings))
+      (should (member (list mode "tP" 'spacemacs/ocaml-dune-promote) bindings)))
     (should-not (featurep 'utop))
     (should-not (featurep 'dune))))
 
