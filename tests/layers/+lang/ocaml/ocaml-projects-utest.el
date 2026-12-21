@@ -62,3 +62,16 @@
         (should (equal (spacemacs/ocaml-dune-rerun) run))
         (setq root nil)
         (should-error (spacemacs/ocaml-dune-rerun) :type 'user-error)))))
+
+(ert-deftest ocaml-dune-new-preserves-existing-files ()
+  (ert-with-temp-directory root
+    (let ((default-directory root))
+      (make-directory "taken")
+      (with-temp-file "taken/dune-project" (insert "original"))
+      (cl-letf (((symbol-function 'spacemacs//ocaml-dune-command)
+                 (lambda () (ert-fail "Unexpected program lookup"))))
+        (dolist (name '("taken" "taken/" "taken/dune-project" "bad name" "-arg" "1project"))
+          (should-error (spacemacs/ocaml-dune-new name) :type 'user-error)))
+      (with-temp-buffer
+        (insert-file-contents "taken/dune-project")
+        (should (equal (buffer-string) "original"))))))

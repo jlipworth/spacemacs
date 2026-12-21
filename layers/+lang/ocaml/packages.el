@@ -60,6 +60,7 @@
         "cb" 'spacemacs/ocaml-dune-build
         "cf" 'spacemacs/ocaml-dune-check-format
         "ci" 'spacemacs/ocaml-dune-index
+        "cn" 'spacemacs/ocaml-dune-new
         "cx" 'spacemacs/ocaml-dune-exec
         "cX" 'spacemacs/ocaml-dune-exec-target
         "c." 'spacemacs/ocaml-dune-rerun
