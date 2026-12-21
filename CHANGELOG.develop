@@ -256,6 +256,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 - Deferred the opam library lookup until the first OCaml, Dune or opam buffer.
 - Added optional buffer-local opam switch selection for OCaml, Dune and opam
   files.
+- Started UTop on the first send, added return and restart commands, and
+  protected pending input and sessions in other projects or switches.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

@@ -133,6 +133,28 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
                  (or (not (boundp 'merlin-command)) (eq merlin-command 'opam)))
         (setq-local merlin-command "ocamlmerlin")))))
 
+(defun spacemacs//ocaml-opam-current-switch ()
+  "Return opam's active switch in this directory, or nil if unavailable."
+  (spacemacs//ocaml-opam-query "switch" "show" "--readonly"))
+
+(defun spacemacs//ocaml-switch-id ()
+  "Identify the opam environment when an OCaml command is requested."
+  (let ((switch (getenv "OPAMSWITCH")))
+    (list (getenv "OPAMROOT")
+          (if (and switch (not (string-empty-p switch))) switch
+            (spacemacs//ocaml-opam-current-switch))
+          (getenv "OPAM_SWITCH_PREFIX"))))
+
+(defun spacemacs//ocaml-same-directory-p (a b)
+  "Return non-nil when directories A and B identify the same session root."
+  ;; `file-equal-p' compares two snapshots of all file attributes. A
+  ;; process starting up can change a directory's timestamps between
+  ;; those reads. Use it only for aliases with different true names.
+  (or (equal a b)
+      (equal (file-truename (file-name-as-directory a))
+             (file-truename (file-name-as-directory b)))
+      (file-equal-p a b)))
+
 (defun spacemacs//ocaml-tool (program)
   "Return the command for PROGRAM in the current opam switch or on PATH."
   (let ((bin (spacemacs//ocaml-opam-path "bin"))
@@ -417,14 +439,23 @@ Merlin hints expire on the next edit, without polling the compiler."
     (call-interactively #'eglot-inlay-hints-mode))
    (t (user-error "Enable Merlin or connect ocamllsp first"))))
 
-;;; Dune workspaces
+;;; Dune workspaces and target discovery
 
-(defun spacemacs//ocaml-dune-root ()
-  "Return the Dune workspace root, if any."
-  (if (and (require 'dune nil t) (fboundp 'dune-root))
-      (dune-root)
+(defun spacemacs//ocaml-dune-root (&optional project)
+  "Return the Dune workspace root, if any.
+With PROJECT, stop at the nearest project or workspace boundary."
+  (cond
+   (project
+    ;; `dune utop .' does not include libraries in nested Dune projects.
+    (locate-dominating-file
+     default-directory
+     (lambda (dir)
+       (or (file-exists-p (expand-file-name "dune-project" dir))
+           (file-exists-p (expand-file-name "dune-workspace" dir))))))
+   ((and (require 'dune nil t) (fboundp 'dune-root)) (dune-root))
+   (t
     (or (locate-dominating-file default-directory "dune-workspace")
-        (locate-dominating-file default-directory "dune-project"))))
+        (locate-dominating-file default-directory "dune-project")))))
 
 (defun spacemacs//ocaml-dune-relative-name (path root)
   "Return PATH relative to ROOT, preserving Dune's on-disk spelling."
@@ -520,26 +551,268 @@ Merlin hints expire on the next edit, without polling the compiler."
            (append (when force '("--force"))
                    (list "--" (concat "@" (file-name-as-directory dir) "runtest"))))))
 
-(defun spacemacs/utop-eval-phrase-and-go ()
-  "Send phrase to REPL and evaluate it and switch to the REPL in
-`insert state'"
+;;; UTop sessions and process callbacks
+
+(defvar-local spacemacs--ocaml-utop-source nil
+  "Source buffer that last used this UTop session.")
+
+(defun spacemacs//ocaml-utop-callback (fn process data)
+  "Run FN with DATA only in PROCESS's own UTop buffer.
+The native filter and sentinel consult `utop-buffer-name' in whichever
+buffer happens to be current when output arrives.  A delayed callback
+from an old process must also leave its replacement alone."
+  (when-let* ((buffer (process-buffer process))
+              ((buffer-live-p buffer)))
+    (with-current-buffer buffer
+      (when (eq process utop-process)
+        (let ((utop-buffer-name buffer))
+          (funcall fn process data))))))
+
+(defun spacemacs//ocaml-utop-output (process output)
+  "Pass protocol OUTPUT to the UTop session that owns PROCESS."
+  (spacemacs//ocaml-utop-callback #'utop-process-output process output))
+
+(defun spacemacs//ocaml-utop-connect ()
+  "Route UTop callbacks to the process buffer, including for shared sessions."
+  ;; Native editing, history, interrupt and exit consult this value too.
+  ;; Never redirect input to another session after a user renames a buffer.
+  (setq-local utop-buffer-name (current-buffer))
+  (when (eq (process-filter utop-process) #'utop-process-output)
+    (set-process-filter utop-process #'spacemacs//ocaml-utop-output))
+  (when (eq (process-sentinel utop-process) #'utop-sentinel)
+    (set-process-sentinel utop-process
+                          (apply-partially #'spacemacs//ocaml-utop-callback
+                                           #'utop-sentinel))))
+
+(defun spacemacs//ocaml-utop-environment (args &optional switch)
+  "Prepare a private environment for UTop ARGS, pinning SWITCH when supplied.
+An opam switch using the system compiler can omit the path to the
+shared libraries its bytecode needs, even under `opam exec'."
+  (let ((process-environment (copy-sequence process-environment)))
+    (when switch (setenv "OPAMSWITCH" switch))
+    (when-let* ((prefix (pcase (car args)
+                          ("opam" (spacemacs//ocaml-opam-path "prefix"))
+                          ((or "utop" "dune") (getenv "OPAM_SWITCH_PREFIX"))))
+                ((file-name-absolute-p prefix))
+                ((not (file-executable-p (expand-file-name "bin/ocamlc" prefix))))
+                (stubs (expand-file-name "lib/stublibs" prefix))
+                ((file-directory-p stubs)))
+      (let ((paths (split-string (or (getenv "CAML_LD_LIBRARY_PATH") "")
+                                 path-separator t)))
+        (setenv "CAML_LD_LIBRARY_PATH"
+                (string-join (cons stubs (delete stubs paths)) path-separator))))
+    process-environment))
+
+(defun spacemacs//ocaml-utop-start (command switch)
+  "Start UTop in SWITCH, prompting for COMMAND before replacing a session."
+  (let* ((directory default-directory)
+         (edit utop-edit-command)
+         (args (let ((utop-command command))
+                 (prog1 (utop-query-arguments)
+                   (setq command utop-command))))
+         (path (copy-sequence exec-path))
+         (env (spacemacs//ocaml-utop-environment args (cadr switch))))
+    (unless (executable-find (car args))
+      (user-error "Cannot find %s on PATH" (car args)))
+    (when (and (not (member "-init" args))
+               (file-exists-p ".ocamlinit")
+               (not (file-equal-p directory "~"))
+               (not (y-or-n-p (format "Allow UTop to load %s? "
+                                      (expand-file-name ".ocamlinit")))))
+      (user-error "UTop launch cancelled"))
+    (with-current-buffer (get-buffer-create utop-buffer-name)
+      ;; `utop-restart' assumes the old process has already exited.
+      (when (process-live-p utop-process)
+        (when (eq utop-state 'edit)
+          (utop-exit)
+          (accept-process-output utop-process 0.1))
+        (when (process-live-p utop-process)
+          (delete-process utop-process)))
+      (setq default-directory directory)
+      (let ((utop-command command)
+            (utop-edit-command nil)
+            (exec-path path)
+            (process-environment env))
+        (if (derived-mode-p 'utop-mode)
+            (progn
+              ;; Never replay a phrase queued during a failed launch.
+              (setq utop-initial-command nil
+                    utop-initial-mode nil)
+              (utop-restart)
+              (spacemacs//ocaml-utop-connect))
+          (utop-mode)))
+      ;; Record even the absence of a switch. A later opam selection
+      ;; cannot change the compiler of an already running process.
+      (process-put utop-process 'spacemacs-ocaml-switch switch)
+      (setq-local utop-command command
+                  utop-edit-command edit
+                  exec-path path
+                  process-environment env)
+      (current-buffer))))
+
+(defun spacemacs//ocaml-utop-switch-id ()
+  "Return the launch environment in UTop or the active one in a source buffer."
+  (or (and (derived-mode-p 'utop-mode) utop-process
+           (process-get utop-process 'spacemacs-ocaml-switch))
+      (spacemacs//ocaml-switch-id)))
+
+(defun spacemacs//ocaml-utop-buffer (&optional action)
+  "Get the current project's UTop buffer, starting it if needed.
+ACTION can be `restart' to replace it or `existing' to require a live session."
+  (require 'utop)
+  (let* ((source (current-buffer))
+         (default-directory (or (spacemacs//ocaml-dune-root t) default-directory))
+         (switch (spacemacs//ocaml-utop-switch-id))
+         (buffer (utop-buffer))
+         (live (and buffer (process-live-p (buffer-local-value 'utop-process buffer))))
+         (previous (and buffer (buffer-local-value 'default-directory buffer)))
+         (same (and previous (spacemacs//ocaml-same-directory-p default-directory previous)
+                    (equal switch (with-current-buffer buffer (spacemacs//ocaml-utop-switch-id))))))
+    (when (and buffer (not (with-current-buffer buffer (derived-mode-p 'utop-mode))))
+      (user-error "%s is not a UTop buffer" utop-buffer-name))
+    (when (and (eq action 'existing) (not live))
+      (user-error "No running UTop session"))
+    (when (and live (not same) (memq action '(nil existing)))
+      (user-error "UTop belongs to another project or switch (%s). Use SPC m s n to restart here"
+                  previous))
+    (when (or (eq action 'restart) (not live))
+      (setq buffer
+            (spacemacs//ocaml-utop-start
+             (cond
+              ((and (eq action 'restart) same) (buffer-local-value 'utop-command buffer))
+              ((equal utop-command "utop -emacs")
+               (concat (spacemacs//ocaml-tool "utop") " -emacs"))
+              (t utop-command))
+             switch)))
+    (unless (eq source buffer)
+      (with-current-buffer buffer
+        (setq spacemacs--ocaml-utop-source source)))
+    buffer))
+
+;;; UTop interaction and evaluation
+
+(defun spacemacs//ocaml-utop-switch (buffer)
+  "Select UTop BUFFER at the prompt, entering insert state when using Evil."
+  (pop-to-buffer buffer)
+  (goto-char (point-max))
+  (when (and (bound-and-true-p evil-local-mode) (not (eq evil-state 'emacs)))
+    (evil-insert-state)))
+
+(defun spacemacs/ocaml-start-or-switch-repl ()
+  "Start or switch to UTop for this project."
   (interactive)
-  (utop-eval-phrase)
-  (utop)
-  (evil-insert-state))
+  (spacemacs//ocaml-utop-switch
+   (spacemacs//ocaml-utop-buffer
+    (when (and (derived-mode-p 'utop-mode) (eq utop-state 'done)) 'restart))))
+
+(defun spacemacs/ocaml-utop-show ()
+  "Show UTop without leaving the source window."
+  (interactive)
+  (display-buffer (spacemacs//ocaml-utop-buffer)))
+
+(defun spacemacs/ocaml-utop-clear ()
+  "Clear the UTop transcript, keeping the current prompt and editable input."
+  (interactive)
+  (with-current-buffer (spacemacs//ocaml-utop-buffer 'existing)
+    (unless (eq utop-state 'edit)
+      (user-error "Wait for the UTop prompt before clearing output"))
+    (save-restriction
+      (widen)
+      (let ((utop-inhibit-check t)
+            (inhibit-read-only t)
+            (removed (- utop-prompt-min (point-min))))
+        (delete-region (point-min) utop-prompt-min)
+        (setq utop-prompt-min (point-min)
+              utop-prompt-max (- utop-prompt-max removed)
+              utop-input-prompt-max utop-prompt-max)))))
+
+(defun spacemacs/ocaml-utop-interrupt ()
+  "Interrupt the UTop evaluation for this project and switch."
+  (interactive)
+  (with-current-buffer (spacemacs//ocaml-utop-buffer 'existing)
+    (utop-interrupt)))
+
+(defun spacemacs/ocaml-utop-exit ()
+  "Exit the UTop session for this project and switch."
+  (interactive)
+  (with-current-buffer (spacemacs//ocaml-utop-buffer 'existing)
+    (utop-exit)))
+
+(defun spacemacs/ocaml-utop-kill ()
+  "Kill UTop only when it belongs to the current project and switch."
+  (interactive)
+  (with-current-buffer (spacemacs//ocaml-utop-buffer 'existing)
+    (utop-kill)))
+
+(defun spacemacs/ocaml-utop-switch-back ()
+  "Return to the source buffer that last used UTop."
+  (interactive)
+  (unless (buffer-live-p spacemacs--ocaml-utop-source)
+    (user-error "No live source buffer for this UTop session"))
+  (pop-to-buffer spacemacs--ocaml-utop-source))
+
+(defun spacemacs/ocaml-utop-restart ()
+  "Restart UTop for the current project."
+  (interactive)
+  (display-buffer (spacemacs//ocaml-utop-buffer 'restart)))
+
+(defun spacemacs/ocaml-utop-restart-and-go ()
+  "Restart UTop for the current project and switch to it."
+  (interactive)
+  (spacemacs//ocaml-utop-switch (spacemacs//ocaml-utop-buffer 'restart)))
+
+(defun spacemacs//ocaml-utop-send (start end &optional multi)
+  "Send START to END to UTop and return its buffer.
+Use MULTI for input containing multiple phrases."
+  (when (= start end)
+    (user-error "No OCaml code to send"))
+  (let ((buffer (spacemacs//ocaml-utop-buffer)))
+    (with-current-buffer buffer
+      ;; utop.el accepts one initial command while waiting for its first prompt.
+      (cond
+       ((eq utop-state 'edit)
+        (when (< utop-prompt-max (point-max))
+          (user-error "UTop has unsent input")))
+       ((not (and (eq utop-state 'wait) (zerop utop-command-number)
+                  (not utop-initial-command)))
+        (user-error "UTop is busy"))))
+    (display-buffer buffer)
+    (let ((utop-buffer-name buffer))
+      (utop-eval start end multi))
+    buffer))
+
+(defun spacemacs/utop-eval-phrase ()
+  "Send the current OCaml phrase to UTop."
+  (interactive)
+  (require 'utop)
+  (let ((phrase (save-excursion (funcall utop-discover-phrase))))
+    (unless phrase (user-error "No OCaml phrase at point"))
+    (prog1 (spacemacs//ocaml-utop-send (car phrase) (cadr phrase))
+      (when utop-skip-after-eval-phrase
+        (goto-char (nth 2 phrase))
+        (funcall utop-next-phrase-beginning)))))
+
+(defun spacemacs/utop-eval-phrase-and-go ()
+  "Send the current OCaml phrase and switch to UTop."
+  (interactive)
+  (spacemacs//ocaml-utop-switch (spacemacs/utop-eval-phrase)))
+
+(defun spacemacs/utop-eval-buffer ()
+  "Send the current buffer to UTop."
+  (interactive)
+  (spacemacs//ocaml-utop-send (point-min) (point-max) :multi))
 
 (defun spacemacs/utop-eval-buffer-and-go ()
-  "Send buffer to REPL and evaluate it and switch to the REPL in
-`insert state'"
+  "Send the current buffer and switch to UTop."
   (interactive)
-  (utop-eval-buffer)
-  (utop)
-  (evil-insert-state))
+  (spacemacs//ocaml-utop-switch (spacemacs/utop-eval-buffer)))
+
+(defun spacemacs/utop-eval-region (start end)
+  "Send the region from START to END to UTop."
+  (interactive "r")
+  (spacemacs//ocaml-utop-send start end :multi))
 
 (defun spacemacs/utop-eval-region-and-go (start end)
-  "Send region to REPL and evaluate it and switch to the REPL in
-`insert state'"
+  "Send the region from START to END and switch to UTop."
   (interactive "r")
-  (utop-eval-region start end)
-  (utop)
-  (evil-insert-state))
+  (spacemacs//ocaml-utop-switch (spacemacs/utop-eval-region start end)))

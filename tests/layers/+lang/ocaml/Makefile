@@ -1,6 +1,6 @@
 ## "make" runs offline unit tests without installing packages.
 ## "make func_tests OCAML_ELPA=/path/to/elpa/VERSION/BRANCH" also needs
-## Spacemacs base and OCaml packages there, and dune in the
+## Spacemacs base and OCaml packages there, and dune and utop in the
 ## current opam switch or on PATH.
 ## "make merlin_tests OCAML_ELPA=..." also checks completion and diagnostics
 ## with ocamlmerlin, dune, auto-completion and syntax-checking.
@@ -10,12 +10,15 @@ EMACS ?= emacs
 ROOT := ../../../..
 LAYER := $(ROOT)/layers/+lang/ocaml
 OCAML_CLIENT :=
+OCAML_TEST_SWITCH :=
 
 .PHONY: test unit_tests func_tests merlin_tests client_tests lsp_tests eglot_tests
 test: unit_tests
 client_tests: lsp_tests eglot_tests
 
 unit_tests: LOAD = $(ROOT)/core/core-jump.el $(LAYER)/config.el $(LAYER)/funcs.el $(wildcard *-utest.el)
+# Avoid querying a real opam installation in tests of switch-specific state.
+unit_tests: OCAML_TEST_SWITCH = ocaml-unit-test
 func_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el $(wildcard *-ftest.el)
 merlin_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el ocaml-merlin-itest.el
 merlin_tests: OCAML_CLIENT = merlin
@@ -37,7 +40,7 @@ unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	    case "$(OCAML_CLIENT)" in \
 	        merlin) tool=ocamlmerlin ;; \
 	        lsp|eglot) tool=ocamllsp ;; \
-	        *) tool=dune ;; \
+	        *) tool=utop ;; \
 	    esac; \
 	    if bin=$$(opam var bin --readonly 2>/dev/null) && \
 	       test -x "$$bin/$$tool" && test -x "$$bin/dune"; then \
@@ -48,7 +51,7 @@ unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	OCAML_TEST_CLIENT="$(OCAML_CLIENT)" \
 	XDG_CONFIG_HOME="$$runtime/.config" XDG_DATA_HOME="$$runtime/.local/share" \
 	XDG_STATE_HOME="$$runtime/.local/state" \
-	OPAMROOT="$$runtime/.opam" OPAMSWITCH="" SPACEMACSDIR="$$PWD" \
+	OPAMROOT="$$runtime/.opam" OPAMSWITCH="$(OCAML_TEST_SWITCH)" SPACEMACSDIR="$$PWD" \
 	$(EMACS) -Q --batch --eval '(progn \
 	  (setenv "DUNE_BUILD_DIR" nil) \
 	  (setq user-emacs-directory (file-name-as-directory (getenv "HOME")) \
