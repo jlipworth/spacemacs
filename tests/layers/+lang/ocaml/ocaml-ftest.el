@@ -59,7 +59,8 @@
 
 (ert-deftest ocaml-dune-directory-run-cannot-select-a-same-named-binary ()
   (let* ((root (ocaml-test--project))
-         (default-directory root))
+         (default-directory root)
+         (spacemacs--ocaml-dune-last-tests (make-hash-table :test #'equal)))
     (with-temp-file "dune" (insert "(test (name check))\n"))
     (with-temp-file "check.ml" (insert "let () = print_endline \"WRONG-TEST\"\n"))
     (make-directory "check")
@@ -67,7 +68,9 @@
     (with-temp-file "check/extra.ml" (insert "let () = failwith \"DIRECTORY-RAN\"\n"))
     (let ((default-directory (expand-file-name "check/" root)))
       (should (string-match-p "DIRECTORY-RAN"
-                              (ocaml-test--compile (spacemacs/ocaml-dune-test-directory) t))))))
+                              (ocaml-test--compile (spacemacs/ocaml-dune-test-directory) t))))
+    (should (string-match-p "DIRECTORY-RAN"
+                            (ocaml-test--compile (spacemacs/ocaml-dune-test-last) t)))))
 
 (ert-deftest ocaml-dune-sends-the-directory-spelling-used-on-disk ()
   (let* ((root (ocaml-test--project))
@@ -76,7 +79,11 @@
     (setq default-directory (expand-file-name "café tests/" root))
     (with-temp-file "check.ml" (insert "let () = print_endline \"REAL-RUN\"\n"))
     (should (string-match-p "REAL-RUN"
-                            (ocaml-test--compile (spacemacs/ocaml-dune-test-directory t))))))
+                            (ocaml-test--compile (spacemacs/ocaml-dune-test-directory t))))
+    (when (version<= "3.22" (string-trim (spacemacs//ocaml-dune-query "--version")))
+      (let ((buffer-file-name (expand-file-name "check.ml")))
+        (should (string-match-p "REAL-RUN"
+                                (ocaml-test--compile (spacemacs/ocaml-dune-test-current))))))))
 
 (ert-deftest ocaml-dune-visits-errors-in-quoted-paths-with-spaces ()
   (let* ((default-directory (ocaml-test--project))
@@ -95,6 +102,39 @@
           (should (file-equal-p buffer-file-name source))
           (should (= 2 (line-number-at-pos))))))
     (should (equal rules compilation-error-regexp-alist))))
+
+(ert-deftest ocaml-dune-test-current-select-and-repeat ()
+  (let* ((root (ocaml-test--project))
+         (default-directory root)
+         (spacemacs--ocaml-dune-last-tests (make-hash-table :test #'equal)))
+    (skip-unless (version<= "3.22" (string-trim
+                                    (spacemacs//ocaml-dune-query "--version"))))
+    (rename-file "test" "test cases")
+    (with-temp-file "test cases/dune" (insert "(tests (names check fail))\n"))
+    (with-temp-file "test cases/check.ml"
+      (insert "let () = print_endline \"CHECK-RAN\"\n"))
+    (with-temp-file "test cases/fail.ml" (insert "let () = failwith \"FAIL-RAN\"\n"))
+    (with-current-buffer (find-file-noselect "test cases/check.ml")
+      (should (string-match-p
+               "CHECK-RAN" (ocaml-test--compile (spacemacs/ocaml-dune-test-current)))))
+    (with-current-buffer (find-file-noselect "lib/demo.ml")
+      (ocaml-test--compile (spacemacs/ocaml-dune-build))
+      (should (string-match-p
+               "CHECK-RAN" (ocaml-test--compile (spacemacs/ocaml-dune-test-last))))
+      ;; An ordinary library source must not silently run the empty lib/ directory.
+      (ocaml-test--compile (spacemacs/ocaml-dune-test-current) t)
+      (should (string-match-p
+               "FAIL-RAN" (ocaml-test--compile (spacemacs/ocaml-dune-test) t))))
+    (with-current-buffer (find-file-noselect "test cases/dune")
+      (should (derived-mode-p 'dune-mode))
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt choices &rest _)
+                   (should (equal choices '("test cases/check" "test cases/fail")))
+                   "test cases/check")))
+        (should (string-match-p
+                 "CHECK-RAN" (ocaml-test--compile (spacemacs/ocaml-dune-test-current)))))
+      (should (string-match-p
+               "FAIL-RAN" (ocaml-test--compile (spacemacs/ocaml-dune-test-directory) t))))))
 
 (defmacro ocaml-test--with-utop (&rest body)
   "Run BODY in a Tuareg buffer, cleaning up its private UTop process."

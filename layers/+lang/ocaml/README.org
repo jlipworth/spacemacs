@@ -32,7 +32,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 - Inferred interface previews, inline type hints and Merlin refactoring
 - Navigation and selection of whole definitions with Tuareg or tree-sitter
 - Phrase, region and buffer evaluation in plain UTop or =dune utop=
-- Dune builds, test runs, executables and stanza templates
+- Dune builds, test runs, watch mode, executables and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
 
 * Install
@@ -381,7 +381,7 @@ quotes keep an argument together. Press ~SPC m c .~ to repeat the last run
 for this workspace and opam switch, even after building or changing files.
 
 In the compilation buffer, press ~RET~ on a diagnostic to visit its source
-or use =M-x next-error=.
+or use =M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
 
 | Key binding | Description                                 |
 |-------------+---------------------------------------------|
@@ -394,10 +394,24 @@ or use =M-x next-error=.
 | ~SPC m c X~ | Choose an executable and enter arguments    |
 | ~SPC m t a~ | Run all tests                               |
 | ~SPC m t d~ | Run tests under the current directory       |
+| ~SPC m t t~ | Test the current file, or choose from Dune  |
+| ~SPC m t s~ | Choose a test executable in the workspace   |
+| ~SPC m t l~ | Repeat the last test run in this switch     |
+| ~SPC m t w~ | Watch for changes and rerun tests           |
 | ~SPC m t p~ | Run tests and promote                       |
 | ~SPC m t P~ | Promote pending corrections                 |
 
-Workspace and directory runs use
+With Dune 3.22 or later, use ~SPC m t t~ in =test/check.ml= to run the
+test executable for that file. Dune also recognizes files with inline tests.
+The target is a file, so it can include several test cases. If Dune has no
+tests for the file it reports an error. From a library file use ~SPC m t s~
+to choose an enabled =(test)= or =(tests)= executable reported by
+=dune describe tests=. In a Dune buffer ~SPC m t t~ opens the same picker.
+
+After editing the library, press ~SPC m t l~ to rerun that selection, even
+after a build. Each workspace and opam switch remembers its own last file,
+executable, directory or full run. File, selected and repeated runs use
+=--force= so unchanged tests run again. Workspace and directory runs use
 Dune's usual cache, retrying failures and changed tests. Give either command
 a prefix argument to force a fresh run. Directory runs only cover that
 subtree, so running in =lib/= skips a sibling =test/= directory.

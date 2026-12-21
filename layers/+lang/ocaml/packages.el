@@ -65,6 +65,10 @@
         "c." 'spacemacs/ocaml-dune-rerun
         "ta" 'spacemacs/ocaml-dune-test
         "td" 'spacemacs/ocaml-dune-test-directory
+        "tl" 'spacemacs/ocaml-dune-test-last
+        "ts" 'spacemacs/ocaml-dune-test-select
+        "tt" 'spacemacs/ocaml-dune-test-current
+        "tw" 'spacemacs/ocaml-dune-test-watch
         "tP" 'dune-promote
         "tp" 'dune-runtest-and-promote))
     (spacemacs/declare-prefix-for-mode 'dune-mode "mi" "insert-form")
