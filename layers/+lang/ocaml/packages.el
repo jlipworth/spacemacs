@@ -58,6 +58,7 @@
       (spacemacs/declare-prefix-for-mode mode "mt" "test")
       (spacemacs/set-leader-keys-for-major-mode mode
         "cb" 'spacemacs/ocaml-dune-build
+        "ce" 'spacemacs/ocaml-dune-bench
         "cf" 'spacemacs/ocaml-dune-check-format
         "ci" 'spacemacs/ocaml-dune-index
         "cd" 'spacemacs/ocaml-dune-doc

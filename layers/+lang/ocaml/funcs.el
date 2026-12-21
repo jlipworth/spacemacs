@@ -1138,6 +1138,13 @@ This executes the binary directly with Dune, bypassing custom test actions."
         (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-promotion-finished nil t)))
     buffer))
 
+;;; Benchmarks
+
+(defun spacemacs/ocaml-dune-bench ()
+  "Run the workspace's user-defined @bench alias, even on repeated runs."
+  (interactive)
+  (spacemacs//ocaml-dune-run 'bench "build" "--force" "@bench"))
+
 ;;; Tuareg bytecode debugger
 
 (defvar-local spacemacs--ocaml-debug-owner nil
