@@ -21,33 +21,55 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
+;;; opam libraries, toolchain and buffer environments
+
+(defun spacemacs//ocaml-opam-query (&rest args)
+  "Return nonempty output of opam ARGS, or nil if the lookup failed."
+  ;; `process-lines' runs in a temporary buffer and loses buffer-local
+  ;; settings such as OPAMSWITCH. Query opam from the source buffer.
+  (when-let* ((opam (executable-find "opam" t)))
+    (let* (status
+           (output (with-output-to-string
+                     (setq status (apply #'process-file (file-local-name opam) nil
+                                         (list standard-output nil) nil args)))))
+      (when (eq status 0)
+        (setq output (string-trim-right output))
+        (unless (string-empty-p output) output)))))
+
+(defun spacemacs//ocaml-opam-path (variable)
+  "Get the absolute path of VARIABLE in the current buffer's opam switch."
+  (let ((path (or (spacemacs//ocaml-opam-query "var" variable "--readonly")
+                  ;; opam 1.x
+                  (and (equal variable "share")
+                       (spacemacs//ocaml-opam-query "config" "var" variable)))))
+    (and path (file-name-absolute-p path) path)))
+
+(defvar spacemacs--ocaml-opam-start-directory nil
+  "Directory for the initial switch lookup, or nil once it has run.")
+
+(defun spacemacs//ocaml-load-opam-libraries ()
+  "Load the initial switch's Emacs libraries once, before the first mode hooks."
+  (when spacemacs--ocaml-opam-start-directory
+    ;; A file's local switch must not add its own Lisp to the global
+    ;; load path. Use the startup directory and the global environment.
+    (let ((directory spacemacs--ocaml-opam-start-directory))
+      (setq spacemacs--ocaml-opam-start-directory nil)
+      (when (and (not (file-remote-p directory)) (file-directory-p directory))
+        (with-temp-buffer
+          (setq default-directory directory)
+          (spacemacs//init-ocaml-opam))))))
+
 (defun spacemacs//init-ocaml-opam ()
+  "Make the active switch's optional Emacs libraries available.
+The layer can also use packages installed by Spacemacs and tools on PATH."
   (if (executable-find "opam")
-        (let* ((share-dir-from-command (lambda (command)
-                (string-trim-right
-                 (with-output-to-string
-                   (with-current-buffer standard-output
-                                        (process-file shell-file-name nil
-                                        '(t nil)
-                                        nil
-                                        shell-command-switch
-                                        command))))))
-               (share-new (funcall share-dir-from-command "opam var share"))
-               (share (if (string= "" share-new)
-                          (funcall share-dir-from-command "opam config var share")
-                          share-new)))
-          (cond
-           ((string= "" share)
-            (spacemacs-buffer/warning "\"opam config var share\" and \"opam var share\" both output empty string."))
-           ((not (file-directory-p share))
-            (spacemacs-buffer/warning "opam share directory does not exist."))
-           (t (setq opam-share share
-                    opam-load-path
-                    (concat share "/emacs/site-lisp"))
-              (add-to-list 'load-path opam-load-path))))
-    (unless (executable-find "ocamlmerlin")
-      (spacemacs-buffer/warning (concat "Cannot find \"opam\" or \"merlin\" executable. "
-                                        "The ocaml layer won't work properly.")))))
+      (when-let* ((share (spacemacs//ocaml-opam-path "share"))
+                  (site-lisp (expand-file-name "emacs/site-lisp" share))
+                  ((file-directory-p site-lisp)))
+        (setq opam-share share opam-load-path site-lisp)
+        (add-to-list 'load-path site-lisp))
+    (when (and (eq ocaml-backend 'merlin) (not (executable-find "ocamlmerlin")))
+      (spacemacs-buffer/warning "Install ocamlmerlin or opam to use the Merlin backend."))))
 
 ;;; Project roots, backends and diagnostics
 
