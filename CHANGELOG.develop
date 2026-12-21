@@ -280,6 +280,7 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 - Added ~SPC m c n~ to initialize a Dune project in a new directory.
 - Added ~SPC m c d~ to build and open project documentation with Dune and
   odoc.
+- Added Tuareg bytecode debugging controls in source and debugger buffers.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
