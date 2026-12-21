@@ -267,6 +267,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 - Enabled ~TAB~ completion at the UTop prompt, with or without Company.
 - Added phrase navigation and selection with Tuareg and optional built-in
   tree-sitter support for navigation and UTop sends.
+- Added project file navigation, opam package listing, linting and dependency
+  preview with a separate confirmed installation command.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

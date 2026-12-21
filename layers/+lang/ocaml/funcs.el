@@ -197,6 +197,110 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
      ((executable-find program t) program)
      (t (user-error "Cannot find %s in the current opam switch or on PATH" program)))))
 
+;;; Package files and dependencies
+
+(defun spacemacs//ocaml-opam-files (directory)
+  "Return the opam package descriptions in DIRECTORY."
+  (seq-filter #'file-regular-p
+              (directory-files directory t "\\(?:\\`\\|\\.\\)opam\\'")))
+
+(defun spacemacs//ocaml-package-root ()
+  "Find the nearest package, stopping at a Dune project boundary."
+  (or (locate-dominating-file
+       default-directory
+       (lambda (dir)
+         (or (file-exists-p (expand-file-name "dune-project" dir))
+             (file-exists-p (expand-file-name "dune-workspace" dir))
+             (spacemacs//ocaml-opam-files dir))))
+      (user-error "No Dune project or opam package here")))
+
+(defun spacemacs/ocaml-find-package-file ()
+  "Visit the Dune project or an opam manifest, prompting if necessary."
+  (interactive)
+  (let* ((default-directory (spacemacs//ocaml-package-root))
+         (files (append (seq-filter #'file-regular-p '("dune-project" "dune-workspace"))
+                        (mapcar #'file-name-nondirectory
+                                (spacemacs//ocaml-opam-files default-directory))))
+         (file (if (cdr files) (completing-read "Package file: " files nil t nil nil (car files))
+                 (car files))))
+    (unless file (user-error "No project or package files here"))
+    (find-file file)))
+
+(defun spacemacs//ocaml-opam-confirm-switch ()
+  "Confirm and return the switch where dependencies would be installed."
+  (let ((switch (or (spacemacs//ocaml-opam-current-switch)
+                    (user-error "No active opam switch"))))
+    (unless (yes-or-no-p
+             (format "Install build and test dependencies from %s in switch %s? "
+                     default-directory switch))
+      (user-error "Installation cancelled"))
+    switch))
+
+(defun spacemacs//ocaml-opam-send-input (process input)
+  "Send INPUT to the opam PROCESS, respecting single-key prompts."
+  ;; On Unix, opam reads a terminal confirmation a character at a time.
+  ;; Giving it both the answer and comint's newline can lose the answer.
+  (if (and (not (memq system-type '(windows-nt cygwin)))
+           (process-tty-name process)
+           (member (downcase input) '("y" "n" "yes" "no"))
+           (save-excursion
+             (goto-char comint-last-input-start)
+             ;; The beginning of the comint input field is after the prompt.
+             (looking-back "\\[[Yy]/[Nn]\\] *" (pos-bol))))
+      (process-send-string process (substring (downcase input) 0 1))
+    (comint-simple-send process input)))
+
+(defun spacemacs//ocaml-opam-run (action)
+  "Run opam ACTION in this buffer's environment."
+  (when (file-remote-p default-directory)
+    (user-error "Use a local buffer to manage opam packages"))
+  (unless (executable-find "opam") (user-error "Cannot find opam on PATH"))
+  (let* (compile-command
+         (default-directory (if (eq action 'list) default-directory
+                              (spacemacs//ocaml-package-root)))
+         (compilation-buffer-name-function
+          (lambda (_mode)
+            (format "*opam %s: %s*" action (abbreviate-file-name default-directory)))))
+    (unless (or (eq action 'list) (spacemacs//ocaml-opam-files default-directory))
+      (user-error "Generate or add an .opam file in %s first" default-directory))
+    (pcase action
+      ('list (compile "opam list --installed --readonly"))
+      ('lint (compile "opam lint --readonly ."))
+      ((or 'plan 'install)
+       ;; opam declines confirmations when stdin isn't a terminal.
+       (let* ((process-connection-type t)
+              (install (eq action 'install))
+              (options (if install
+                           (concat "--confirm-level=ask --switch="
+                                   (shell-quote-argument (spacemacs//ocaml-opam-confirm-switch)))
+                         "--show-actions"))
+              (buffer (compile (concat "opam install . --deps-only --with-test " options)
+                               install)))
+         (when install
+           (with-current-buffer buffer
+             (setq-local comint-input-sender #'spacemacs//ocaml-opam-send-input)))
+         buffer)))))
+
+(defun spacemacs/ocaml-opam-list ()
+  "List packages installed in the current switch."
+  (interactive)
+  (spacemacs//ocaml-opam-run 'list))
+
+(defun spacemacs/ocaml-opam-lint ()
+  "Check the current project's opam package descriptions."
+  (interactive)
+  (spacemacs//ocaml-opam-run 'lint))
+
+(defun spacemacs/ocaml-opam-plan ()
+  "Show which build and test dependencies opam would install."
+  (interactive)
+  (spacemacs//ocaml-opam-run 'plan))
+
+(defun spacemacs/ocaml-opam-install-deps ()
+  "Ask before installing build and test dependencies in the selected switch."
+  (interactive)
+  (spacemacs//ocaml-opam-run 'install))
+
 ;;; Project roots, backends and diagnostics
 
 (defun spacemacs//ocaml-dune-project (directory)
