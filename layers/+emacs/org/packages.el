@@ -409,6 +409,14 @@
     (define-key global-map "\C-ca" 'org-agenda)
     (define-key global-map "\C-cc" 'org-capture)
     :config
+    ;; Defer heavy default `ol-*' link modules (e.g. `ol-gnus', `ol-eww',
+    ;; `ol-docview') and `oc-basic' citation activation until actually used.
+    (spacemacs//org-setup-lazy-link-modules)
+    (advice-add 'org-set-font-lock-defaults :around
+                #'spacemacs//org-defer-cite-processor-during-font-lock)
+    (advice-add 'org-cite-activate :around
+                #'spacemacs//org-cite-activate-lazy)
+
     ;; Activate evil insert state after these commands.
     (dolist (fn '(org-insert-drawer
                   org-insert-heading

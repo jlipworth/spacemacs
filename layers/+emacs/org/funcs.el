@@ -83,6 +83,115 @@ Will work on both org-mode and any mode that accepts plain html."
   (when org-inline-image-overlays
     (org-redisplay-inline-images)))
 
+(defconst spacemacs--org-lazy-link-modules
+  '((ol-doi     "doi"     nil
+                :follow org-link-doi-open :export org-link-doi-export)
+    (ol-w3m     "w3m"     (w3m-mode)
+                :store org-w3m-store-link)
+    (ol-bbdb    "bbdb"    (bbdb-mode)
+                :follow org-bbdb-open :export org-bbdb-export
+                :complete org-bbdb-complete-link
+                :insert-description org-bbdb-describe-link
+                :store org-bbdb-store-link)
+    (ol-bibtex  "bibtex"  (bibtex-mode)
+                :follow org-bibtex-open :store org-bibtex-store-link)
+    (ol-docview "docview" (doc-view-mode)
+                :follow org-docview-open :export org-docview-export
+                :store org-docview-store-link)
+    (ol-gnus    "gnus"    (gnus-group-mode gnus-summary-mode gnus-article-mode)
+                :follow org-gnus-open :store org-gnus-store-link)
+    (ol-info    "info"    (Info-mode)
+                :follow org-info-open :export org-info-export
+                :store org-info-store-link
+                :insert-description org-info-description-as-command)
+    (ol-irc     "irc"     (erc-mode)
+                :follow org-irc-visit :export org-irc-export
+                :store org-irc-store-link)
+    (ol-mhe     "mhe"     (mh-folder-mode mh-show-mode)
+                :follow org-mhe-open :store org-mhe-store-link)
+    (ol-rmail   "rmail"   (rmail-mode rmail-summary-mode)
+                :follow org-rmail-open :store org-rmail-store-link)
+    (ol-eww     "eww"     (eww-mode)
+                :follow org-eww-open :store org-eww-store-link))
+  "Default Org `ol-*' link modules registered lazily until first use.")
+
+(defun spacemacs//org-bibtex-lazy-file-search (str)
+  "Lazily load `ol-bibtex' for BibTeX file search STR."
+  (when (eq major-mode 'bibtex-mode)
+    (require 'ol-bibtex)
+    (org-execute-file-search-in-bibtex str)))
+
+(defun spacemacs//org-setup-lazy-link-modules ()
+  "Replace eager default `ol-*' entries in `org-modules' with lazy trampolines.
+Preserves link syntax, completion, follow, export, and `org-store-link'
+behavior without eagerly loading Gnus, EWW, DocView, BibTeX, etc. on the
+first `org-mode' buffer open."
+  (let ((registered nil)
+        (remaining (copy-sequence org-modules)))
+    (dolist (spec spacemacs--org-lazy-link-modules)
+      (pcase-let ((`(,mod ,type ,store-modes . ,props) spec))
+        (when (and (memq mod remaining)
+                   (not (featurep mod))
+                   (not (assoc type org-link-parameters)))
+          (setq remaining (delq mod remaining)
+                registered t)
+          (let ((plist nil)
+                (tail props))
+            (while tail
+              (let ((key (car tail))
+                    (fn (cadr tail)))
+                (setq tail (cddr tail))
+                (setq plist
+                      (plist-put
+                       plist key
+                       (pcase key
+                         (:store
+                          (lambda (&rest args)
+                            (when (memq major-mode store-modes)
+                              (require mod)
+                              (if (eq mod 'ol-w3m)
+                                  (funcall fn)
+                                (apply fn args)))))
+                         (:export
+                          (lambda (path desc backend &optional info)
+                            (require mod)
+                            (condition-case nil
+                                (funcall fn path desc backend info)
+                              (wrong-number-of-arguments
+                               (funcall fn path desc backend)))))
+                         (_
+                          (lambda (&rest args)
+                            (require mod)
+                            (apply fn args))))))))
+            (push (cons type plist) org-link-parameters))
+          (pcase mod
+            ('ol-eww (with-eval-after-load 'eww (require 'ol-eww)))
+            ('ol-w3m (with-eval-after-load 'w3m (require 'ol-w3m)))
+            ('ol-bbdb (with-eval-after-load 'bbdb (require 'ol-bbdb)))
+            ('ol-bibtex
+             (add-hook 'org-execute-file-search-functions
+                       #'spacemacs//org-bibtex-lazy-file-search))))))
+    (when registered
+      (setq org-modules remaining)
+      (org-link-make-regexps)
+      (when (featurep 'org-element)
+        (org-element-update-syntax)))))
+
+(defun spacemacs//org-defer-cite-processor-during-font-lock (orig-fn &rest args)
+  "Skip eager `org-cite-try-load-processor' inside `org-set-font-lock-defaults'."
+  (let ((org-cite-activate-processor nil))
+    (apply orig-fn args)))
+
+(defun spacemacs//org-cite-activate-lazy (orig-fn limit)
+  "Load `org-cite-activate-processor' only when a citation prefix matches."
+  (if (or (null org-cite-activate-processor)
+          (org-cite-get-processor org-cite-activate-processor))
+      (funcall orig-fn limit)
+    (when (save-excursion
+            (re-search-forward org-element-citation-prefix-re limit t))
+      (org-cite-try-load-processor org-cite-activate-processor)
+      (funcall orig-fn limit))))
+
 (defconst spacemacs--org-babel-lang-aliases
   '(("sh" . "shell")
     ("bash" . "shell")
