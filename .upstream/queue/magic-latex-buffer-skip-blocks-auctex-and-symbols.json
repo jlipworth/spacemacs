@@ -1,0 +1,34 @@
+{
+  "id": "magic-latex-buffer-skip-blocks-auctex-and-symbols",
+  "kind": "pr",
+  "targetRepo": "zk-phi/magic-latex-buffer",
+  "targetBase": "master",
+  "title": "Iterative ml/skip-blocks, AUCTeX hook compatibility, and remaining built-in symbol batching",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [
+    "magic-latex-buffer-matcher-and-overlay-cleanup"
+  ],
+  "source": {
+    "repo": "jlipworth/magic-latex-buffer",
+    "localPath": "~/Projects/magic-latex-buffer",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Make ml/skip-blocks iterative and bound block lookback",
+      "Strip AUCTeX extend-region hooks and preserve AUCTeX $ syntax",
+      "Batch remaining built-in symbol regexps and avoid per-match eval",
+      "Address gpt-6.3-astra review findings"
+    ],
+    "shas": [
+      "d54dd8d",
+      "1487bb5",
+      "8cf1f8c",
+      "3a169bb"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Remaining commits on jlipworth/magic-latex-buffer spacemacs-pin held back while #51 is open."
+}

@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-git-magit4-whitespace",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[git] Fix Magit 4 whitespace toggle",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[git] Fix Magit 4 whitespace toggle"
+    ],
+    "shas": [
+      "90328a841"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": null,
+  "notes": "Clean standalone 1-commit bugfix for Magit 4."
+}

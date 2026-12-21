@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-cc-lldb-dap-doc",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[c-c++] Document lldb-dap rename in LLDB adapter instructions",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[c-c++] Document lldb-dap rename in LLDB adapter instructions"
+    ],
+    "shas": [
+      "4e20529c6"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

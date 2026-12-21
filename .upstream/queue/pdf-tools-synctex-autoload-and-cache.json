@@ -1,0 +1,30 @@
+{
+  "id": "pdf-tools-synctex-autoload-and-cache",
+  "kind": "pr",
+  "targetRepo": "vedang/pdf-tools",
+  "targetBase": "master",
+  "title": "Autoload pdf-sync-forward-search and cache SyncTeX input filenames without persistent buffer",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [
+    "pdf-tools-cancel-prefetch-timer"
+  ],
+  "source": {
+    "repo": "jlipworth/pdf-tools",
+    "localPath": "~/Projects/pdf-tools",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "fix(pdf-sync): autoload pdf-sync-forward-search and handle deferred/indirect buffers",
+      "perf(pdf-sync): cache SyncTeX input filenames without persistent buffer"
+    ],
+    "shas": [
+      "65c1ca9",
+      "0c4ab76"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "2 remaining commits on jlipworth/pdf-tools spacemacs-pin held back while #379 is open."
+}

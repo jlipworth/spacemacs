@@ -1,0 +1,20 @@
+{
+  "id": "ess-issue-tracebug-eager-tramp",
+  "kind": "issue",
+  "targetRepo": "emacs-ess/ESS",
+  "targetBase": "master",
+  "title": "ess-tracebug.el loads tramp at runtime due to eval-and-compile (contradicting comment on line 99)",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/ESS",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "issue": 1348,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "FSF/ESS issue #1348; fork pinned in layers/+lang/ess/packages.el (also tracks existing ESS#490)."
+}

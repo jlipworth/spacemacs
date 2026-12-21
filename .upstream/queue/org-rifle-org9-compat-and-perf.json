@@ -1,0 +1,20 @@
+{
+  "id": "org-rifle-org9-compat-and-perf",
+  "kind": "pr",
+  "targetRepo": "alphapapa/org-rifle",
+  "targetBase": "master",
+  "title": "Fix Org 9.x timestamp/link compatibility and speed up fontification and search",
+  "status": "draft",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/org-rifle",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 88,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "Draft PR #88; pinned in layers/+emacs/org/packages.el."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "spacemacs-github-bug-template",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[github] Provide a selectable bug report template for startup and runtime issues",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[github] Provide a selectable bug report template for startup and runtime issues"
+    ],
+    "shas": [
+      "eb48e9932"
+    ]
+  },
+  "upstreamIssues": [
+    16949
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

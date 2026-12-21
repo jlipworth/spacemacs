@@ -1,0 +1,26 @@
+{
+  "id": "spacemacs-exwm-super-keys",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[exwm] Bind Super-Tab and directional window selection",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[exwm] Bind Super-Tab and directional window selection"
+    ],
+    "shas": [
+      "f4c42acb2"
+    ]
+  },
+  "upstreamIssues": [
+    16642
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Live X11 grabs remain unverified per upstream-triage-20261219.md."
+}

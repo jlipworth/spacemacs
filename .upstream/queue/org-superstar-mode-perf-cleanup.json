@@ -1,0 +1,20 @@
+{
+  "id": "org-superstar-mode-perf-cleanup",
+  "kind": "pr",
+  "targetRepo": "integral-dw/org-superstar-mode",
+  "targetBase": "master",
+  "title": "Avoid eager org-element/wid-edit loads, cache plain-list block checks, and skip redundant fontify/command hooks",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/org-superstar-mode",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 64,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "Pinned in layers/+spacemacs/spacemacs-org/packages.el."
+}

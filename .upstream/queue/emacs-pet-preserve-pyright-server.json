@@ -1,0 +1,20 @@
+{
+  "id": "emacs-pet-preserve-pyright-server",
+  "kind": "pr",
+  "targetRepo": "wyuenho/emacs-pet",
+  "targetBase": "main",
+  "title": "Preserve the selected Pyright language server",
+  "status": "open",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/emacs-pet",
+    "branch": "main",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 105,
+  "tracking": null,
+  "notes": "Open PR #105 companion to Spacemacs #17144."
+}

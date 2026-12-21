@@ -1,0 +1,20 @@
+{
+  "id": "helm-c-yasnippet-browse-without-prefix",
+  "kind": "pr",
+  "targetRepo": "emacs-jp/helm-c-yasnippet",
+  "targetBase": "master",
+  "title": "Allow snippet browsing without the preceding word prefix",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/helm-c-yasnippet",
+    "branch": "master",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 31,
+  "tracking": null,
+  "notes": "Open PR #31."
+}

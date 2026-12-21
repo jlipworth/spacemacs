@@ -1,0 +1,20 @@
+{
+  "id": "org-sticky-header-memoize-and-fixes",
+  "kind": "pr",
+  "targetRepo": "alphapapa/org-sticky-header",
+  "targetBase": "master",
+  "title": "Fix edge-case errors/Org 9.8 priorities and memoize header-line evaluation per window",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/org-sticky-header",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 29,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "Pinned in layers/+emacs/org/packages.el."
+}

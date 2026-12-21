@@ -1,0 +1,30 @@
+{
+  "id": "valign-issue-bugs-and-lifecycle",
+  "kind": "issue",
+  "targetRepo": "casouri/valign",
+  "targetBase": "master",
+  "title": "Bugs in valign-mode lifecycle, cursor-sensor handling, table.el error recovery, and org-block detection",
+  "status": "open",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/valign",
+    "localPath": "~/Projects/valign",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Fix valign--maybe-clean-advice and valign-mode teardown",
+      "Restrict table-re to table starts, guard cursor-sensor hook, and fix snapshot/indent edge cases",
+      "Reject src-block text properties and nested org-block faces in valign--align-p"
+    ],
+    "shas": [
+      "48bcb4c",
+      "883f849",
+      "a36ae32"
+    ]
+  },
+  "upstreamIssues": [],
+  "issue": 42,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "FSF/GNU ELPA package — submitted as issue #42 instead of PR. Retire jlipworth/valign fork pin once #42 and #43 land in GNU ELPA."
+}

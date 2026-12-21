@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-python-pyvenv-branch",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[python] Specify performace-improve branch for sunlin7/pyvenv recipe",
+  "status": "fork-only",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[python] Specify performace-improve branch for sunlin7/pyvenv recipe"
+    ],
+    "shas": [
+      "7139bfed9"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#60",
+  "notes": "Fork-specific recipe branch override until upstream pyvenv merges/changes."
+}

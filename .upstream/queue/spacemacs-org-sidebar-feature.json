@@ -1,0 +1,26 @@
+{
+  "id": "spacemacs-org-sidebar-feature",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[org] Add an optional heading tree with org-sidebar",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[org] Add an optional heading tree with org-sidebar"
+    ],
+    "shas": [
+      "04050c629"
+    ]
+  },
+  "upstreamIssues": [
+    16096
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ess-issue-in-keyword-font-lock",
+  "kind": "issue",
+  "targetRepo": "emacs-ess/ESS",
+  "targetBase": "master",
+  "title": "ess-r--find-fl-keyword runs unbounded ess-backward-up-list on 'in' inside %in%, comments, and strings",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/ESS",
+    "branch": "spacemacs-pin",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "issue": 1347,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "FSF/ESS issue #1347; fork pinned in layers/+lang/ess/packages.el (also tracks existing ESS#490)."
+}

@@ -1,0 +1,30 @@
+{
+  "id": "company-reftex-perf-improvements",
+  "kind": "pr",
+  "targetRepo": "TheBB/company-reftex",
+  "targetBase": "master",
+  "title": "Improve completion performance: bounded prefix lookback, configurable label rescan, and citation caching",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/company-reftex",
+    "localPath": "~/Projects/company-reftex",
+    "branch": "origin/spacemacs-pin",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Bound looking-back in company-reftex-prefix",
+      "Avoid unconditional reftex-parse-all on label completion",
+      "Cache citation candidates with file/buffer invalidation"
+    ],
+    "shas": [
+      "86851d0",
+      "835c2b8",
+      "8ddf78a"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 15,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Covers all 3 commits on jlipworth/company-reftex spacemacs-pin."
+}

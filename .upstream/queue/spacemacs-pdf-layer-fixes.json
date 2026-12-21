@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-pdf-layer-fixes",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[pdf] Fix shadowed annotation key, respect pdf-view-use-scaling, complete transient state",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[pdf] Fix shadowed annotation key, respect pdf-view-use-scaling, complete transient state"
+    ],
+    "shas": [
+      "3237d27ae"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

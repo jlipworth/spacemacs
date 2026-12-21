@@ -1,0 +1,20 @@
+{
+  "id": "org-rich-yank-defer-and-guard",
+  "kind": "pr",
+  "targetRepo": "unhammer/org-rich-yank",
+  "targetBase": "master",
+  "title": "Avoid eager org-download load and guard org-element calls on kill",
+  "status": "closed",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/org-rich-yank",
+    "branch": "master",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "pr": 26,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "PR #26 closed by maintainer on 2026-12-21 because PR description was too long/AI-generated. Maintainer invited picking the single most important fix and opening a small focused PR with short human-written text."
+}

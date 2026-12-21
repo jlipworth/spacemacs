@@ -1,0 +1,25 @@
+{
+  "id": "powerline-ns-retina-separators",
+  "kind": "pr",
+  "targetRepo": "milkypostman/powerline",
+  "targetBase": "master",
+  "title": "Add Retina separator support to NS frames",
+  "status": "fork-only",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/powerline",
+    "localPath": "~/Projects/powerline",
+    "branch": "codex/ns-retina-separators",
+    "subjects": [
+      "Add Retina separator support to NS frames"
+    ],
+    "shas": [
+      "32b417c"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#55",
+  "notes": "Upstream README explicitly states milkypostman/powerline is unmaintained (c477af0); kept in jlipworth/powerline fork pin."
+}
