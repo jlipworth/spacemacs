@@ -1,0 +1,27 @@
+{
+  "id": "markdown-mode-defer-requires",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Defer optional startup requires (color, rx, url-parse, url-util, edit-indirect)",
+  "status": "draft",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/defer-optional-requires",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Remove unused color require and load rx only at compile time",
+      "Lazy-load url-parse, url-util, and edit-indirect"
+    ],
+    "shas": [
+      "c6f5223",
+      "4c98186"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 967,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "2.99x faster cold .elc load (31.81 -> 10.62 ms, +25 -> +8 features). Promote from draft when ready."
+}

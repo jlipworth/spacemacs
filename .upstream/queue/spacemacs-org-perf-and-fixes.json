@@ -1,0 +1,41 @@
+{
+  "id": "spacemacs-org-perf-and-fixes",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[org] Defer optional packages/babel, fix hook leaks, and optimize Org layer",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[org] Defer org-download, org-habit, export backends, valign, and org-roam-ui",
+      "[org] Load org-babel languages lazily on demand",
+      "[spacemacs-org] Avoid double org post-config hooks, guard toc-org, and fix space-doc",
+      "[org] Fix hook leaks, valign/org-modern conflicts, keybinding bugs, and home agenda",
+      "[org] Deduplicate keybindings, remove dead code, enable lexical-binding, and sync README.org",
+      "[org,spacemacs-org] Fix Babel disabled-lang fallback, org-download file:// DND, toc-org heading check, and space-doc tag scan",
+      "[org] Lazily register default ol-* link modules and defer oc-basic",
+      "[org,spacemacs-defaults] Guard 0-image preview scan, skip goto-address in Org, clean company backends, and defer org-rich-yank/agenda transient state",
+      "[layers] Defer ox-pandoc and zetteldeft, and fix keyboard-layout, emoji, git, and CJK org hooks",
+      "[org] Fix fast-skip preview guard for startup (org-link-preview '(16)) refresh"
+    ],
+    "shas": [
+      "80e133db1",
+      "99729d17f",
+      "9c973055e",
+      "b3625aeb7",
+      "ab23639b8",
+      "7893c3d91",
+      "28f0a1199",
+      "0fc82badd",
+      "378583b4f",
+      "c9747a394"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "Split into small single-topic PRs (e.g., lazy babel, bugfixes, deferrals) before submitting upstream."
+}

@@ -1,0 +1,25 @@
+{
+  "id": "spacemacs-bootstrap-superword-evil-motions",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[spacemacs-bootstrap] Use Evil symbol motions in superword-mode",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[spacemacs-bootstrap] Use Evil symbol motions in superword-mode"
+    ],
+    "shas": [
+      "698d7a111"
+    ]
+  },
+  "upstreamIssues": [
+    13193
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

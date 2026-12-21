@@ -1,0 +1,33 @@
+{
+  "id": "gh-md-defer-and-leak-fix",
+  "targetRepo": "emacs-pe/gh-md.el",
+  "targetBase": "master",
+  "title": "Defer heavy requires and fix HTTP buffer leak in gh-md--callback",
+  "status": "needs-work",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/gh-md",
+    "localPath": "~/Projects/gh-md",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Defer loading shr, eww, json, and url-http",
+      "Fix HTTP buffer leak and error formatting in gh-md--callback",
+      "Omit nil lines in gh-md--generate-html",
+      "Allow nil in defcustom :type and :safe predicates",
+      "Add ERT unit test suite"
+    ],
+    "shas": [
+      "b3bfa33",
+      "fe87b91",
+      "15d3d19",
+      "9af8b71",
+      "59b64cc"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "Not pinned in Spacemacs (package is :defer t). Before submitting, fix Astra findings: Emacs 27-29 json-serialize multibyte HTTP error (keep lazy json-encode), url-http-end-of-headers=0 args-out-of-range in fe87b91, and Emacs 24.3 test compatibility."
+}

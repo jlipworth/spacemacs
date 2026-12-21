@@ -1,0 +1,41 @@
+{
+  "id": "spacemacs-python-repl-series",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[python] REPL shell discovery, send-line, macOS echo, IPython, and cells (7-PR series)",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[python] Discover the shell in the active Python environment",
+      "[python] Send a Python REPL line even when the mark is unset",
+      "[python] Wait for the selected Python shell before its first send",
+      "[python] Keep terminal echo out of Python REPL completion on macOS",
+      "[python] Offer a project IPython shell on demand",
+      "[python] Send multiline IPython input as a single cell",
+      "[python] Evaluate marked Python cells in the selected REPL"
+    ],
+    "shas": [
+      "a95a15394",
+      "fe9579e11",
+      "0d2d849f3",
+      "56a2d7d85",
+      "6073e4fd1",
+      "7382e6389",
+      "1bdfbe854"
+    ]
+  },
+  "upstreamIssues": [
+    9321,
+    14065,
+    16001,
+    11785,
+    15998
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Ordered 7-commit proposal series documented in .git/info/python-repl-8a014b68a/series.tsv; submit sequentially one commit per PR."
+}

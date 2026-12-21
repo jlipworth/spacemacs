@@ -35,6 +35,12 @@ merged Claude-coauthored commits before (`e70ef0aa4`, #17246).
 
 ## Workflow
 
+0. **Check WIP cap and queue state first** (`managing-upstream-queue` skill):
+   ```sh
+   python3 .upstream/queue.py status --repo syl20bnr/spacemacs
+   ```
+   Confirm an open slot is available under `.upstream/config.json` before
+   opening a new PR; otherwise leave the fix queued in `.upstream/queue/`.
 1. **Branch fresh from upstream develop in a separate worktree** (never from
    `working`, never from `master`), so only this fix rides along. Never switch
    branches in `~/.emacs.d` itself — it is the live Emacs checkout:
@@ -95,6 +101,10 @@ merged Claude-coauthored commits before (`e70ef0aa4`, #17246).
      --json baseRefName,headRefName,mergeable,files,additions,deletions
    ```
    Confirm base `develop`, head `jlipworth:…`, `MERGEABLE`, only intended files.
+9. **Update the upstream queue** (if tracked in `.upstream/queue/`):
+   ```sh
+   python3 .upstream/queue.py set <id> --status open --pr <N>
+   ```
 
 ## Common mistakes
 

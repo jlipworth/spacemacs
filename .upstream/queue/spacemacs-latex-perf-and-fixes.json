@@ -1,0 +1,27 @@
+{
+  "id": "spacemacs-latex-perf-and-fixes",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[latex] Short-circuit autofill/xetex lookup and fix LSP/evil-tex hooks",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[latex] Short-circuit latex//autofill below fill-column and walk envs incrementally",
+      "[latex] Only register company-auctex/company-math when not using LSP",
+      "[latex] Short-circuit xetex lookup, fix hook hygiene and evil-tex load order"
+    ],
+    "shas": [
+      "51e86c8f7",
+      "3901cb7bc",
+      "7ba6c6958"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": ""
+}

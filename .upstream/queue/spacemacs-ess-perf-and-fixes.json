@@ -1,0 +1,33 @@
+{
+  "id": "spacemacs-ess-perf-and-fixes",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[ess] Fix double-load, duplicate LSP checkers, xref, and keybinding hygiene",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[ess] Avoid recursive ess-site double-load and disable toolbar",
+      "[ess] Avoid duplicate flymake/flycheck/eldoc under LSP and use local-vars hook",
+      "[ess] Fix xref jump handler, ess-R-data-view bindings, and dead/obsolete code",
+      "[ess] Preserve which-key prefix labels and user-config help bindings",
+      "[ess] Disable ess-imenu-use-S, drop comment CAPFs under LSP, and support dir-local ess-r-backend",
+      "[ess] Clean up mode keybindings, golden-ratio, lexical-binding, and README.org"
+    ],
+    "shas": [
+      "2e36e9145",
+      "ed544926b",
+      "4f3b7dc79",
+      "f12ec4ae7",
+      "318ae1848",
+      "a94e7aee0"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "Split into focused PRs when submitting upstream."
+}

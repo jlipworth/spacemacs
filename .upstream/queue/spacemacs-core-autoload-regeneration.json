@@ -1,0 +1,29 @@
+{
+  "id": "spacemacs-core-autoload-regeneration",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[core] Make package-regenerate-autoloads survive malformed packages",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[core] Make package-regenerate-autoloads survive a broken package",
+      "[core] Continue autoload regeneration after malformed package descriptors",
+      "[core] Preserve unrelated files during autoload regeneration"
+    ],
+    "shas": [
+      "7f7cd81d5",
+      "1d8c4c816",
+      "fd8803746"
+    ]
+  },
+  "upstreamIssues": [
+    17182
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Verified recovery + preservation test; squash into 1 clean commit when submitting."
+}

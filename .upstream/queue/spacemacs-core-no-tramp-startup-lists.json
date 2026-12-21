@@ -1,0 +1,27 @@
+{
+  "id": "spacemacs-core-no-tramp-startup-lists",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[core] Avoid opening remote connections to render startup lists",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[core] Avoid opening remote connections to render startup lists",
+      "[core] Test startup list rendering with a remote home-relative project"
+    ],
+    "shas": [
+      "688ae6be7",
+      "b69c68a26"
+    ]
+  },
+  "upstreamIssues": [
+    17299
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Verified local fix + test; squash into 1 commit with CHANGELOG.develop entry when submitting."
+}

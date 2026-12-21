@@ -64,7 +64,9 @@ when the branch is stable.
    local commit message/diff — title similarity alone is not a match.
 7. **Report:** table of issue ↔ commit pairs (already fixed), then a short list
    of open issues plausibly fixable next, scoped per fork discipline in
-   CLAUDE.md (smallest upstreamable change only).
+   CLAUDE.md (smallest upstreamable change only). For verified fixes held back
+   due to WIP caps, enqueue them in `.upstream/queue/` via the
+   `managing-upstream-queue` skill (`python3 .upstream/queue.py add ...`).
 
 ## Common mistakes
 

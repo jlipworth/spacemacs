@@ -1,0 +1,10 @@
+{
+  "author": "jlipworth",
+  "defaultCap": 1,
+  "countDraftsTowardCap": true,
+  "caps": {
+    "syl20bnr/spacemacs": 2,
+    "jrblevin/markdown-mode": 1,
+    "emacs-ess/ESS": 2
+  }
+}

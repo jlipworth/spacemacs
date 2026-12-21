@@ -1,0 +1,28 @@
+{
+  "id": "spacemacs-defaults-stop-advising-kill-emacs",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[spacemacs-defaults] Stop advising the kill-emacs primitive",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[spacemacs-defaults] Stop advising the kill-emacs primitive",
+      "[spacemacs-defaults] Test persistent server close and explicit quit behavior"
+    ],
+    "shas": [
+      "a8ef2ab40",
+      "19b58db39"
+    ]
+  },
+  "upstreamIssues": [
+    17265,
+    17245
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Verified fix + test; also resolves native-comp kill-emacs trampoline issue #17245."
+}
