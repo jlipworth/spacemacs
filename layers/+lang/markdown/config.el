@@ -1,4 +1,4 @@
-;;; config.el --- Markdown Layer Configuration File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; config.el --- Markdown Layer Configuration File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -24,7 +24,8 @@
 ;; variables
 
 (defvar markdown-live-preview-engine 'eww
-  "Possibe values are `eww' (built-in browser) or `vmd' (installed with `npm').")
+  "Possible values are `eww' (built-in browser) or `vmd' (installed with `npm').")
 
-(defvar markdown--key-bindings-modes '(markdown-mode gfm-mode)
+(defvar markdown--key-bindings-modes
+  '(markdown-mode gfm-mode markdown-view-mode gfm-view-mode)
   "Modes using markdown key bindings.")

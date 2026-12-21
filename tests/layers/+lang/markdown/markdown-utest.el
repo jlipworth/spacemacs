@@ -29,6 +29,7 @@
                 (require 'cl-lib)
                 (require 'ert)
                 (require 'use-package)
+                (setq use-package-expand-minimally t)
                 ,form)
              (current-buffer)))
           (with-temp-buffer
@@ -157,6 +158,7 @@
       (defvar spacemacs-editing-style-hook nil)
       (defun spacemacs/declare-prefix-for-mode (&rest _))
       (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs/inherit-leader-keys-from-parent-mode (&rest _))
       (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
       (defun evil-define-key (&rest _))
       (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
@@ -224,6 +226,7 @@
       (defvar spacemacs-editing-style-hook nil)
       (defun spacemacs/declare-prefix-for-mode (&rest _))
       (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs/inherit-leader-keys-from-parent-mode (&rest _))
       (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
       (defun evil-define-key (&rest _))
       (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
@@ -240,6 +243,7 @@
       (defvar spacemacs-editing-style-hook nil)
       (defun spacemacs/declare-prefix-for-mode (&rest _))
       (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs/inherit-leader-keys-from-parent-mode (&rest _))
       (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
       (defun evil-define-key (&rest _))
       (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
@@ -322,6 +326,56 @@
         (should (string-match-p md-regex "page.mdx"))
         (should-not (string-match-p md-regex "notes.mkd.bak"))
         (should-not (string-match-p md-regex "foo.md.txt"))))))
+
+(ert-deftest markdown-leader-keymap-inheritance-and-mode-alist ()
+  (markdown-test--run-isolated
+   `(progn
+      (require 'bind-map)
+      (require 'which-key)
+      (require 'evil)
+      (defvar dotspacemacs-leader-key "SPC")
+      (defvar dotspacemacs-emacs-leader-key "M-m")
+      (defvar dotspacemacs-major-mode-leader-key ",")
+      (defvar dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar spacemacs-editing-style-hook nil)
+      (defun spacemacs//support-hjkl-navigation-p (&optional _s) t)
+      (load ,(expand-file-name "core/core-keybindings.el" markdown-test--repo-root) nil t)
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "layers/+lang/bibtex/packages.el"
+                               markdown-test--repo-root)
+            nil t)
+      ;; Simulate chrome adding gmail-message-client-mode before markdown-mode loads.
+      (add-to-list 'markdown--key-bindings-modes 'gmail-message-client-mode)
+      (let ((auto-mode-alist nil))
+        (markdown/init-markdown-mode)
+        ;; Only `.mdk' is added beyond markdown-mode's own autoloads.
+        (should (equal auto-mode-alist '(("\\.mdk\\'" . markdown-mode)))))
+      (markdown/init-gh-md)
+      (markdown/init-markdown-toc)
+      (bibtex/post-init-markdown-mode)
+      (require 'markdown-mode)
+      ;; Late user binding on `markdown-mode' must propagate automatically.
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "cg" 'grip-mode)
+      (dolist (mode '(markdown-mode gfm-mode markdown-view-mode
+                                    gfm-view-mode gmail-message-client-mode))
+        (let ((map (symbol-value (intern (format "spacemacs-%s-map" mode)))))
+          (should (eq (lookup-key map (kbd "f")) 'markdown-follow-thing-at-point))
+          (should (eq (lookup-key map (kbd "cr")) 'gh-md-render-buffer))
+          (should (eq (lookup-key map (kbd "it")) 'markdown-toc-generate-toc))
+          (should (eq (lookup-key map (kbd "ic")) 'org-ref-insert-link))
+          (should (eq (lookup-key map (kbd "cg")) 'grip-mode))
+          (should (assoc "c" (which-key--get-keymap-bindings map))))))))
+
+(ert-deftest markdown-layer-files-enable-lexical-binding ()
+  (dolist (file '("config.el" "funcs.el" "packages.el"))
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name file markdown-test--layer-dir))
+      (goto-char (point-min))
+      (should (re-search-forward "lexical-binding:[ \t]+t" (line-end-position) t)))))
 
 (provide 'markdown-utest)
 ;;; markdown-utest.el ends here

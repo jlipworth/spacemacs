@@ -1,4 +1,4 @@
-;;; packages.el --- Markdown Layer packages File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; packages.el --- Markdown Layer packages File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -53,9 +53,8 @@
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (dolist (mode markdown--key-bindings-modes)
-        (spacemacs/set-leader-keys-for-major-mode mode
-          "cr" 'gh-md-render-buffer)))))
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "cr" 'gh-md-render-buffer))))
 
 (defun markdown/post-init-valign ()
   (add-hook 'markdown-mode-hook #'spacemacs//markdown-maybe-enable-valign)
@@ -82,10 +81,7 @@
 
 (defun markdown/init-markdown-mode ()
   (use-package markdown-mode
-    :mode
-    (("\\.mkd\\'" . markdown-mode)
-     ("\\.mdk\\'" . markdown-mode)
-     ("\\.mdx\\'" . markdown-mode))
+    :mode ("\\.mdk\\'" . markdown-mode)
     :defer t
     :init
     ;; Make markdown-mode behave a bit more like org w.r.t. code blocks i.e.
@@ -96,7 +92,8 @@
     (advice-add 'markdown-fontify-code-block-natively
                 :around #'spacemacs//markdown-fontify-code-block-quiet)
 
-    ;; Declare prefixes and bind keys
+    ;; Declare prefixes and bind keys once on `markdown-mode', then inherit
+    ;; across derived and auxiliary markdown modes.
     (dolist (prefix '(("mc" . "markdown/command")
                       ("mh" . "markdown/header")
                       ("mi" . "markdown/insert")
@@ -104,11 +101,9 @@
                       ("mt" . "markdown/table")
                       ("mT" . "markdown/toggle")
                       ("mx" . "markdown/text")))
-      (dolist (mode markdown--key-bindings-modes)
-        (spacemacs/declare-prefix-for-mode
-          mode (car prefix) (cdr prefix))))
-    (dolist (mode markdown--key-bindings-modes)
-      (spacemacs/set-leader-keys-for-major-mode mode
+      (spacemacs/declare-prefix-for-mode
+        'markdown-mode (car prefix) (cdr prefix)))
+    (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
         ;; rebind this so terminal users can use it
         "'" 'markdown-edit-code-block
         "M-RET" 'markdown-insert-list-item
@@ -185,14 +180,16 @@
         "xs"  'markdown-insert-strike-through
         "xQ"  'markdown-blockquote-region
         "xP"  'markdown-pre-region
-        ;; Following and Jumping
-        "N"   'markdown-next-link
-        "f"   'markdown-follow-thing-at-point
-        "P"   'markdown-previous-link
-        "<RET>" 'markdown-do)
-      (when (eq 'eww markdown-live-preview-engine)
-        (spacemacs/set-leader-keys-for-major-mode mode
-          "cP" 'markdown-live-preview-mode)))
+      ;; Following and Jumping
+      "N"   'markdown-next-link
+      "f"   'markdown-follow-thing-at-point
+      "P"   'markdown-previous-link
+      "<RET>" 'markdown-do)
+    (when (eq 'eww markdown-live-preview-engine)
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "cP" 'markdown-live-preview-mode))
+    (dolist (mode (remq 'markdown-mode markdown--key-bindings-modes))
+      (spacemacs/inherit-leader-keys-from-parent-mode mode 'markdown-mode))
     ;; Header navigation in normal state movements
     (evil-define-key 'normal markdown-mode-map
       "gj" 'outline-forward-same-level
@@ -214,16 +211,14 @@
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (dolist (mode markdown--key-bindings-modes)
-        (spacemacs/set-leader-keys-for-major-mode mode
-          "it" 'markdown-toc-generate-toc
-          "p" 'markdown-toc-follow-link-at-point)))))
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "it" 'markdown-toc-generate-toc
+        "p" 'markdown-toc-follow-link-at-point))))
 
 (defun markdown/init-vmd-mode ()
   (use-package vmd-mode
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (dolist (mode markdown--key-bindings-modes)
-        (spacemacs/set-leader-keys-for-major-mode mode
-          "cP" 'vmd-mode)))))
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "cP" 'vmd-mode))))

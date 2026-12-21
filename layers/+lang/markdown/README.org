@@ -54,7 +54,7 @@ A live preview can be generated when one of these executables are in path:
 - =pandoc=
 - =markdown_py=
 
-A well-knowned =markdown= command is from [[https://daringfireball.net/projects/markdown/]].
+A well-known =markdown= command is from [[https://daringfireball.net/projects/markdown/]].
 Or follow =pandoc= installation instructions to install pandoc into path:
 [[https://pandoc.org/installing.html]]
 
@@ -64,8 +64,8 @@ Another choice is installing =Python-Markdown=:
   pip install --user Markdown
 #+END_SRC
 
-If your markdown executable is not in the list, please refer the document of
-=markdown-mode= for customizing the =markdown-command=.
+If your markdown executable is not in the list, please refer to the
+documentation of =markdown-mode= for customizing =markdown-command=.
 
 By default the built-in Emacs web browser is used to live preview a markdown
 buffer.
@@ -114,6 +114,7 @@ To generate a table of contents type on top of the buffer:
 | ~SPC m i f~ | insert footnote                                                   |
 | ~SPC m i w~ | insert wiki link                                                  |
 | ~SPC m i i~ | insert image                                                      |
+| ~SPC m i k~ | insert keybinding                                                 |
 | ~SPC m i t~ | insert Table of Contents (toc)                                    |
 | ~SPC m i T~ | insert general markdown table                                     |
 | ~SPC m x b~ | make region bold or insert bold                                   |
@@ -126,7 +127,7 @@ To generate a table of contents type on top of the buffer:
 | ~SPC m x Q~ | blockquote region                                                 |
 | ~SPC m x p~ | make region or insert pre                                         |
 | ~SPC m x P~ | pre region                                                        |
-| ~SPC m x s~ | make region striked through or insert strikethrough               |
+| ~SPC m x s~ | make region strikethrough or insert strikethrough                 |
 
 ** Element removal
 
@@ -159,11 +160,13 @@ To generate a table of contents type on top of the buffer:
 
 ** Following and Jumping
 
-| Key binding | Description               |
-|-------------+---------------------------|
-| ~SPC m o~   | follow thing at point     |
-| ~SPC m p~   | toc follow thing at point |
-| ~RET~       | jump (markdown-do)        |
+| Key binding   | Description               |
+|---------------+---------------------------|
+| ~SPC m f~     | follow thing at point     |
+| ~SPC m p~     | toc follow thing at point |
+| ~SPC m N~     | next link                 |
+| ~SPC m P~     | previous link             |
+| ~SPC m RET~   | jump (markdown-do)        |
 
 ** Indentation
 
@@ -196,12 +199,14 @@ To generate a table of contents type on top of the buffer:
 | ~SPC m c c~ | check refs                                                                           |
 | ~SPC m c n~ | cleanup list numbers                                                                 |
 | ~SPC m c r~ | render buffer                                                                        |
+| ~SPC m '~   | edit code block in an indirect buffer (~SPC m c~ / ~SPC m ,~ commit, ~SPC m a~ / ~SPC m k~ abort) |
 
 ** List editing
 
-| Key binding | Description      |
-|-------------+------------------|
-| ~SPC m l i~ | insert list item |
+| Key binding     | Description      |
+|-----------------+------------------|
+| ~SPC m l i~     | insert list item |
+| ~SPC m M-RET~   | insert list item |
 
 ** Movement
 
@@ -209,8 +214,6 @@ To generate a table of contents type on top of the buffer:
 |-------------+--------------------|
 | ~SPC m {~   | backward paragraph |
 | ~SPC m }~   | forward paragraph  |
-| ~SPC m N~   | next link          |
-| ~SPC m P~   | previous link      |
 
 ** Promotion, Demotion
 

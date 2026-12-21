@@ -1,4 +1,4 @@
-;;; funcs.el --- Markdown Layer Functions File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; funcs.el --- Markdown Layer Functions File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -65,7 +65,7 @@
       (backward-char 1))))
 
 (defun spacemacs//markdown-hjkl-promotion-demotion (style)
-  "Set promotion/demotion on 'hjkl' for the given editing STYLE."
+  "Set promotion/demotion on `hjkl' for the given editing STYLE."
   (let ((hjkl-p (spacemacs//support-hjkl-navigation-p style)))
     (dolist (s '(normal insert))
       (evil-define-key s markdown-mode-map
