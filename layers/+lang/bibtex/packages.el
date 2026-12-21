@@ -52,8 +52,11 @@
 
 (defun bibtex/post-init-markdown-mode ()
   (with-eval-after-load 'markdown-mode
-    (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
-      "ic" 'org-ref-insert-link)))
+    (if (fboundp 'spacemacs//markdown-set-default-leader-keys)
+        (spacemacs//markdown-set-default-leader-keys
+         "ic" 'org-ref-insert-link)
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "ic" 'org-ref-insert-link))))
 
 (defun bibtex/post-init-org ()
   (spacemacs/set-leader-keys-for-major-mode 'org-mode

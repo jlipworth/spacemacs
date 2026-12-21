@@ -22,10 +22,15 @@
             (prin1
              `(progn
                 (defvar load-hints nil)
-                (setq load-path ',load-path
+                (setq load-path (cons ,(expand-file-name "core" markdown-test--repo-root)
+                                      ',load-path)
                       user-emacs-directory ,(file-name-as-directory state)
                       temporary-file-directory ,(file-name-as-directory state)
+                      package-user-dir ,(expand-file-name "elpa" state)
+                      package-gnupghome-dir ,(expand-file-name "gnupg" state)
                       native-comp-jit-compilation nil)
+                (when (fboundp 'startup-redirect-eln-cache)
+                  (startup-redirect-eln-cache ,(expand-file-name "eln-cache" state)))
                 (require 'cl-lib)
                 (require 'ert)
                 (require 'use-package)
@@ -44,30 +49,54 @@
 (ert-deftest markdown-leader-bindings-deferred-until-markdown-mode-loads ()
   (markdown-test--run-isolated
    `(progn
-      (let ((bindings nil))
-        (defun spacemacs/set-leader-keys-for-major-mode (mode &rest pairs)
-          (push (cons mode pairs) bindings))
-        (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
-        (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
-        (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
-        (load ,(expand-file-name "layers/+lang/bibtex/packages.el"
-                                 markdown-test--repo-root)
-              nil t)
-        (markdown/init-gh-md)
-        (markdown/init-markdown-toc)
-        (markdown/init-vmd-mode)
-        (bibtex/post-init-markdown-mode)
-        ;; Nothing should call `spacemacs/set-leader-keys-for-major-mode' at startup.
-        (should-not bindings)
-        (should-not (featurep 'markdown-mode))
-        (should-not (featurep 'gh-md))
-        (should-not (featurep 'markdown-toc))
-        ;; Once `markdown-mode' loads, all deferred bindings register without
-        ;; eagerly loading gh-md or markdown-toc.
-        (require 'markdown-mode)
-        (should bindings)
-        (should-not (featurep 'gh-md))
-        (should-not (featurep 'markdown-toc))))))
+      (require 'bind-map)
+      (require 'which-key)
+      (require 'evil)
+      (defvar dotspacemacs-leader-key "SPC")
+      (defvar dotspacemacs-emacs-leader-key "M-m")
+      (defvar dotspacemacs-major-mode-leader-key ",")
+      (defvar dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar spacemacs-editing-style-hook nil)
+      (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
+      (load ,(expand-file-name "core/core-keybindings.el" markdown-test--repo-root) nil t)
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "layers/+lang/bibtex/packages.el"
+                               markdown-test--repo-root)
+            nil t)
+      (markdown/init-markdown-mode)
+      (markdown/init-gh-md)
+      (markdown/init-markdown-toc)
+      (markdown/init-vmd-mode)
+      (bibtex/post-init-markdown-mode)
+      ;; Nothing should eagerly create `spacemacs-markdown-mode-map' at startup.
+      (should-not (boundp 'spacemacs-markdown-mode-map))
+      (should-not (boundp 'spacemacs-gfm-mode-map))
+      (should-not (featurep 'markdown-mode))
+      (should-not (featurep 'gh-md))
+      (should-not (featurep 'markdown-toc))
+      ;; User binding registered before `markdown-mode' loads must survive,
+      ;; including a non-prefix command on a shorter prefix ("c") and full
+      ;; `markdown/init-markdown-mode' `:config'.
+      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+        "c" 'my-custom-c-cmd
+        "it" 'my-custom-toc
+        "ic" 'my-custom-cite)
+      (require 'markdown-mode)
+      (should (eq (lookup-key spacemacs-markdown-mode-map (kbd "c"))
+                  'my-custom-c-cmd))
+      (should (eq (lookup-key spacemacs-markdown-mode-map (kbd "it"))
+                  'my-custom-toc))
+      (should (eq (lookup-key spacemacs-markdown-mode-map (kbd "ic"))
+                  'my-custom-cite))
+      (should (eq (lookup-key spacemacs-markdown-mode-map (kbd "p"))
+                  'markdown-toc-follow-link-at-point))
+      (should (eq (lookup-key spacemacs-markdown-mode-map (kbd "f"))
+                  'markdown-follow-thing-at-point))
+      (should-not (featurep 'gh-md))
+      (should-not (featurep 'markdown-toc)))))
 
 (ert-deftest markdown-company-init-avoids-eval-and-double-gfm-hook ()
   (markdown-test--run-isolated
@@ -217,7 +246,27 @@
       (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "a"))
                   'edit-indirect-abort))
       (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "k"))
-                  'edit-indirect-abort)))))
+                  'edit-indirect-abort))))
+  ;; Explicit abort keys must retain precedence when leader collides with "a" or "k".
+  (markdown-test--run-isolated
+   `(progn
+      (require 'bind-map)
+      (require 'which-key)
+      (require 'evil)
+      (defvar dotspacemacs-leader-key "SPC")
+      (defvar dotspacemacs-emacs-leader-key "M-m")
+      (defvar dotspacemacs-major-mode-leader-key "a")
+      (defvar dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+      (load ,(expand-file-name "core/core-keybindings.el" markdown-test--repo-root) nil t)
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      (markdown/init-edit-indirect)
+      (require 'edit-indirect)
+      (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "a"))
+                  'edit-indirect-abort))
+      (should (eq (lookup-key spacemacs-edit-indirect--overlay-map (kbd "c"))
+                  'edit-indirect-commit)))))
 
 (ert-deftest markdown-fontify-code-blocks-natively-respects-user-config ()
   (markdown-test--run-isolated
@@ -280,10 +329,16 @@
       (let ((nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal)))
         (should (eq (lookup-key nmap (kbd "M-h")) 'markdown-promote))
         (should (eq (lookup-key nmap (kbd "M-l")) 'markdown-demote)))
+      ;; Custom user binding on M-h must survive Vim -> Emacs -> Vim.
+      (evil-define-key 'normal markdown-mode-map (kbd "M-h") 'my-custom-mh)
       (spacemacs//markdown-hjkl-promotion-demotion 'emacs)
       (let ((nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal)))
-        (should-not (lookup-key nmap (kbd "M-h")))
-        (should-not (lookup-key nmap (kbd "M-l")))))))
+        (should (eq (lookup-key nmap (kbd "M-h")) 'my-custom-mh))
+        (should-not (lookup-key nmap (kbd "M-l"))))
+      (spacemacs//markdown-hjkl-promotion-demotion 'vim)
+      (let ((nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal)))
+        (should (eq (lookup-key nmap (kbd "M-h")) 'my-custom-mh))
+        (should (eq (lookup-key nmap (kbd "M-l")) 'markdown-demote))))))
 
 (ert-deftest markdown-cross-layer-chrome-translate-and-auto-layer-fixes ()
   (markdown-test--run-isolated
@@ -351,8 +406,9 @@
       (add-to-list 'markdown--key-bindings-modes 'gmail-message-client-mode)
       (let ((auto-mode-alist nil))
         (markdown/init-markdown-mode)
-        ;; Only `.mdk' is added beyond markdown-mode's own autoloads.
-        (should (equal auto-mode-alist '(("\\.mdk\\'" . markdown-mode)))))
+        ;; Keep `.mdk' and `.mdx' (markdown-mode 2.7 lacked `.mdx' autoload).
+        (should (equal (sort (mapcar #'car auto-mode-alist) #'string<)
+                       '("\\.mdk\\'" "\\.mdx\\'"))))
       (markdown/init-gh-md)
       (markdown/init-markdown-toc)
       (bibtex/post-init-markdown-mode)
@@ -376,6 +432,101 @@
       (insert-file-contents (expand-file-name file markdown-test--layer-dir))
       (goto-char (point-min))
       (should (re-search-forward "lexical-binding:[ \t]+t" (line-end-position) t)))))
+
+(ert-deftest markdown-has-table-p-avoids-false-positives ()
+  (markdown-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      ;; Non-table markdown constructs must not trigger `valign'.
+      (dolist (text '("+ bullet item\n+ second item\n"
+                      "  + nested bullet\n"
+                      "```diff\n+added line\n-removed line\n```\n"
+                      "```diff\n--- a/file\n+++ b/file\n```\n"
+                      "```c\n++counter;\n```\n"
+                      "```sh\ncmd \\\n  | grep foo\n```\n"
+                      "```elixir\nx\n|> f()\n```\n"
+                      "```js\na\n|| b\n```\n"))
+        (with-temp-buffer
+          (insert text)
+          (should-not (spacemacs//markdown-has-table-p))))
+      ;; Non-markdown buffers must never activate valign via the helper.
+      (let ((valign-calls 0))
+        (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) t))
+                  ((symbol-function 'valign-mode) (lambda (&rest _) (cl-incf valign-calls))))
+          (with-temp-buffer
+            (text-mode)
+            (insert "| a | b |\n|---|---|\n")
+            (spacemacs//markdown-maybe-enable-valign)
+            (should (= valign-calls 0)))))
+      ;; Real pipe and table.el tables must trigger `valign'.
+      (dolist (text '("| a | b |\n|---|---|\n| 1 | 2 |\n"
+                      "  | a | b |\n  |---|---|\n"
+                      "| | |\n|---|---|\n"
+                      "+---+---+\n| a | b |\n+---+---+\n"
+                      "┌───┬───┐\n│ a │ b │\n└───┴───┘\n"))
+        (with-temp-buffer
+          (insert text)
+          (should (spacemacs//markdown-has-table-p)))))))
+
+(ert-deftest markdown-quiet-code-fontify-silences-messages-and-runs-after-hook ()
+  (markdown-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (require 'markdown-mode)
+      (require 'cc-mode)
+      (setq markdown-fontify-code-blocks-natively t
+            c-noise-macro-names '("MY_EXPORT"))
+      (let ((sample "# T\n\n```c\nMY_EXPORT int foo(void) { return 0; }\n```\n\n```sh\n#!/bin/bash\necho hi\n```\n")
+            faces-plain faces-advised
+            (hook-count 0))
+        (with-temp-buffer
+          (insert sample)
+          (markdown-mode)
+          (font-lock-ensure)
+          (setq faces-plain
+                (cl-loop for p from (point-min) to (1- (point-max))
+                         collect (get-text-property p 'face))))
+        (dolist (b (buffer-list))
+          (when (string-prefix-p " *markdown-code-fontification:" (buffer-name b))
+            (kill-buffer b)))
+        (advice-add 'markdown-fontify-code-block-natively
+                    :around #'spacemacs//markdown-fontify-code-block-quiet)
+        (add-hook 'prog-mode-hook (lambda () (cl-incf hook-count)))
+        (with-current-buffer "*Messages*"
+          (let ((inhibit-read-only t)) (erase-buffer)))
+        (with-temp-buffer
+          (insert sample)
+          (markdown-mode)
+          (font-lock-ensure)
+          (setq faces-advised
+                (cl-loop for p from (point-min) to (1- (point-max))
+                         collect (get-text-property p 'face))))
+        (should (= hook-count 0))
+        (should (equal faces-plain faces-advised))
+        (should (equal "" (with-current-buffer "*Messages*" (buffer-string))))))))
+
+(ert-deftest markdown-header-nav-and-view-mode-quit-bindings ()
+  (markdown-test--run-isolated
+   `(progn
+      (require 'evil)
+      (require 'markdown-mode)
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar spacemacs-editing-style-hook nil)
+      (defun spacemacs/declare-prefix-for-mode (&rest _))
+      (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+      (defun spacemacs/inherit-leader-keys-from-parent-mode (&rest _))
+      (defun spacemacs//support-hjkl-navigation-p (&optional _s) nil)
+      (load ,(expand-file-name "config.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" markdown-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" markdown-test--layer-dir) nil t)
+      (markdown/init-markdown-mode)
+      (let ((md-nmap (evil-get-auxiliary-keymap markdown-mode-map 'normal))
+            (view-nmap (evil-get-auxiliary-keymap markdown-view-mode-map 'normal)))
+        (should (eq (lookup-key md-nmap "gj") 'markdown-forward-same-level))
+        (should (eq (lookup-key md-nmap "gk") 'markdown-backward-same-level))
+        (should (eq (lookup-key md-nmap "gh") 'markdown-up-heading))
+        (should (eq (lookup-key md-nmap "gl") 'markdown-next-visible-heading))
+        (should (eq (lookup-key view-nmap "q") 'kill-current-buffer))))))
 
 (provide 'markdown-utest)
 ;;; markdown-utest.el ends here

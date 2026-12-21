@@ -29,11 +29,13 @@
     (save-restriction
       (widen)
       (goto-char (point-min))
-      (re-search-forward "^[ \t]*[|+┌]" nil t))))
+      (re-search-forward
+       "^[ \t]*\\(?:|[^|\n]+|\\|\\+-+[-+]*\\+\\|┌[─┬┐]\\)" nil t))))
 
 (defun spacemacs//markdown-maybe-enable-valign (&rest _)
-  "Enable `valign-mode' in graphical buffers once a table is present."
+  "Enable `valign-mode' in graphical Markdown buffers once a table is present."
   (when (and (display-graphic-p)
+             (derived-mode-p 'markdown-mode)
              (not (local-variable-p 'valign-mode)))
     (if (spacemacs//markdown-has-table-p)
         (progn
@@ -44,13 +46,43 @@
 (defun spacemacs//markdown-fontify-code-block-quiet (orig-fn &rest args)
   "Suppress mode hooks and messages in hidden code-block fontification buffers."
   (let ((inhibit-message t)
+        (message-log-max nil)
         (orig-run-mode-hooks (symbol-function 'run-mode-hooks)))
     (cl-letf (((symbol-function 'run-mode-hooks)
                (lambda (&rest hooks)
-                 (unless (string-prefix-p " *markdown-code-fontification:"
-                                          (buffer-name))
+                 (if (string-prefix-p " *markdown-code-fontification:"
+                                      (buffer-name))
+                     ;; Preserve non-hook mode setup (`parse-sexp-lookup-properties'
+                     ;; and `:after-hook' forms such as cc-mode macro regexps)
+                     ;; while skipping user mode hooks and `after-change-major-mode-hook'.
+                     (unless delay-mode-hooks
+                       (when (and (bound-and-true-p syntax-propertize-function)
+                                  (not (local-variable-p 'parse-sexp-lookup-properties)))
+                         (setq-local parse-sexp-lookup-properties t))
+                       (setq delayed-mode-hooks nil)
+                       (dolist (fun (prog1 (nreverse delayed-after-hook-functions)
+                                      (setq delayed-after-hook-functions nil)))
+                         (funcall fun)))
                    (apply orig-run-mode-hooks hooks)))))
       (apply orig-fn args))))
+
+(defun spacemacs//markdown-set-default-leader-keys (&rest bindings)
+  "Bind KEY DEF pairs from BINDINGS on `markdown-mode' if not already bound.
+Preserves user leader bindings (including non-prefix commands on shorter
+prefixes) configured before `markdown-mode' loads."
+  (when (and (fboundp 'spacemacs//init-leader-mode-map)
+             (spacemacs//init-leader-mode-map 'markdown-mode
+                                              'spacemacs-markdown-mode-map))
+    (let ((map spacemacs-markdown-mode-map))
+      (while bindings
+        (let* ((key (pop bindings))
+               (def (pop bindings))
+               (kseq (kbd key))
+               (existing (lookup-key map kseq)))
+          (when (or (null existing)
+                    (and (numberp existing)
+                         (null (lookup-key map (substring kseq 0 existing)))))
+            (define-key map kseq def)))))))
 
 ;; Insert key for markdown a la C-h k
 ;; Based on SE https://emacs.stackexchange.com/a/2208
@@ -66,10 +98,21 @@
 
 (defun spacemacs//markdown-hjkl-promotion-demotion (style)
   "Set promotion/demotion on `hjkl' for the given editing STYLE."
-  (let ((hjkl-p (spacemacs//support-hjkl-navigation-p style)))
+  (let ((hjkl-p (spacemacs//support-hjkl-navigation-p style))
+        (bindings '(("M-h" . markdown-promote)
+                    ("M-j" . markdown-move-down)
+                    ("M-k" . markdown-move-up)
+                    ("M-l" . markdown-demote))))
     (dolist (s '(normal insert))
-      (evil-define-key s markdown-mode-map
-        (kbd "M-h") (when hjkl-p 'markdown-promote)
-        (kbd "M-j") (when hjkl-p 'markdown-move-down)
-        (kbd "M-k") (when hjkl-p 'markdown-move-up)
-        (kbd "M-l") (when hjkl-p 'markdown-demote)))))
+      (let ((aux (when (fboundp 'evil-get-auxiliary-keymap)
+                   (evil-get-auxiliary-keymap markdown-mode-map s))))
+        (if hjkl-p
+            (dolist (pair bindings)
+              (let ((kseq (kbd (car pair))))
+                (when (or (null aux) (null (lookup-key aux kseq)))
+                  (evil-define-key s markdown-mode-map kseq (cdr pair)))))
+          (when aux
+            (dolist (pair bindings)
+              (when (eq (lookup-key aux (kbd (car pair))) (cdr pair))
+                (evil-define-key s markdown-mode-map
+                  (kbd (car pair)) nil)))))))))
