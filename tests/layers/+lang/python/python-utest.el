@@ -298,6 +298,26 @@
             (should-not (local-variable-p 'python-shell-interpreter))
             (should-not (local-variable-p 'python-shell-interpreter-args))))))))
 
+(ert-deftest python-shell-send-with-output-accepts-an-unmarked-line ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (with-temp-buffer
+        (insert "%pwd\nif True:\n    print(42)")
+        (goto-char (point-min))
+        (let ((transient-mark-mode t) sent)
+          (cl-letf (((symbol-function 'python-shell-get-process-or-error)
+                     (lambda (&rest _) 'shell))
+                    ((symbol-function 'comint-send-string)
+                     (lambda (proc text) (should (eq proc 'shell)) (push text sent))))
+            (should-not (mark t))
+            (call-interactively #'spacemacs/python-shell-send-with-output)
+            (should (equal (pop sent) "%pwd\n"))
+            (forward-line 1)
+            (push-mark (point-max) nil t)
+            (call-interactively #'spacemacs/python-shell-send-with-output)
+            (should (equal (pop sent) "if True:\n    print(42)\n\n"))))))))
+
 (ert-deftest python-sort-imports-runs-locally-before-formatters ()
   (python-test--run-isolated
    `(progn
