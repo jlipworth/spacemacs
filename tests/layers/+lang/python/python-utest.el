@@ -533,6 +533,34 @@
             (should (equal (json-parse-string (match-string 1 code))
                            (string-trim-right (buffer-string))))))))))
 
+(ert-deftest python-code-cells-respects-the-selected-shell-and-custom-evaluators ()
+  (python-test--run-isolated
+   '(progn
+      (require 'python)
+      (defvar code-cells-mode t)
+      (defvar code-cells-eval-region-commands
+        '((jupyter-repl-interaction-mode . jupyter-eval-region)
+          (python-mode . python-shell-send-region)
+          (python-ts-mode . my-evaluator)))
+      (with-temp-buffer
+        (let ((python-base-mode-hook nil) (python-mode-hook nil)) (python-mode))
+        (spacemacs//python-setup-code-cells)
+        (should (eq (caar code-cells-eval-region-commands) 'jupyter-repl-interaction-mode))
+        (should (eq (alist-get 'python-ts-mode code-cells-eval-region-commands) 'my-evaluator))
+        (let ((argv '("ipython3" "--simple-prompt"))
+              (send (alist-get 'python-mode code-cells-eval-region-commands)))
+          (cl-letf (((symbol-function 'python-shell-get-process) (lambda () 'shell))
+                    ((symbol-function 'process-command) (lambda (_) argv))
+                    ((symbol-function 'spacemacs/python-shell-send-region)
+                     (lambda (&rest args) (cons 'python args)))
+                    ((symbol-function 'spacemacs/python-shell-send-with-output)
+                     (lambda (&rest args) (cons 'ipython args))))
+            (should (equal (funcall send 1 2) '(ipython 1 2)))
+            (setq argv '("python3" "-i"))
+            (should (equal (funcall send 3 4) '(python 3 4))))))
+      (should (eq (alist-get 'python-mode code-cells-eval-region-commands)
+                  'python-shell-send-region)))))
+
 (ert-deftest python-sort-imports-runs-locally-before-formatters ()
   (python-test--run-isolated
    `(progn

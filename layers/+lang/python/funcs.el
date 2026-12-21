@@ -165,6 +165,24 @@
                                (min (point-max) 5000) t)
         (code-cells-mode 1)))))
 
+(defun spacemacs//python-eval-cell (start end)
+  "Send the cell from START to END using the running shell's syntax."
+  (if-let* ((proc (python-shell-get-process))
+            ((spacemacs//python-ipython-command-p (process-command proc))))
+      (spacemacs/python-shell-send-with-output start end)
+    (spacemacs/python-shell-send-region start end)))
+
+(defun spacemacs//python-setup-code-cells ()
+  "Keep code-cells' evaluator order and any custom or Jupyter handlers."
+  (when (and code-cells-mode (derived-mode-p 'python-base-mode))
+    (setq-local code-cells-eval-region-commands
+                (mapcar (lambda (entry)
+                          (if (and (memq (car entry) '(python-mode python-ts-mode))
+                                   (eq (cdr entry) #'python-shell-send-region))
+                              (cons (car entry) #'spacemacs//python-eval-cell)
+                            entry))
+                        code-cells-eval-region-commands))))
+
 ;; from http://pedrokroger.net/2010/07/configuring-emacs-as-a-python-ide-2/
 (defun spacemacs/python-annotate-pdb ()
   "Highlight break point lines."
