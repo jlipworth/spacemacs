@@ -6,6 +6,7 @@
 (ert-deftest ocaml-dune-project-keys-work-in-source-and-dune-buffers ()
   (dolist (map (list spacemacs-tuareg-mode-map spacemacs-dune-mode-map))
     (dolist (entry '(("c." . spacemacs/ocaml-dune-rerun)
+                     ("cn" . spacemacs/ocaml-dune-new)
                      ("cx" . spacemacs/ocaml-dune-exec)
                      ("cX" . spacemacs/ocaml-dune-exec-target)))
       (should (eq (lookup-key map (kbd (car entry))) (cdr entry))))))
@@ -55,3 +56,17 @@
       (should (string-search "42 done"
                              (ocaml-test--compile
                               (spacemacs/ocaml-dune-exec-target "./bin/main.bc.exe" "done")))))))
+
+(ert-deftest ocaml-dune-creates-fresh-project ()
+  (skip-unless (eq 0 (process-file "dune" nil nil nil "init" "project" "--help=plain")))
+  (let* ((parent (make-temp-file "new projects " t))
+         (dir (expand-file-name "hello" parent))
+         (project (expand-file-name "dune-project" dir)))
+    (save-window-excursion
+      (unwind-protect
+          (progn
+            (spacemacs/ocaml-dune-new dir)
+            (should (file-equal-p buffer-file-name project))
+            (should (file-exists-p "bin/main.ml"))
+            (should-error (spacemacs/ocaml-dune-new dir) :type 'user-error))
+        (when-let* ((buffer (get-file-buffer project))) (kill-buffer buffer))))))

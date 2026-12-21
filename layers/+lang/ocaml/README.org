@@ -367,7 +367,13 @@ those packages in the matching session.
 
 ** Dune
 
-From OCaml source or Dune files, run commands in a workspace containing
+To start a project, press ~SPC m c n~ or run =M-x spacemacs/ocaml-dune-new=.
+Choose a new local directory such as =~/code/hello= in an existing parent.
+Dune creates a library, executable and test, then Emacs visits =dune-project=.
+Use ~SPC u SPC m c n~ to omit the executable. The command leaves existing
+directories alone and does not install packages.
+
+From OCaml source or Dune files, run the other commands in a workspace containing
 =dune-project= or =dune-workspace=. They run at the workspace root and use
 =opam exec= when Dune is installed in the active switch. Otherwise, the layer
 looks for =dune= on =PATH=. Set =dune-command= to use a custom command.
@@ -390,6 +396,7 @@ or use =M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
 | ~SPC m c c~ | Compile with an editable command            |
 | ~SPC m c f~ | Check formatting with =dune build @fmt=     |
 | ~SPC m c i~ | Build the project index with =@ocaml-index= |
+| ~SPC m c n~ | Create a new Dune project                   |
 | ~SPC m c x~ | Enter an executable and its arguments       |
 | ~SPC m c X~ | Choose an executable and enter arguments    |
 | ~SPC m t a~ | Run all tests                               |
