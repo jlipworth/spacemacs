@@ -302,6 +302,30 @@ when opam asks whether to proceed.
 | ~SPC m p i~ | Install build and test dependencies          |
 
 ** Debugging bytecode
+For a small example, create a =dune-project= file containing =(lang dune 3.0)=
+and a =bin/= directory. Put =(executable (name demo) (modes byte exe))=
+in =bin/dune= and save this program in =bin/demo.ml=.
+
+#+BEGIN_SRC ocaml
+  let twice n = n * 2
+  let () =
+    let answer = twice 21 in
+    Printf.printf "%d\n" answer
+#+END_SRC
+
+1. Put point on =Printf= and press ~SPC u SPC m d D~. Select =./bin/demo.bc=
+   and leave the program arguments empty. The prefix sets a breakpoint
+   at point after a successful build.
+2. Press ~SPC m d c~ to run to the breakpoint. In the source buffer, put
+   point on =answer= and press ~SPC m d p~ to see ~answer: int = 42~.
+3. Use ~SPC m d r~ to rewind, or ~SPC m d q~ to quit before rebuilding.
+
+Without the prefix, ~SPC m d D~ builds and starts the debugger from either
+an OCaml or a Dune buffer. It uses =dune describe workspace= to look up
+bytecode modules and runs the program from the workspace root. Use double
+quotes around arguments containing spaces. If a build fails, visit its
+diagnostics in the compilation buffer and run ~SPC m d D~ again.
+
 For a standalone file, build with =ocamlc -g -o demo.byte demo.ml=, then
 press ~SPC m d d~ in the source and choose =demo.byte=. Use =ocamldebug=
 from the compiler's switch. It only supports bytecode. Tuareg names a
@@ -311,6 +335,7 @@ program with the same filename.
 | Key binding | Start a session                              |
 |-------------+----------------------------------------------|
 | ~SPC m d d~ | Debug a bytecode file from an OCaml buffer   |
+| ~SPC m d D~ | Build and debug a Dune bytecode target       |
 
 Once the debugger loads, these keys work in source and debugger buffers.
 Tuareg directs source commands to its current debugger. The layer checks

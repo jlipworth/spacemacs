@@ -1173,6 +1173,123 @@ This executes the binary directly with Dune, bypassing custom test actions."
     (setq-local exec-path path process-environment env
                 spacemacs--ocaml-debug-owner owner)))
 
+(defvar-local spacemacs--ocaml-debug-modules nil
+  "Source files and their linked OCaml names for this Dune debugger.")
+
+(defun spacemacs//ocaml-dune-debug-symbols (workspace target)
+  "Collect bytecode include directories and source names for TARGET in WORKSPACE."
+  (let ((context (assoc "build_context" workspace))
+        (libs (make-hash-table :test #'equal))
+        pending includes modules)
+    (dolist (entry workspace)
+      (pcase (car entry)
+        ("library"
+         (puthash (cadr (assoc "uid" (cadr entry))) (cadr entry) libs))
+        ("executables"
+         (when (member target (spacemacs//ocaml-dune-executables "bc" (list context entry)))
+           (push (cadr entry) pending)))))
+    ;; Only visit the executable's own dependencies. Another executable in
+    ;; this workspace can have an identically named module.
+    (while pending
+      (let ((fields (pop pending)))
+        (dolist (uid (cadr (assoc "requires" fields)))
+          (when-let* ((lib (gethash uid libs)))
+            (remhash uid libs)
+            (push lib pending)))
+        (dolist (dir (cadr (assoc "include_dirs" fields)))
+          (push dir includes))
+        (dolist (module (cadr (assoc "modules" fields)))
+          (when-let* ((impl (car (cadr (assoc "impl" module))))
+                      (cmt (car (cadr (assoc "cmt" module)))))
+            (push (cons (file-relative-name impl (cadr context))
+                        (file-name-base cmt))
+                  modules)))))
+    (cons includes modules)))
+
+(defun spacemacs//ocaml-dune-debug-launch (owner target args)
+  "Launch built TARGET with ARGS under the verified workspace and switch OWNER."
+  (let* ((root (car owner))
+         (default-directory root)
+         (workspace (spacemacs//ocaml-dune-describe "workspace"))
+         (context (cadr (assoc "build_context" workspace)))
+         (exe (and context (expand-file-name target context)))
+         (symbols (spacemacs//ocaml-dune-debug-symbols workspace target))
+         (command (split-string-and-unquote
+                   (if (equal ocamldebug-command-name "ocamldebug")
+                       (spacemacs//ocaml-tool "ocamldebug")
+                     ocamldebug-command-name)))
+         (path (copy-sequence exec-path))
+         (env (copy-sequence process-environment))
+         (name (concat "ocamldebug-" (file-name-nondirectory target)))
+         (buf (format "*%s*" name)))
+    (unless (and exe (file-regular-p exe))
+      (user-error "Cannot locate %s in Dune's build context" target))
+    (when (comint-check-proc buf)
+      (user-error "Close %s before debugging a new build" buf))
+    ;; Tuareg's file launcher changes into the binary directory.
+    ;; Dune frame markers and the program's cwd need the source root.
+    (with-current-buffer (get-buffer-create buf)
+      (setq default-directory root)
+      (let ((exec-path path) (process-environment env))
+        (apply #'make-comint name (car command) nil
+               (append (cdr command) (list "-emacs" "-cd" root)
+                       (cl-loop for dir in (car symbols) append (list "-I" dir))
+                       (cons exe args))))
+      (let ((proc (get-buffer-process buf)))
+        (set-process-filter proc #'ocamldebug-filter)
+        (set-process-sentinel proc #'ocamldebug-sentinel))
+      (ocamldebug-mode)
+      (setq-local exec-path path process-environment env
+                  spacemacs--ocaml-debug-owner owner
+                  spacemacs--ocaml-debug-modules (cdr symbols))
+      (ocamldebug-set-buffer))
+    (pop-to-buffer buf)))
+
+(defun spacemacs//ocaml-dune-debug-start (source key target args position)
+  "Debug TARGET after building, provided SOURCE still uses workspace KEY.
+Pass ARGS to the program and optionally break at POSITION."
+  (when (buffer-live-p source)
+    (condition-case err
+        (with-current-buffer source
+          (unless (equal key (spacemacs//ocaml-dune-run-key))
+            (user-error "The workspace or switch changed during the build"))
+          (spacemacs//ocaml-dune-debug-launch key target args)
+          (when position
+            (with-current-buffer source
+              (save-excursion
+                (goto-char position)
+                (spacemacs/ocaml-debug-break nil)))))
+      (error (message "OCaml debugger: %s" (error-message-string err))))))
+
+(defun spacemacs/ocaml-dune-debug (target &optional args break-at-point)
+  "Build and debug workspace-relative bytecode TARGET with optional ARGS.
+When BREAK-AT-POINT is non-nil (a prefix argument), set a breakpoint at point."
+  (interactive (list (completing-read "Dune bytecode target (e.g. bin/main.bc): "
+                                      (spacemacs//ocaml-dune-targets t))
+                     (read-string "Program arguments: ")
+                     current-prefix-arg))
+  (setq target (string-remove-prefix "./" (substring-no-properties target)))
+  (when (or (file-name-absolute-p target)
+            (not (string-suffix-p ".bc" target))
+            (seq-intersection (split-string target "/") '("" "." ".." "_build")))
+    (user-error "Use a workspace-relative bytecode target, e.g. bin/main.bc"))
+  (when (and break-at-point
+             (not (and buffer-file-name (string-suffix-p ".ml" buffer-file-name))))
+    (user-error "Set the initial breakpoint in an OCaml implementation"))
+  (require 'ocamldebug)
+  (let ((source (current-buffer))
+        (buf (format "*ocamldebug-%s*" (file-name-nondirectory target)))
+        (key (spacemacs//ocaml-dune-run-key))
+        (argv (split-string-and-unquote (or args "")))
+        (position (and break-at-point (point-marker))))
+    (when (comint-check-proc buf)
+      (user-error "Close %s before debugging a new build" buf))
+    (spacemacs//ocaml-dune-after-success
+     ;; Dune parses each build target as an S-expression, even after --.
+     (spacemacs//ocaml-dune-run 'debug "build" "--" (prin1-to-string target))
+     (apply-partially #'spacemacs//ocaml-dune-debug-start
+                      source key (concat "./" target) argv position))))
+
 (defun spacemacs//ocaml-debug-session ()
   "Find the active debugger without targeting an unrelated Dune workspace."
   (let ((buf (if (derived-mode-p 'ocamldebug-mode) (current-buffer)
@@ -1206,10 +1323,23 @@ This executes the binary directly with Dune, bypassing custom test actions."
 (spacemacs|ocaml-define-debug-control spacemacs/ocaml-debug-down ocamldebug-down)
 
 (defun spacemacs/ocaml-debug-break (arg)
-  "Set a breakpoint at point in the current session."
+  "Set a breakpoint at point, resolving Dune's wrapped module names."
   (interactive "P")
-  (spacemacs//ocaml-debug-session)
-  (ocamldebug-break arg))
+  (let* ((debugger (spacemacs//ocaml-debug-session))
+         (in-debugger (eq debugger (current-buffer)))
+         (modules (buffer-local-value 'spacemacs--ocaml-debug-modules debugger)))
+    (if (or arg (not modules))
+        (ocamldebug-break arg)
+      (let* ((file (if in-debugger (car ocamldebug-last-frame) buffer-file-name))
+             (root (buffer-local-value 'default-directory debugger))
+             (path (and file (spacemacs//ocaml-dune-relative-name file root)))
+             (module (cdr (assoc path modules)))
+             (offset (cond (in-debugger (nth 1 ocamldebug-last-frame))
+                           ((fboundp 'bufferpos-to-filepos)
+                            (bufferpos-to-filepos (point) 'approximate))
+                           (t (1- (position-bytes (point)))))))
+        (unless module (user-error "No source location for this Dune target"))
+        (ocamldebug-call (format "break @ %S # %d" module offset))))))
 
 (defun spacemacs/ocaml-debug-breakpoints ()
   "List breakpoints and their numbers in the debugger."
