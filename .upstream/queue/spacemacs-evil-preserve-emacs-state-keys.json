@@ -1,0 +1,27 @@
+{
+  "id": "spacemacs-evil-preserve-emacs-state-keys",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[evil] Preserve special-mode, Magit, and Ediff keys in Emacs state",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[evil] Preserve special-mode bindings in Emacs state",
+      "[evil] Preserve native Magit section and Ediff keys in Emacs state"
+    ],
+    "shas": [
+      "cb492c339",
+      "4d66aade8"
+    ]
+  },
+  "upstreamIssues": [
+    16916
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Verified special-mode, Magit file/hunk sections, and Ediff controls."
+}

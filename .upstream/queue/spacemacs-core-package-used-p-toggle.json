@@ -1,0 +1,25 @@
+{
+  "id": "spacemacs-core-package-used-p-toggle",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[core] Make configuration-layer/package-used-p respect :toggle",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[core] Make configuration-layer/package-used-p respect :toggle"
+    ],
+    "shas": [
+      "6d1424b53"
+    ]
+  },
+  "upstreamIssues": [
+    16346
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": ""
+}

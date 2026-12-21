@@ -1,0 +1,29 @@
+{
+  "id": "markdown-mode-hot-paths",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Optimize syntax-propertize, font-lock, and ElDoc hot paths",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [
+    "markdown-mode-defer-requires"
+  ],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Optimize syntax-propertize and font-lock hot paths",
+      "Short-circuit markdown-eldoc-function when hiding is disabled"
+    ],
+    "shas": [
+      "8598cff",
+      "9518c58"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "O(1) list-item syntax-propertize (8.60x at 500 KB: 967 -> 112 ms), allocation-free fenced-block lookup, iterative inline matcher (fixes excessive-lisp-nesting + guards stale bounds), 40x ElDoc short-circuit when hiding disabled. GPT 6.3 Astra approved; zero behavior change. Branch fresh from upstream/master and add CHANGES.md entry."
+}

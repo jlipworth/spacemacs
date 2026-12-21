@@ -1,0 +1,39 @@
+{
+  "id": "spacemacs-python-perf-and-fixes",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[python] Optimize startup/buffer-open performance and fix layer bugs",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[python] Fix buffer-open performance and hook hygiene",
+      "[python] Register import sorting buffer-locally before formatters on save",
+      "[python] Use Ruff for import sorting when python-formatter is ruff",
+      "[python] Fix keybinding collisions, backend guards, and Emacs 29+ dead code",
+      "[python] Defer dap-python until dap-mode loads",
+      "[python] Fix sphinx-doc autoload, pyvenv dir-locals/paths, cscope key, breakpoint matcher, and ruff sort",
+      "[python] Gate flycheck/eldoc under LSP/eglot and defer shell discovery",
+      "[python] Fix edge-case crashes in smartparens, LSP save, autoflake, execute-file, poetry, and pylookup",
+      "[python] Deduplicate REPL send helpers and sync README.org"
+    ],
+    "shas": [
+      "50bbf8ea1",
+      "53d021cc6",
+      "3f51bf9a7",
+      "d39a4f120",
+      "34e280707",
+      "49fd8e9bf",
+      "c8cb8c044",
+      "15dc0d3d5",
+      "b68a640d7"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": null,
+  "notes": "Split into focused single-topic PRs when submitting upstream."
+}

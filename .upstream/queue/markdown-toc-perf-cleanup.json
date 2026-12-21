@@ -1,0 +1,37 @@
+{
+  "id": "markdown-toc-perf-cleanup",
+  "targetRepo": "ardumont/markdown-toc",
+  "targetBase": "master",
+  "title": "Defer optional requires and optimize legacy/pandoc TOC generation",
+  "status": "needs-work",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/markdown-toc",
+    "localPath": "~/Projects/markdown-toc",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "perf: defer optional requires in markdown-toc.el",
+      "refactor: replace obsolete point-at-bol/eol and preserve user keymap",
+      "perf: optimize legacy TOC generation hot paths",
+      "fix: harden TOC deletion and link-following edge cases",
+      "perf: optimize and clean up markdown-toc-pandoc.el",
+      "refactor: drop unused dash and s runtime dependencies",
+      "test: add ERT tests for optimizations, edge cases, and pandoc preset"
+    ],
+    "shas": [
+      "054d1e7",
+      "faec64f",
+      "47b3e76",
+      "dbe444b",
+      "ee586fd",
+      "e180d8e",
+      "e41b53f"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "Not pinned in Spacemacs (package is :defer t). Astra approved 054d1e7/faec64f/47b3e76/ee586fd/e180d8e, but flagged two regressions in dbe444b (unclosed TOC refresh data loss & ##-rooted ATX follow-link). Drop or fix dbe444b before submitting."
+}

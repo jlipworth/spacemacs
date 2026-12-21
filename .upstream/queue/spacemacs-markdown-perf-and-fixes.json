@@ -1,0 +1,29 @@
+{
+  "id": "spacemacs-markdown-perf-and-fixes",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[markdown] Defer startup bindings, guard valign, and fix layer bugs",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[markdown] Defer startup leader bindings, avoid eval in company init, guard valign, and quiet native code-block fontification",
+      "[markdown] Fix edit-indirect leader guard, insert-keybinding-markdown, native fontify override, hjkl unbind, and cross-layer bugs",
+      "[markdown] Deduplicate leader keymaps via inheritance, enable lexical-binding, and sync README.org",
+      "[markdown] Harden table detection, code-block fontification, deferred default bindings, header nav, and view-mode quit"
+    ],
+    "shas": [
+      "440212cbe",
+      "1de9b0c55",
+      "3a902dd59",
+      "28b38f083"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "4 Astra-reviewed commits + 14/14 isolated ERT tests (tests/layers/+lang/markdown/markdown-utest.el). Split or squash per CONTRIBUTING.org when submitting."
+}

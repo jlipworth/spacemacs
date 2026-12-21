@@ -1,0 +1,27 @@
+{
+  "id": "markdown-mode-isolate-code-block-fontify",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Isolate and silence native code-block fontification",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [
+    "markdown-mode-hot-paths"
+  ],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Isolate and silence native code-block fontification"
+    ],
+    "shas": [
+      "e90caf7"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "Wraps native code-block mode init in delay-mode-hooks + inhibit-message/message-log-max + unwind-protect cleanup while preserving parse-sexp-lookup-properties and delayed-after-hook-functions. Behavioral trade-off: suppresses <lang>-mode-hook in hidden fontify buffers; keep separate from zero-risk perf PRs."
+}

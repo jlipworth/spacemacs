@@ -1,0 +1,27 @@
+{
+  "id": "spacemacs-helm-ag-readonly",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[helm] Let helm-ag propertize read-only Helm buffers",
+  "status": "queued",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[helm] Let helm-ag propertize read-only Helm buffers",
+      "[helm] Test helm-ag highlighting in read-only result buffers"
+    ],
+    "shas": [
+      "156cff7d5",
+      "a0fd7d4aa"
+    ]
+  },
+  "upstreamIssues": [
+    17294
+  ],
+  "pr": null,
+  "tracking": null,
+  "notes": "Verified fix + test."
+}

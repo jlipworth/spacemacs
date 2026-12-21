@@ -1,0 +1,23 @@
+{
+  "id": "spacemacs-core-skip-org-test-dotfile",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[core] Skip org-mode in hidden passing dotspacemacs/test-dotfile",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[core] Skip org-mode in dotspacemacs/test-dotfile when hidden and passing"
+    ],
+    "shas": [
+      "a941888fe"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 17384,
+  "tracking": null,
+  "notes": ""
+}

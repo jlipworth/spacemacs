@@ -101,6 +101,12 @@ not to merge the two.
    For GUI verification follow the isolated-instance rules in `AGENTS.md`.
 8. **Push:** `git push --force-with-lease origin working`
    (`develop` needs no push — it just mirrors upstream).
+   Then reconcile `.upstream/queue/` so rebased SHAs and newly merged upstream
+   PRs stay current (`managing-upstream-queue` skill):
+   ```sh
+   python3 .upstream/queue.py sync-prs --apply
+   python3 .upstream/queue.py reconcile --apply
+   ```
 9. **Sync and verify fork pins:** pinned packages no longer track MELPA
    directly, so actively check every fork in `.forks/forks.json` during each
    sync rather than waiting for cron:
