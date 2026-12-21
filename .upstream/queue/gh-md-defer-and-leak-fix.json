@@ -3,7 +3,7 @@
   "targetRepo": "emacsorphanage/gh-md",
   "targetBase": "master",
   "title": "Defer heavy requires and fix HTTP buffer leak in gh-md--callback",
-  "status": "needs-work",
+  "status": "queued",
   "priority": "P3",
   "dependsOn": [],
   "source": {
@@ -19,15 +19,15 @@
       "Add ERT unit test suite"
     ],
     "shas": [
-      "b3bfa33",
-      "fe87b91",
-      "15d3d19",
-      "9af8b71",
-      "59b64cc"
+      "e03bf5b",
+      "c97629c",
+      "92ea1a0",
+      "7802367",
+      "95b6055"
     ]
   },
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#62",
-  "notes": "Not pinned in Spacemacs (package is :defer t). Before submitting, fix Astra findings: Emacs 27-29 json-serialize multibyte HTTP error (keep lazy json-encode), url-http-end-of-headers=0 args-out-of-range in fe87b91, and Emacs 24.3 test compatibility."
+  "notes": "Not pinned in Spacemacs (package is :defer t). GPT 6.3 Astra approved at 95b6055 (5 atomic commits, 23/23 source & bytecode ERT and 1 cold-load feature across Emacs 24.3.1, 24.5.1, and 30.2, 0 production byte-compile warnings, loopback HTTP verified). Ready to open PR against emacsorphanage/gh-md."
 }
