@@ -335,13 +335,18 @@ To use =dap-mode= for debugging do:
 #+END_SRC
 
 ** Notebook and code cells
-To use =code-cells-mode= with ipython notebook automatically you should install
-[[https://github.com/mwouts/jupytext][jupytext]]. Make sure that the =ipython-notebook= layer is not used.
+Separate cells in a Python source file with =# %%= lines. Start a REPL
+with ~SPC m s i~ or select project IPython with ~SPC m s I~. Press
+~SPC m s c~ to evaluate the current cell or ~SPC m s C~ to evaluate it
+and move to the next cell. In IPython, send a cell magic such as =%%time=
+one cell at a time. Place the magic on the first line after the marker.
 
-Then you can evaluate the current cell in a REPL process with ~SPC m s c~ or all
-the cells above with ~SPC m s a~.
-You can also move to the next cell with ~SPC m g F~ and to the previous cell
-with ~SPC m g B~.
+Use ~SPC m s a~ to send the code above the current cell as a single
+region, ~SPC m g F~ for the next cell and ~SPC m g B~ for the previous one.
+Custom evaluators and Jupyter sessions retain their existing priority.
+
+To use =code-cells-mode= for IPython notebooks, install
+[[https://github.com/mwouts/jupytext][jupytext]] and leave the =ipython-notebook= layer disabled.
 
 * Configuration
 ** Fill column

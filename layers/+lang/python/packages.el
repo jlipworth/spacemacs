@@ -102,11 +102,14 @@
     :defer t
     :commands (code-cells-mode)
     :init (add-hook 'python-mode-hook #'spacemacs//python-maybe-enable-code-cells)
-    :config (spacemacs/set-leader-keys-for-minor-mode 'code-cells-mode
-              "gB" 'code-cells-backward-cell
-              "gF" 'code-cells-forward-cell
-              "sc" 'code-cells-eval
-              "sa" 'code-cells-eval-above)))
+    :config
+    (add-hook 'code-cells-mode-hook #'spacemacs//python-setup-code-cells)
+    (spacemacs/set-leader-keys-for-minor-mode 'code-cells-mode
+      "gB" 'code-cells-backward-cell
+      "gF" 'code-cells-forward-cell
+      "sc" 'code-cells-eval
+      "sC" 'code-cells-eval-and-step
+      "sa" 'code-cells-eval-above)))
 
 (defun python/post-init-company ()
   ;; backend specific
