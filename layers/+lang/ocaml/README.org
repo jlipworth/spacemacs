@@ -129,6 +129,9 @@ Run these commands in OCaml or Dune buffers under =dune-workspace= or
 =dune-project=. Install Dune on =PATH= or customize =dune-command=, for
 example to =opam exec -- dune=.
 
+The layer recognizes =dune-project= and =dune-workspace= as project markers
+in OCaml and Dune buffers, including outside version control.
+
 In the compilation buffer, press ~RET~ on a diagnostic to visit its source
 or use =M-x next-error=.
 

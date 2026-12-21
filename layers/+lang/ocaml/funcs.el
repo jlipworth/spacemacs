@@ -49,6 +49,18 @@
       (spacemacs-buffer/warning (concat "Cannot find \"opam\" or \"merlin\" executable. "
                                         "The ocaml layer won't work properly.")))))
 
+;;; Project roots, backends and diagnostics
+
+(defun spacemacs//ocaml-dune-project (directory)
+  "Find a Dune workspace for project.el when VC has no project."
+  (when-let* ((default-directory directory)
+              (root (spacemacs//ocaml-dune-root)))
+    (cons 'transient root)))
+
+(defun spacemacs//ocaml-setup-project ()
+  "Give project.el a Dune fallback in OCaml, Dune and opam buffers."
+  (add-hook 'project-find-functions #'spacemacs//ocaml-dune-project 90 t))
+
 (defun spacemacs//ocaml-setup-format-on-save ()
   "Install a buffer-local formatter after reading directory variables."
   (when (and ocaml-format-on-save
