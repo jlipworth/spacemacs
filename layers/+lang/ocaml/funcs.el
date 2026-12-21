@@ -137,12 +137,44 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
   "Return opam's active switch in this directory, or nil if unavailable."
   (spacemacs//ocaml-opam-query "switch" "show" "--readonly"))
 
+(defvar-local spacemacs--ocaml-implicit-switch nil
+  "Last successful implicit opam switch lookup and its configuration key.")
+
+(defun spacemacs//ocaml-opam-stamp (file)
+  "Identify a regular opam configuration FILE across edits and replacements."
+  (when-let* ((attrs (file-attributes file))
+              ((not (file-attribute-type attrs))))
+    (list (file-attribute-file-identifier attrs)
+          (file-attribute-modification-time attrs)
+          (file-attribute-status-change-time attrs)
+          (file-attribute-size attrs))))
+
+(defun spacemacs//ocaml-implicit-switch ()
+  "Ask opam for the switch when its global or project selection changes."
+  (when-let* (((not (file-remote-p default-directory)))
+              ((file-directory-p default-directory))
+              (opam (executable-find "opam")))
+    ;; An external switch change rewrites the root configuration. A local
+    ;; switch or link can appear or disappear without changing that file.
+    (let* ((config (expand-file-name "config" (or (getenv "OPAMROOT") "~/.opam")))
+           (stamp (and (not (file-remote-p config)) (spacemacs//ocaml-opam-stamp config)))
+           (path "_opam/.opam-switch/switch-config")
+           (project (and stamp (locate-dominating-file default-directory path)))
+           (local (and project (spacemacs//ocaml-opam-stamp (expand-file-name path project))))
+           (key (and stamp (or (not project) local)
+                     (list opam config stamp default-directory project local))))
+      (if (and key (equal key (car spacemacs--ocaml-implicit-switch)))
+          (cdr spacemacs--ocaml-implicit-switch)
+        (let ((switch (spacemacs//ocaml-opam-current-switch)))
+          (setq spacemacs--ocaml-implicit-switch (and key switch (cons key switch)))
+          switch)))))
+
 (defun spacemacs//ocaml-switch-id ()
   "Identify the opam environment when an OCaml command is requested."
   (let ((switch (getenv "OPAMSWITCH")))
     (list (getenv "OPAMROOT")
           (if (and switch (not (string-empty-p switch))) switch
-            (spacemacs//ocaml-opam-current-switch))
+            (spacemacs//ocaml-implicit-switch))
           (getenv "OPAM_SWITCH_PREFIX"))))
 
 (defun spacemacs//ocaml-same-directory-p (a b)

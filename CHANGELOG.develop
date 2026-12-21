@@ -258,6 +258,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   files.
 - Started UTop on the first send, added return and restart commands, and
   protected pending input and sessions in other projects or switches.
+- Reduced repeated opam calls when using the same UTop session without an
+  explicit switch.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings
