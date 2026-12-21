@@ -68,6 +68,7 @@
         "tl" 'spacemacs/ocaml-dune-test-last
         "ts" 'spacemacs/ocaml-dune-test-select
         "tt" 'spacemacs/ocaml-dune-test-current
+        "tT" 'spacemacs/ocaml-dune-alcotest
         "tw" 'spacemacs/ocaml-dune-test-watch
         "tP" 'dune-promote
         "tp" 'dune-runtest-and-promote))

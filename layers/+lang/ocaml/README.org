@@ -395,6 +395,7 @@ or use =M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
 | ~SPC m t a~ | Run all tests                               |
 | ~SPC m t d~ | Run tests under the current directory       |
 | ~SPC m t t~ | Test the current file, or choose from Dune  |
+| ~SPC m t T~ | Select Alcotest groups and individual cases |
 | ~SPC m t s~ | Choose a test executable in the workspace   |
 | ~SPC m t l~ | Repeat the last test run in this switch     |
 | ~SPC m t w~ | Watch for changes and rerun tests           |
@@ -415,6 +416,17 @@ executable, directory or full run. File, selected and repeated runs use
 Dune's usual cache, retrying failures and changed tests. Give either command
 a prefix argument to force a fresh run. Directory runs only cover that
 subtree, so running in =lib/= skips a sibling =test/= directory.
+
+For a test executable using [[https://github.com/mirage/alcotest][Alcotest]], press ~SPC u SPC m t T~ to list
+its groups and zero-based case numbers. Press ~SPC m t T~ to select the
+executable, enter a group regexp such as =^basic math$= and specify =0=,
+=0,2-4= or a blank line for every case in matching groups. Press ~SPC m t l~
+to repeat that selection. Listing cases leaves the previous run intact.
+
+Both commands run the selected executable with =dune exec= at the workspace
+root. Choose a trusted Alcotest binary. The picker lists all enabled Dune
+test executables. If tests depend on custom Dune actions, sandboxing or
+fixtures, run them through ~SPC m t s~ instead.
 
 The following bindings insert stanzas in =dune-mode=.
 

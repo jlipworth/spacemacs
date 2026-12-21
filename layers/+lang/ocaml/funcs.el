@@ -886,10 +886,10 @@ The default extension is exe.  Dune reports names, not enabled link modes."
 ;;; Test selection and reruns
 
 (defvar spacemacs--ocaml-dune-last-tests (make-hash-table :test #'equal)
-  "Last Dune test scope in each workspace and switch.")
+  "Last Dune test scope or Alcotest arguments in each workspace and switch.")
 
 (defun spacemacs//ocaml-dune-run-tests (target &optional force)
-  "Run TARGET, a path, `all', `last' or (directory DIR).
+  "Run TARGET, a path, `all', `last', (directory DIR) or Alcotest arguments.
 With FORCE, ask Dune to rerun even unchanged tests."
   (let ((key (spacemacs//ocaml-dune-run-key))
         (options (when force '("--force"))))
@@ -906,7 +906,7 @@ With FORCE, ask Dune to rerun even unchanged tests."
              ((pred stringp)
               (apply #'spacemacs//ocaml-dune-run 'runtest "runtest"
                      (append options (list "--" target))))
-             (_ (user-error "Invalid test target")))
+             (_ (apply #'spacemacs//ocaml-dune-run 'alcotest "exec" "--" target)))
       (puthash key target spacemacs--ocaml-dune-last-tests))))
 
 (defun spacemacs/ocaml-dune-test (&optional force)
@@ -952,6 +952,27 @@ With FORCE, ask Dune to rerun even unchanged tests."
   "Choose an enabled Dune test executable anywhere in the workspace."
   (interactive)
   (spacemacs//ocaml-dune-run-tests (spacemacs//ocaml-dune-read-test "Dune test: ") t))
+
+(defun spacemacs/ocaml-dune-alcotest (target &optional group cases)
+  "Run Alcotest TARGET for the GROUP regexp and optional CASES.
+With a prefix argument, or when GROUP is nil, list available cases.
+This executes the binary directly with Dune, bypassing custom test actions."
+  (interactive
+   (let ((target (spacemacs//ocaml-dune-read-test "Alcotest executable: ")))
+     (if current-prefix-arg (list target)
+       (list target (read-string "Alcotest group regexp: ")
+             (read-string "Case numbers (e.g. 0,2-4 or blank for all): ")))))
+  (let ((exe (concat "./" target ".exe")))
+    (cond
+     ((null group)
+      (spacemacs//ocaml-dune-run 'alcotest "exec" "--" exe "list" "--color=never"))
+     ((string-blank-p group) (user-error "Enter a group regexp, e.g. ^math$"))
+     (t
+      ;; Keep both Dune and Alcotest from parsing user input as options.
+      (spacemacs//ocaml-dune-run-tests
+       (append (list exe "test" "--color=never" "--" group)
+               (when (and cases (not (string-blank-p cases)))
+                 (list (string-trim cases)))))))))
 
 (defun spacemacs/ocaml-dune-test-current ()
   "Run the Dune tests for the current OCaml file or prompt in Dune files."
