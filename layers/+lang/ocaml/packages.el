@@ -23,6 +23,7 @@
 
 (defconst ocaml-packages
   '(
+    company
     dune
     evil-matchit
     flycheck
@@ -39,6 +40,14 @@
     smartparens
     tuareg
     utop))
+
+(defun ocaml/post-init-company ()
+  ;; Both ocamllsp clients provide completion-at-point. Merlin installs
+  ;; its more specific backend when its minor mode starts.
+  (spacemacs|add-company-backends
+    :backends company-capf
+    :modes tuareg-mode
+    :variables company-tooltip-align-annotations t))
 
 (defun ocaml/init-dune ()
   (use-package dune
@@ -92,6 +101,8 @@
   (use-package merlin
     :defer t
     :init
+    ;; Attach Merlin commands to its minor mode so a directory-local backend
+    ;; can change without replacing key bindings in other Tuareg buffers.
     (spacemacs/set-leader-keys-for-minor-mode 'merlin-mode
       "c" "compile/check"
       "E" "errors"
@@ -194,6 +205,13 @@
     :defer t
     :init
     (spacemacs//init-ocaml-opam)
+    ;; Tuareg loads tuareg-opam for ordinary .ml files. Only the body
+    ;; of tuareg-opam-mode needs these legacy variables, before its hooks.
+    (with-eval-after-load 'tuareg-opam
+      (when (and (boundp 'tuareg-opam--allowed-file-name-masks)
+                 (not (boundp 'tuareg-opam--flymake-proc-allowed-file-name-masks)))
+        (define-advice tuareg-opam-mode (:before () spacemacs//ocaml-opam-flymake)
+          (require 'flymake-proc))))
     (dolist (mode '(tuareg-mode dune-mode tuareg-opam-mode))
       (let ((hook (intern (format "%s-local-vars-hook" mode))))
         (add-hook hook #'spacemacs//ocaml-setup-project -80)))

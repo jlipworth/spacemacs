@@ -3,6 +3,75 @@
 (require 'cl-lib)
 (require 'ert)
 
+(ert-deftest ocaml-server-settings-follow-only-the-selected-lsp-workspace ()
+  (let ((hook 'lsp-ocaml-lsp-server-after-open-hook)
+        sent)
+    (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'identity)
+              ((symbol-function 'eglot-ensure) #'ignore)
+              ((symbol-function 'lsp-deferred) #'ignore)
+              ((symbol-function 'lsp-notify)
+               (lambda (method params)
+                 (should (equal method "workspace/didChangeConfiguration"))
+                 (push (plist-get params :settings) sent))))
+      (dolist (backend '(eglot lsp))
+        (with-temp-buffer
+          (setq-local ocaml-backend backend
+                      ocaml-lsp-server-settings (and (eq backend 'eglot) '(:other t)))
+          (spacemacs//ocaml-setup-backend)
+          (should-not (local-variable-p hook))))
+      (dolist (setting '((:inlayHints (:hintFunctionParams t))
+                         (:extendedHover (:enable t))))
+        (with-temp-buffer
+          (setq-local ocaml-backend 'lsp ocaml-lsp-server-settings setting)
+          (spacemacs//ocaml-setup-backend)
+          (should (local-variable-p hook))
+          (should-not sent)
+          (run-hooks hook)
+          (should (equal (pop sent) setting))))
+      (should-not sent)
+      (should-not (memq #'spacemacs//ocaml-configure-lsp
+                        (and (boundp hook) (default-value hook)))))))
+
+(ert-deftest ocaml-lsp-jumps-respect-enabled-peek-navigation ()
+  (let ((peek '(lsp-ui-peek-find-definitions :async t)))
+    (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'identity)
+              ((symbol-function 'configuration-layer/package-used-p) #'identity)
+              ((symbol-function 'lsp-deferred) #'ignore))
+      (dolist (ui '(t nil))
+        (with-temp-buffer
+          (setq-local ocaml-backend 'lsp
+                      lsp-use-lsp-ui ui
+                      spacemacs-jump-handlers (list peek))
+          (spacemacs//ocaml-setup-backend)
+          (run-hooks 'lsp-after-open-hook)
+          (should (eq (car spacemacs-jump-handlers)
+                      (if ui peek #'xref-find-definitions))))))))
+
+(ert-deftest ocaml-eglot-does-not-adopt-merlin-buffers-in-the-same-project ()
+  (let ((managed t) calls)
+    (cl-letf (((symbol-function 'eglot-managed-p) (lambda () managed))
+              ((symbol-function 'eglot--signal-textDocument/didClose)
+               (lambda () (push 'close calls)))
+              ((symbol-function 'eglot--managed-mode-off)
+               (lambda () (push 'detach calls) (setq managed nil)))
+              ((symbol-function 'configuration-layer/package-used-p) #'identity)
+              ((symbol-function 'merlin-mode) (lambda (_) (setq-local merlin-mode t))))
+      (with-temp-buffer
+        (setq-local ocaml-backend 'merlin
+                    buffer-file-name (expand-file-name "support.ml"))
+        (spacemacs//ocaml-setup-backend)
+        (push #'xref-find-definitions spacemacs-jump-handlers)
+        (run-hooks 'eglot-managed-mode-hook)
+        (should (equal calls '(detach close)))
+        (should (eq #'spacemacs/merlin-locate (car spacemacs-jump-handlers)))
+        (should merlin-mode))
+      (with-temp-buffer
+        (setq managed t calls nil)
+        (setq-local ocaml-backend 'eglot)
+        (spacemacs//ocaml-keep-selected-backend)
+        (should-not calls)
+        (should managed)))))
+
 (ert-deftest ocaml-extraction-guards-the-entire-replacement ()
   (with-temp-buffer
     (insert "let f x = x + 1")

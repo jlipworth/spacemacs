@@ -10,6 +10,7 @@
 - [[#install][Install]]
   - [[#layer][Layer]]
   - [[#opam-packages][opam packages]]
+  - [[#choosing-a-backend][Choosing a backend]]
   - [[#merlin-diagnostics][Merlin diagnostics]]
   - [[#enabling-formatting-on-save][Enabling formatting on save]]
 - [[#key-bindings][Key bindings]]
@@ -23,6 +24,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 
 ** Features
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
+- Optional =ocamllsp= support through =lsp-mode= or Eglot
 - Inferred interface previews, inline type hints and Merlin refactoring
 - Phrase, region and buffer evaluation in UTop
 - Dune builds, test runs and stanza templates
@@ -31,6 +33,14 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 * Install
 ** Layer
 Add =ocaml= to =dotspacemacs-configuration-layers= in =~/.spacemacs=.
+The examples below show alternative entries for that list. To combine
+settings, put them in the same =ocaml= entry.
+
+#+BEGIN_SRC emacs-lisp
+  (ocaml :variables
+         ocaml-backend 'merlin
+         ocaml-format-on-save 'project)
+#+END_SRC
 
 ** opam packages
 Install the tools you use in your project's [[https://opam.ocaml.org/][opam]] switch. For the default
@@ -44,6 +54,69 @@ shell with an initialized switch.
 
 Make sure Emacs can find the switch's executables on =PATH=. From a shell
 you can start Emacs in the switch with =opam exec -- emacs=.
+
+** Choosing a backend
+The default is Merlin, even when other languages use LSP. To use
+[[https://github.com/ocaml/ocaml-lsp][ocamllsp]], run =opam install ocaml-lsp-server= in your project's switch.
+Choose one client in =dotspacemacs-configuration-layers=.
+
+#+BEGIN_SRC emacs-lisp
+  (ocaml :variables ocaml-backend 'lsp)   ;; or 'eglot
+#+END_SRC
+
+Add the =auto-completion= layer to get Company suggestions as you type.
+Merlin buffers use =merlin-company=. With either =ocamllsp= client, Company
+uses the client's completion-at-point function.
+
+The layer enables the selected client. The =lsp= client normally launches
+=opam exec -- ocamllsp=. If you manage your environment without opam, set
+=lsp-ocaml-lsp-server-command= to ='("ocamllsp")=. Eglot expects =ocamllsp=
+on =PATH=. Build your project with Dune so the server has project metadata.
+The layer recognizes =dune-project= and =dune-workspace= as project markers
+in OCaml and Dune buffers, including outside version control.
+
+To choose a different backend for a project, enable its client layer in
+your dotfile and put this in the project's =.dir-locals.el=.
+
+#+BEGIN_SRC emacs-lisp
+  ((tuareg-mode . ((ocaml-backend . lsp))))
+#+END_SRC
+
+With =lsp= or =eglot=, use the client's bindings for code actions (~SPC m a a~),
+rename (~SPC m r r~) and formatting (~SPC m = b~). With the default
+navigation bindings, ~SPC m g d~ follows a definition, ~SPC m g D~ opens
+it in another window and ~SPC m g b~ goes back. The general jump keys
+~SPC m g g~ and ~SPC m g G~ can use the peek window when LSP UI is
+enabled. Merlin stays off in these buffers. Tuareg, Dune and UTop work
+with either backend.
+
+With =ocamllsp= 1.27, the Eglot bundled with Emacs 29.4 and 30.2 can time
+out when shutting down the server. Editing still works. If you encounter
+this, the bundled Eglot in Emacs 31.1 shuts down cleanly with this server.
+
+To show inferred parameter types with =ocamllsp=, enable hints on the
+server and in the client. For =lsp-mode= use this layer entry.
+
+#+BEGIN_SRC emacs-lisp
+  (ocaml :variables
+         ocaml-backend 'lsp
+         ocaml-lsp-server-settings '(:inlayHints (:hintFunctionParams t)))
+#+END_SRC
+
+Set =lsp-inlay-hint-enable= and =lsp-semantic-tokens-enable= to =t= before
+starting =lsp-mode=. By default the layer sends no server settings. When
+set, =ocaml-lsp-server-settings= supplies the complete settings for the
+OCaml workspace each time a file opens. Use consistent settings across
+a project. For Eglot, use its native configuration in the OCaml project's
+=.dir-locals.el= instead.
+
+#+BEGIN_SRC emacs-lisp
+  ((nil . ((eglot-workspace-configuration . (:inlayHints (:hintFunctionParams t))))))
+#+END_SRC
+
+Press ~SPC m T i~ to toggle hint display. For other hints, add
+=:hintLetBindings t= or =:hintPatternVariables t= alongside
+=:hintFunctionParams t=.
 
 ** Merlin diagnostics
 With the =syntax-checking= layer enabled, [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] reports Merlin
@@ -159,9 +232,6 @@ versions. Run =ocamlmerlin single -commands-help= to check availability.
 Run these commands in OCaml or Dune buffers under =dune-workspace= or
 =dune-project=. Install Dune on =PATH= or customize =dune-command=, for
 example to =opam exec -- dune=.
-
-The layer recognizes =dune-project= and =dune-workspace= as project markers
-in OCaml and Dune buffers, including outside version control.
 
 In the compilation buffer, press ~RET~ on a diagnostic to visit its source
 or use =M-x next-error=.
