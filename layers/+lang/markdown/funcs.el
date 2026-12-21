@@ -52,25 +52,24 @@
                    (apply orig-run-mode-hooks hooks)))))
       (apply orig-fn args))))
 
-;; Insert key for org-mode and markdown a la C-h k
+;; Insert key for markdown a la C-h k
 ;; Based on SE https://emacs.stackexchange.com/a/2208
 (defun spacemacs/insert-keybinding-markdown (key)
-  "Ask for a key then insert its description.
-Will work on both org-mode and any mode that accepts plain html."
+  "Ask for a KEY sequence then insert its description wrapped in `~...~'."
   (interactive "kType key sequence: ")
-  (let* ((tag "~%s~"))
+  (let ((tag "~%s~"))
     (if (null (equal key "\r"))
         (insert
          (format tag (help-key-description key nil)))
       (insert (format tag ""))
-      (forward-char -6))))
+      (backward-char 1))))
 
 (defun spacemacs//markdown-hjkl-promotion-demotion (style)
   "Set promotion/demotion on 'hjkl' for the given editing STYLE."
-  (when (spacemacs//support-hjkl-navigation-p style)
+  (let ((hjkl-p (spacemacs//support-hjkl-navigation-p style)))
     (dolist (s '(normal insert))
       (evil-define-key s markdown-mode-map
-        (kbd "M-h") 'markdown-promote
-        (kbd "M-j") 'markdown-move-down
-        (kbd "M-k") 'markdown-move-up
-        (kbd "M-l") 'markdown-demote))))
+        (kbd "M-h") (when hjkl-p 'markdown-promote)
+        (kbd "M-j") (when hjkl-p 'markdown-move-down)
+        (kbd "M-k") (when hjkl-p 'markdown-move-up)
+        (kbd "M-l") (when hjkl-p 'markdown-demote)))))
