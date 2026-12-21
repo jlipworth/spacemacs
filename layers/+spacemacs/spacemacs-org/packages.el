@@ -1,4 +1,4 @@
-;;; packages.el --- spacemacs-org layer packages file for Spacemacs.  -*- lexical-binding: nil; -*-
+;;; packages.el --- spacemacs-org layer packages file for Spacemacs.  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -42,18 +42,18 @@
   (spell-checking/add-flyspell-hook 'org-mode-hook))
 
 (defun spacemacs-org/init-default-org-config ()
-  (use-package org
-    :commands (org-clock-out org-occur-in-agenda-files org-agenda-files)
-    :defer t
-    :init
-    (setq org-startup-with-inline-images t
-          org-src-fontify-natively t
-          ;; this is consistent with the value of
-          ;; `helm-org-headings-max-depth'.
-          org-imenu-depth 8)
-    :config
+  ;; Configure defaults directly and hook `org' via `with-eval-after-load'
+  ;; rather than emitting a second `(use-package org ...)' form, so
+  ;; `use-package--org--post-config-hook' is not executed twice when the
+  ;; `org' layer is also active.
+  (setq org-startup-with-inline-images t
+        org-src-fontify-natively t
+        ;; this is consistent with the value of
+        ;; `helm-org-headings-max-depth'.
+        org-imenu-depth 8)
+  (with-eval-after-load 'org
     (font-lock-add-keywords
-     'org-mode '(("\\(@@html:<kbd>@@\\) \\(.*\\) \\(@@html:</kbd>@@\\)"
+     'org-mode '(("\\(@@html:<kbd>@@\\) \\(.*?\\) \\(@@html:</kbd>@@\\)"
                   (1 font-lock-comment-face prepend)
                   (2 font-lock-function-name-face)
                   (3 font-lock-comment-face prepend))))
@@ -67,12 +67,13 @@
 
 (defun spacemacs-org/init-toc-org ()
   (use-package toc-org
-    :defer t
+    :commands (toc-org-enable toc-org-insert-toc)
     :init
     (setq toc-org-max-depth 10)
-    (add-hook 'org-mode-hook 'toc-org-enable)))
+    (add-hook 'org-mode-hook #'spacemacs//toc-org-maybe-enable)))
 
 (defun spacemacs-org/init-space-doc ()
+  (autoload 'space-doc-mode "space-doc" nil t)
   (add-hook 'org-mode-hook 'dotspacemacs//prettify-spacemacs-docs))
 
 ;;; packages.el ends here

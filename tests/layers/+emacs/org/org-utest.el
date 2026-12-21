@@ -159,3 +159,93 @@
       ;; Disabled language (C . nil) is not loaded.
       (spacemacs//org-babel-load-language "C")
       (should-not (featurep 'ob-C)))))
+
+(ert-deftest spacemacs-org-no-double-post-config-and-lazy-toc-org ()
+  (org-test--run-isolated
+   `(progn
+      (setq use-package-inject-hooks t)
+      (let ((post-config-runs 0))
+        (defun evil-define-key (&rest _))
+        (defun dotspacemacs//prettify-spacemacs-docs ())
+        (add-hook 'use-package--org--post-config-hook
+                  (lambda () (setq post-config-runs (1+ post-config-runs))))
+        (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+        (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+        (spacemacs-org/init-default-org-config)
+        (spacemacs-org/init-toc-org)
+        (spacemacs-org/init-space-doc)
+        ;; `space-doc-mode' is autoloaded by `spacemacs-org'.
+        (should (autoloadp (symbol-function 'space-doc-mode)))
+        ;; Non-TOC org buffer must not load `toc-org'.
+        (with-temp-buffer
+          (insert "* Heading\nSome notes\n")
+          (org-mode)
+          (should-not (featurep 'toc-org))
+          (should (memq 'spacemacs//toc-org-maybe-enable-on-save before-save-hook))
+          ;; Adding a :TOC: heading and running `before-save-hook' lazily loads `toc-org'.
+          (goto-char (point-min))
+          (insert "* Contents :TOC:\n\n")
+          (run-hooks 'before-save-hook)
+          (should (featurep 'toc-org))
+          (should-not (memq 'spacemacs//toc-org-maybe-enable-on-save before-save-hook)))
+        ;; `spacemacs-org/init-default-org-config' must not fire `use-package--org--post-config-hook'.
+        (should (= post-config-runs 0))))))
+
+(ert-deftest space-doc-mode-no-global-leaks-or-crashes ()
+  (org-test--run-isolated
+   `(progn
+      (add-to-list 'load-path
+                   ,(expand-file-name "local/space-doc" org-test--spacemacs-org-dir))
+      (require 'org)
+      (require 'space-doc)
+      (let* ((orig-https-follow (org-link-get-parameter "https" :follow))
+             (orig-emph (copy-tree org-emphasis-regexp-components))
+             (spacemacs-space-doc-modificators
+              '(alternative-emphasis
+                alternative-tags-look
+                link-protocol
+                org-block-line-face-remap
+                org-kbd-face-remap
+                resize-inline-images))
+             (buf1 (generate-new-buffer " *sd-1*"))
+             (buf2 (generate-new-buffer " *sd-2*")))
+        (unwind-protect
+            (progn
+              ;; Works without `org-kbd' face defined and with nil `buffer-file-name'.
+              (with-current-buffer buf1
+                (insert "#+TITLE: Test\n* Heading\n~SPC f f~ and *bold*\n[[https://example.com][ex]]\n")
+                (org-mode)
+                (space-doc-mode 1)
+                (should space-doc-mode)
+                ;; Cache has kbd-marker "~" (not nil) because cache updates after org-emphasis-alist.
+                (should (equal "~" (spacemacs--space-doc-cache-struct-kbd-marker
+                                    spacemacs--space-doc-cache)))
+                ;; HTTPS protocol override is buffer-local, not global!
+                (should (eq #'spacemacs//space-doc-open
+                            (org-link-get-parameter "https" :follow)))
+                ;; Global org-emphasis-regexp-components untouched.
+                (should (equal orig-emph org-emphasis-regexp-components))
+                ;; Fontify wrapper preserves jit-lock return value.
+                (font-lock-set-defaults)
+                (let ((res (funcall font-lock-fontify-region-function
+                                    (point-min) (point-max))))
+                  (should (eq 'jit-lock-bounds (car-safe res))))
+                ;; Advice is attached via :filter-return while active.
+                (should (advice-member-p #'spacemacs//space-doc-org-do-emphasis-faces-advice
+                                         'org-do-emphasis-faces)))
+              ;; Other org buffers keep original HTTPS handler!
+              (with-current-buffer buf2
+                (org-mode)
+                (should (equal orig-https-follow
+                               (org-link-get-parameter "https" :follow))))
+              ;; Disabling `space-doc-mode' in the only buffer removes global advice & clears cache.
+              (with-current-buffer buf1
+                (space-doc-mode -1)
+                (should-not space-doc-mode)
+                (should-not spacemacs--space-doc-cache)
+                (should-not (advice-member-p #'spacemacs//space-doc-org-do-emphasis-faces-advice
+                                             'org-do-emphasis-faces))
+                (should (equal orig-https-follow
+                               (org-link-get-parameter "https" :follow)))))
+          (kill-buffer buf1)
+          (kill-buffer buf2))))))
