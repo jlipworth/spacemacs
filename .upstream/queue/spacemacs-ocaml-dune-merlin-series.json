@@ -71,6 +71,7 @@
     ]
   },
   "upstreamIssues": [
+    17385,
     14650,
     14189,
     9489,
@@ -78,6 +79,6 @@
     11579
   ],
   "pr": null,
-  "tracking": null,
+  "tracking": "jlipworth/spacemacs#8",
   "notes": "Ordered 28-commit series with standalone patches in .git/info/ocaml-series-40da1a6ae/series.tsv; submit incrementally rather than as one large PR."
 }
