@@ -1138,12 +1138,96 @@ This executes the binary directly with Dune, bypassing custom test actions."
         (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-promotion-finished nil t)))
     buffer))
 
-;;; Benchmarks
+;;; Benchmarks and coverage
 
 (defun spacemacs/ocaml-dune-bench ()
   "Run the workspace's user-defined @bench alias, even on repeated runs."
   (interactive)
   (spacemacs//ocaml-dune-run 'bench "build" "--force" "@bench"))
+
+(defvar-local spacemacs--ocaml-coverage-report nil
+  "The opam switch and HTML index, or nil until a coverage run succeeds.")
+
+(defun spacemacs//ocaml-coverage-name (&optional _mode)
+  "Name the current workspace's coverage buffer."
+  (format "*dune coverage: %s*" (abbreviate-file-name (file-truename default-directory))))
+
+(defun spacemacs//ocaml-coverage-finished (report buffer status)
+  "Offer REPORT in BUFFER only after the tests and both report commands succeed."
+  (when (string-prefix-p "finished" status)
+    (with-current-buffer buffer (setq spacemacs--ocaml-coverage-report report))))
+
+(defun spacemacs//ocaml-coverage-clean (cleanup)
+  "Run this compilation's CLEANUP now instead of at Emacs exit."
+  (remove-hook 'kill-emacs-hook cleanup)
+  (funcall cleanup))
+
+(defun spacemacs//ocaml-coverage-discard (directory)
+  "Discard DIRECTORY if it still exists when the buffer or Emacs exits."
+  (when (and (file-directory-p directory) (not (file-symlink-p directory)))
+    (delete-directory directory t)))
+
+(defun spacemacs//ocaml-coverage-setup ()
+  "Collect one test run in a fresh directory, including on `recompile'."
+  ;; Called inside compilation-start's private process-environment.
+  ;; Bisect appends a random filename to this prefix.
+  (let* ((dir (make-temp-file "ocaml-coverage-" t))
+         (report (cons (spacemacs//ocaml-switch-id) (expand-file-name "html/index.html" dir)))
+         (cleanup (apply-partially #'spacemacs//ocaml-coverage-discard dir)))
+    (setenv "BISECT_FILE" (file-name-as-directory dir))
+    (add-hook 'compilation-finish-functions
+              (apply-partially #'spacemacs//ocaml-coverage-finished report) nil t)
+    ;; Only remove the directory made above. Never clean the workspace.
+    (add-hook 'kill-emacs-hook cleanup)
+    (dolist (hook '(change-major-mode-hook kill-buffer-hook))
+      (add-hook hook (apply-partially #'spacemacs//ocaml-coverage-clean cleanup) nil t))))
+
+(defun spacemacs//ocaml-coverage-mode ()
+  "Prepare a compilation buffer for a Bisect coverage run."
+  (spacemacs//ocaml-dune-compilation-mode)
+  (add-function :after (local 'compilation-process-setup-function)
+                #'spacemacs//ocaml-coverage-setup))
+
+(defun spacemacs/ocaml-dune-coverage ()
+  "Run instrumented Dune tests, show coverage per file and build an HTML report."
+  (interactive)
+  (require 'compile)
+  (when (file-remote-p default-directory)
+    (user-error "Coverage requires a local workspace"))
+  (let* ((default-directory (or (spacemacs//ocaml-dune-root)
+                                (user-error "No dune-project or dune-workspace found")))
+         (report (spacemacs//ocaml-tool "bisect-ppx-report"))
+         (dir (if (and (fboundp 'w32-shell-dos-semantics) (w32-shell-dos-semantics))
+                  "%BISECT_FILE%" "$BISECT_FILE"))
+         (command (format (concat "%s runtest --force --instrument-with bisect_ppx"
+                                  " && %s summary --per-file --coverage-path \"%s\""
+                                  " && %s html --coverage-path \"%s\" -o \"%s/html\"")
+                          (spacemacs//ocaml-dune-command) report dir report dir dir)))
+    (save-some-buffers (not compilation-ask-about-save) compilation-save-buffers-predicate)
+    (compilation-start command #'spacemacs//ocaml-coverage-mode
+                       #'spacemacs//ocaml-coverage-name)))
+
+(defun spacemacs/ocaml-dune-coverage-open (&optional file)
+  "Open this workspace's coverage report, optionally at the page for FILE.
+With a prefix argument, show coverage for the current source file."
+  (interactive (list (when current-prefix-arg
+                       (or buffer-file-name (user-error "No source file in this buffer")))))
+  (let* ((default-directory (or (spacemacs//ocaml-dune-root)
+                                (user-error "No dune-project or dune-workspace found")))
+         (buffer (get-buffer (spacemacs//ocaml-coverage-name)))
+         (report (and buffer (buffer-local-value 'spacemacs--ocaml-coverage-report buffer))))
+    (unless (and report (equal (car report) (spacemacs//ocaml-switch-id))
+                 (file-readable-p (cdr report)))
+      (user-error "Run OCaml coverage with SPC m t c and wait for it to finish"))
+    (let* ((directory (file-name-directory (cdr report)))
+           (source (when file
+                     (spacemacs//ocaml-dune-relative-name
+                      (file-truename file) (file-truename default-directory))))
+           (page (if source (expand-file-name (concat source ".html") directory)
+                   (cdr report))))
+      (unless (and (file-in-directory-p page directory) (file-readable-p page))
+        (user-error "No coverage recorded for %s" file))
+      (browse-url-of-file page))))
 
 ;;; Tuareg bytecode debugger
 

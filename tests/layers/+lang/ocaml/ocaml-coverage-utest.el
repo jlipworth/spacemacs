@@ -1,0 +1,65 @@
+;;; ocaml-coverage-utest.el --- Coverage isolation tests -*- lexical-binding: t; -*-
+
+(require 'cl-lib)
+(require 'compile)
+(require 'ert)
+
+(ert-deftest ocaml-dune-coverage-checks-tools-before-starting ()
+  (cl-letf (((symbol-function 'spacemacs//ocaml-dune-root) #'ignore)
+            ((symbol-function 'compilation-start)
+             (lambda (&rest _) (ert-fail "Unexpected compilation"))))
+    (should-error (spacemacs/ocaml-dune-coverage) :type 'user-error)
+    (cl-letf (((symbol-function 'spacemacs//ocaml-dune-root) (lambda () default-directory))
+              ((symbol-function 'spacemacs//ocaml-tool)
+               (lambda (name)
+                 (should (equal name "bisect-ppx-report"))
+                 (user-error "Unavailable"))))
+      (should-error (spacemacs/ocaml-dune-coverage) :type 'user-error))))
+
+(ert-deftest ocaml-dune-coverage-respects-custom-dune-and-compilation-setup ()
+  (let ((appended nil)
+        (compile-command "make")
+        (setup compilation-process-setup-function)
+        (kill-emacs-hook nil)
+        (default-directory (file-name-as-directory temporary-file-directory))
+        directory)
+    (cl-letf (((symbol-function 'spacemacs//ocaml-dune-root) (lambda () default-directory))
+              ((symbol-function 'spacemacs//ocaml-dune-command) (lambda () "my-wrapper dune"))
+              ((symbol-function 'spacemacs//ocaml-tool) (lambda (program) (concat "switch " program)))
+              ((symbol-function 'save-some-buffers) #'ignore)
+              ((symbol-function 'compilation-start)
+               (lambda (command mode name)
+                 (should (string-prefix-p "my-wrapper dune runtest --force" command))
+                 (should (string-match-p "switch bisect-ppx-report summary" command))
+                 (should (string-match-p "switch bisect-ppx-report html" command))
+                 (should (string-prefix-p "*dune coverage: " (funcall name "compilation")))
+                 (with-temp-buffer
+                   (let ((compilation-mode-hook
+                          (list (lambda ()
+                                  (setq-local compilation-process-setup-function
+                                              (lambda () (setq appended t)))))))
+                     (funcall mode))
+                   (let ((process-environment (copy-sequence process-environment)))
+                     (funcall compilation-process-setup-function)
+                     (setq directory (getenv "BISECT_FILE"))
+                     (should (file-directory-p directory)))
+                   (fundamental-mode)))))
+      (spacemacs/ocaml-dune-coverage)
+      (should appended)
+      (should-not kill-emacs-hook)
+      (should-not (file-exists-p directory))
+      (should (equal compilation-process-setup-function setup))
+      (should (equal compile-command "make")))))
+
+(ert-deftest ocaml-dune-coverage-survives-external-temp-cleanup ()
+  (let ((buffer (generate-new-buffer "*test ocaml coverage*"))
+        (kill-emacs-hook nil)
+        (process-environment (copy-sequence process-environment)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (spacemacs//ocaml-coverage-setup)
+          (delete-directory (getenv "BISECT_FILE") t))
+      (kill-buffer buffer))
+    (should-not kill-emacs-hook)))
+
+;;; ocaml-coverage-utest.el ends here

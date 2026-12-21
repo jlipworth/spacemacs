@@ -22,6 +22,7 @@
   - [[#debugging-bytecode][Debugging bytecode]]
   - [[#repl-utop][REPL (UTop)]]
   - [[#dune][Dune]]
+    - [[#coverage-and-benchmarks][Coverage and benchmarks]]
 
 * Description
 Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg][Tuareg]], evaluate code in
@@ -463,6 +464,8 @@ compilation buffer, press ~RET~ on a diagnostic to visit its source or use
 | ~SPC m c x~ | Enter an executable and its arguments       |
 | ~SPC m c X~ | Choose an executable and enter arguments    |
 | ~SPC m t a~ | Run all tests                               |
+| ~SPC m t c~ | Run tests and measure coverage              |
+| ~SPC m t C~ | Open the generated HTML coverage report     |
 | ~SPC m t d~ | Run tests under the current directory       |
 | ~SPC m t t~ | Test the current file, or choose from Dune  |
 | ~SPC m t T~ | Select Alcotest groups and individual cases |
@@ -522,6 +525,24 @@ The following bindings insert stanzas in =dune-mode=.
 | ~SPC m i v~ | Insert ~env~ stanza.           |
 | ~SPC m i x~ | Insert ~executables~ stanza.   |
 | ~SPC m i y~ | Insert ~ocamlyacc~ stanza.     |
+
+*** Coverage and benchmarks
+To measure coverage, install [[https://github.com/ocaml-ppx/bisect_ppx#dune][=bisect_ppx=]] in a compatible opam switch.
+Add the instrumentation field to the library you want to measure.
+This example requires Dune language 2.7 or later.
+
+#+BEGIN_SRC dune
+  (library
+    (name demo)
+    (instrumentation (backend bisect_ppx)))
+#+END_SRC
+
+Press ~SPC m t c~ to rerun the workspace tests and see coverage for each
+file. After a successful run, ~SPC m t C~ opens the HTML report. With a
+prefix argument it opens the page for the current source file. Each run
+uses a private temporary directory. Rerunning coverage or killing its
+compilation buffer discards that report. Existing coverage data in the
+workspace is left alone.
 
 For projects that define a =bench= alias, ~SPC m c e~ runs
 =dune build --force @bench=. The project chooses its benchmark runner.
