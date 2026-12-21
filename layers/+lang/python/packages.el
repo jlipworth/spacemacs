@@ -416,6 +416,8 @@
     :init
     (spacemacs/register-repl 'python
                              'spacemacs/python-start-or-switch-repl "python")
+    (spacemacs/register-repl 'python
+                             'spacemacs/python-start-or-switch-ipython "ipython")
     (spacemacs//bind-python-repl-keys)
     (spacemacs//bind-python-formatter-keys)
     (when python-test-runner
@@ -463,6 +465,7 @@
       "sF" 'spacemacs/python-shell-send-defun-switch
       "sf" 'spacemacs/python-shell-send-defun
       "si" 'spacemacs/python-start-or-switch-repl
+      "sI" 'spacemacs/python-start-or-switch-ipython
       "sK" 'spacemacs/python-shell-send-block-switch
       "sk" 'spacemacs/python-shell-send-block
       "sn" 'spacemacs/python-shell-restart

@@ -77,7 +77,8 @@ This layer adds support for the Python language.
 - Fix a missing import statement with [[https://github.com/anachronic/importmagic.el][importmagic]]
 - Pip package manager with [[https://github.com/brotzeit/pippel][pippel]]
 - Interactive debugger using [[https://github.com/emacs-lsp/dap-mode][dap-mode]]
-- Support for ipython notebook and MATLAB-like cells using using [[https://github.com/astoff/code-cells.el][code-cells]]
+- Interactive Python and IPython REPLs
+- IPython notebooks and MATLAB-like cells using [[https://github.com/astoff/code-cells.el][code-cells]]
 
 * Install
 ** Layer
@@ -558,6 +559,32 @@ Spacemacs respects custom =python-shell-interpreter= and
 over Python in the same directory. A virtual environment with only Python
 takes precedence over IPython later on the search path.
 
+For an occasional IPython session, press ~SPC m s I~ in a Python buffer. This
+selects a separate local project REPL for that buffer's sends and restarts.
+Press ~SPC m s I~ in another file in the same project to share the session, or
+set =python-shell-dedicated= to =buffer= for a separate session per file.
+Use ~SPC m s i~ to switch back without closing IPython.
+
+In a uv project, ~SPC m s I~ runs IPython from the existing =.venv=. It also
+supports an explicitly configured =python-shell-virtualenv-root= or an
+activated environment. If that environment lacks IPython the command stops.
+To install it just in the environment, run the following from the project root.
+
+#+BEGIN_SRC sh
+  uv pip install --python .venv ipython
+#+END_SRC
+
+To keep IPython as a development dependency across syncs, use
+=uv add --dev ipython= instead. The REPL command never installs packages,
+runs =uv sync=, or requires the optional =uv= layer tool. Outside a virtual
+environment it searches the Python shell path.
+
+For a package nested under a =uv.lock=, the explicit command checks
+membership with =uv workspace dir= offline. Members share the workspace
+shell. A package with its own =.venv=, lockfile or Git root stays separate.
+With an older uv, activate the environment first or set
+=python-shell-virtualenv-root= in the source buffer.
+
 Use ~SPC m s r~ for ordinary Python regions. On macOS, simple-prompt IPython
 uses a pipe and Python's fallback completion to prevent terminal echo from
 interfering with ~TAB~.
@@ -571,7 +598,11 @@ interfering with ~TAB~.
 | ~SPC m s E~ | send statement and switch to REPL in insert mode             |
 | ~SPC m s f~ | send function and keep code buffer focused                   |
 | ~SPC m s F~ | send function and switch to REPL in insert mode              |
-| ~SPC m s i~ | start inferior REPL process                                  |
+| ~SPC m '~   | start or select the usual Python REPL                        |
+| ~SPC m s i~ | start or select the usual Python REPL                        |
+| ~SPC m s I~ | start or select the project's IPython REPL                   |
+| ~SPC m s k~ | send block and keep code buffer focused                      |
+| ~SPC m s K~ | send block and switch to REPL in insert mode                 |
 | ~SPC m s l~ | send line and keep code buffer focused                       |
 | ~SPC m s L~ | send line and switch to REPL in insert mode                  |
 | ~SPC m s n~ | restart REPL process and keep code buffer focused            |

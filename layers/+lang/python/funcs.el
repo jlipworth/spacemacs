@@ -737,6 +737,9 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
 
 
 ;; REPL
+(defvar-local spacemacs--python-ipython nil
+  "Cons of the previous local shell name and selected virtualenv for IPython.")
+
 (defun spacemacs//python-call-without-hooks (fn &rest args)
   "Call FN with ARGS while suppressing `python-mode-hook' and `python-base-mode-hook'."
   (let ((python-mode-hook nil)
@@ -754,9 +757,11 @@ Bind formatter to `==' for LSP/Eglot and `=' for all other backends."
         (user-error "Python is still starting.  Retry at the prompt"))))
   (apply #'spacemacs//python-call-without-hooks fn args))
 
-(defun spacemacs//python-shell-switch-to-insert ()
-  "Switch to the Python REPL and enter Evil insert state."
-  (python-shell-switch-to-shell)
+(defun spacemacs//python-shell-switch-to-insert (&optional process)
+  "Switch to PROCESS or the current Python REPL and enter Evil insert state."
+  (if process
+      (pop-to-buffer (process-buffer process))
+    (python-shell-switch-to-shell))
   (evil-insert-state))
 
 (defun spacemacs/python-shell-send-block (&optional _arg)
@@ -888,20 +893,122 @@ Interactively, send the active region or the current line."
        (comint-simple-send (python-shell-get-process-or-error t)
                            (if (string-search "\n" input) (concat input "\n") input))))))
 
-(defun spacemacs/python-start-or-switch-repl ()
-  "Start and/or switch to the REPL."
+(defun spacemacs//python-ipython-root ()
+  "Find the project for an explicit IPython session.
+In a nested package, ask uv whether it belongs to the enclosing workspace.
+An independent project's .venv, lockfile or Git root takes precedence."
+  (let ((root (locate-dominating-file
+               default-directory
+               (lambda (dir)
+                 (seq-some (lambda (marker)
+                             (file-exists-p (expand-file-name marker dir)))
+                           '(".venv" "uv.lock" "pyproject.toml" ".git"))))))
+    (or (when-let* (root
+                    ((not (file-exists-p (expand-file-name ".venv" root))))
+                    ((not (file-exists-p (expand-file-name ".git" root))))
+                    (outer (locate-dominating-file root "uv.lock"))
+                    ((not (file-equal-p root outer)))
+                    (uv (executable-find "uv")))
+          ;; Only query ambiguous packages, and only on explicit launch.
+          ;; An older uv may not have the workspace subcommand.
+          (let* ((default-directory root)
+                 status
+                 (path (with-output-to-string
+                         (setq status (process-file
+                                       uv nil (list standard-output nil) nil
+                                       "workspace" "dir" "--offline" "--no-python-downloads")))))
+            (and (eq status 0) (file-equal-p outer (string-trim-right path)) outer)))
+        root
+        (when-let* ((project (project-current))) (project-root project))
+        default-directory)))
+
+(defun spacemacs//python-ipython-venv (root)
+  "Return the virtualenv to use for IPython in ROOT, or nil for PATH."
+  (let* ((local (expand-file-name ".venv" root))
+         (venv (or (and (local-variable-p 'python-shell-virtualenv-root)
+                        python-shell-virtualenv-root)
+                   (bound-and-true-p pyvenv-activate)
+                   (and (file-directory-p local) local)
+                   python-shell-virtualenv-root
+                   (bound-and-true-p pyvenv-virtual-env)
+                   (getenv "VIRTUAL_ENV"))))
+    (cond (venv (directory-file-name (expand-file-name venv)))
+          ((or (file-exists-p local) (file-exists-p (expand-file-name "uv.lock" root)))
+           (user-error "Activate the project's virtualenv before starting IPython")))))
+
+(defun spacemacs//python-ipython-executable (venv)
+  "Find IPython in VENV, consulting the shell search path only without VENV."
+  (or (spacemacs//python-shell-executable '("ipython3" "ipython") venv t)
+      (if venv (user-error "Install IPython in %s first" venv)
+        (user-error "IPython is not on the Python shell search path"))))
+
+(defun spacemacs//python-ipython-run (venv &optional command)
+  "Run IPython COMMAND in VENV, or restart the current IPython shell."
+  (let ((python-shell-virtualenv-root venv)
+        ;; python.el already recognizes IPython's simple prompts.
+        (python-shell-prompt-detect-enabled nil)
+        (process-environment (copy-sequence process-environment)))
+    (when venv
+      ;; python.el sets VIRTUAL_ENV and exec-path, but not PATH for !commands.
+      (setenv "PATH" (concat (car (python-shell-calculate-exec-path))
+                             path-separator (getenv "PATH"))))
+    (if command (run-python command) (python-shell-restart))))
+
+(defun spacemacs/python-start-or-switch-ipython ()
+  "Start or select project IPython for this buffer's sends and restarts.
+Use `spacemacs/python-start-or-switch-repl' to return to the usual shell."
   (interactive)
+  (require 'python)
+  (when (file-remote-p default-directory)
+    (user-error "Use run-python for remote interpreters"))
+  (let* ((root (spacemacs//python-ipython-root))
+         (venv (spacemacs//python-ipython-venv root))
+         (ipython (spacemacs//python-ipython-executable venv))
+         ;; python.el's project dedication uses only the directory basename.
+         (name (let* ((dir (abbreviate-file-name (directory-file-name root)))
+                      (python-shell-buffer-name (format "IPython[%s]" dir)))
+                 (python-shell-get-process-name
+                  (and (eq python-shell-dedicated 'buffer) 'buffer))))
+         (running (get-buffer-process (format "*%s*" name))))
+    (when (and running (not (equal (car (process-command running)) ipython)))
+      (user-error "A different interpreter is running in *%s*" name))
+    (let ((process
+           (or running
+               (let ((default-directory root)
+                     (python-shell-buffer-name name))
+                 (spacemacs//python-ipython-run
+                  venv (combine-and-quote-strings (list ipython "-i" "--simple-prompt")))))))
+      (setq spacemacs--python-ipython
+            (cons (if spacemacs--python-ipython
+                      (car spacemacs--python-ipython)
+                    (and (local-variable-p 'python-shell-buffer-name)
+                         python-shell-buffer-name))
+                  venv))
+      (setq-local python-shell-buffer-name name)
+      (spacemacs//python-shell-switch-to-insert process))))
+
+(defun spacemacs/python-start-or-switch-repl ()
+  "Start or switch to the configured Python REPL and select it for sends."
+  (interactive)
+  (when spacemacs--python-ipython
+    (if-let* ((name (car spacemacs--python-ipython)))
+        (setq-local python-shell-buffer-name name)
+      (kill-local-variable 'python-shell-buffer-name))
+    (setq spacemacs--python-ipython nil))
   (if-let* ((shell-process (or (python-shell-get-process)
                                (call-interactively #'run-python))))
-      (progn
-        (pop-to-buffer (process-buffer shell-process))
-        (evil-insert-state))
+      (spacemacs//python-shell-switch-to-insert shell-process)
     (error "Failed to start python shell properly")))
 
 (defun spacemacs/python-shell-restart ()
   "Restart python shell."
   (interactive)
-  (spacemacs//python-call-without-hooks #'python-shell-restart))
+  (if spacemacs--python-ipython
+      (let ((venv (cdr spacemacs--python-ipython)))
+        (with-current-buffer (or (get-buffer (format "*%s*" python-shell-buffer-name))
+                                 (user-error "No IPython shell"))
+          (spacemacs//python-call-without-hooks #'spacemacs//python-ipython-run venv)))
+    (spacemacs//python-call-without-hooks #'python-shell-restart)))
 
 (defun spacemacs/python-shell-restart-switch ()
   "Restart python shell and switch to it in insert mode."
