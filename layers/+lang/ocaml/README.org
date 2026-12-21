@@ -456,6 +456,7 @@ compilation buffer, press ~RET~ on a diagnostic to visit its source or use
 | ~SPC m c b~ | Build the workspace                         |
 | ~SPC m c c~ | Compile with an editable command            |
 | ~SPC m c d~ | Build and open project documentation        |
+| ~SPC m c e~ | Run the project's =@bench= alias            |
 | ~SPC m c f~ | Check formatting with =dune build @fmt=     |
 | ~SPC m c i~ | Build the project index with =@ocaml-index= |
 | ~SPC m c n~ | Create a new Dune project                   |
@@ -521,3 +522,6 @@ The following bindings insert stanzas in =dune-mode=.
 | ~SPC m i v~ | Insert ~env~ stanza.           |
 | ~SPC m i x~ | Insert ~executables~ stanza.   |
 | ~SPC m i y~ | Insert ~ocamlyacc~ stanza.     |
+
+For projects that define a =bench= alias, ~SPC m c e~ runs
+=dune build --force @bench=. The project chooses its benchmark runner.
