@@ -70,8 +70,8 @@
         "tt" 'spacemacs/ocaml-dune-test-current
         "tT" 'spacemacs/ocaml-dune-alcotest
         "tw" 'spacemacs/ocaml-dune-test-watch
-        "tP" 'dune-promote
-        "tp" 'dune-runtest-and-promote))
+        "tP" 'spacemacs/ocaml-dune-promote
+        "tp" 'spacemacs/ocaml-dune-runtest-and-promote))
     (spacemacs/declare-prefix-for-mode 'dune-mode "mi" "insert-form")
     (spacemacs/set-leader-keys-for-major-mode 'dune-mode
       "cc" 'compile

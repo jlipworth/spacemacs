@@ -399,8 +399,8 @@ or use =M-x next-error=. Stop a watch with ~C-c C-k~ in its compilation buffer.
 | ~SPC m t s~ | Choose a test executable in the workspace   |
 | ~SPC m t l~ | Repeat the last test run in this switch     |
 | ~SPC m t w~ | Watch for changes and rerun tests           |
-| ~SPC m t p~ | Run tests and promote                       |
-| ~SPC m t P~ | Promote pending corrections                 |
+| ~SPC m t p~ | Test this directory and review a correction |
+| ~SPC m t P~ | Review a pending correction for this file   |
 
 With Dune 3.22 or later, use ~SPC m t t~ in =test/check.ml= to run the
 test executable for that file. Dune also recognizes files with inline tests.
@@ -416,6 +416,13 @@ executable, directory or full run. File, selected and repeated runs use
 Dune's usual cache, retrying failures and changed tests. Give either command
 a prefix argument to force a fresh run. Directory runs only cover that
 subtree, so running in =lib/= skips a sibling =test/= directory.
+
+For expect tests, save the file and press ~SPC m t p~. This runs the
+=runtest= alias in that directory and waits for Dune to finish. A failed
+comparison is expected. Review the diff and confirm to promote only the
+current file. To review a pending correction from a previous run, use
+~SPC m t P~. Both commands require =dune promotion diff=. If the file
+changes while the tests run, save or revert it and run the tests again.
 
 For a test executable using [[https://github.com/mirage/alcotest][Alcotest]], press ~SPC u SPC m t T~ to list
 its groups and zero-based case numbers. Press ~SPC m t T~ to select the
