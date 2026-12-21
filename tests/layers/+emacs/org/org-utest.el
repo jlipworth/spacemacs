@@ -249,3 +249,57 @@
                                (org-link-get-parameter "https" :follow)))))
           (kill-buffer buf1)
           (kill-buffer buf2))))))
+
+(ert-deftest org-hook-hygiene-valign-appear-modern-roam-helm ()
+  (org-test--run-isolated
+   `(progn
+      (defvar dotspacemacs-editing-style 'vim)
+      (defvar org-enable-roam-protocol t)
+      (defvar org-enable-modern-support t)
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--org-layer-dir) nil t)
+      ;; `org-enable-roam-protocol' implies `org-enable-roam-support'.
+      (should org-enable-roam-support)
+      ;; `org/post-init-org-superstar' removes `org-superstar-mode' when `org-modern' is enabled.
+      (add-hook 'org-mode-hook 'org-superstar-mode)
+      (org/post-init-org-superstar)
+      (should-not (memq 'org-superstar-mode org-mode-hook))
+      ;; `org/post-init-helm' does not pre-bind `helm-imenu-extra-modes'.
+      (org/post-init-helm)
+      (should-not (boundp 'helm-imenu-extra-modes))
+      ;; `spacemacs//valign-maybe-remove-advice' keeps advices while another buffer uses `valign-mode'.
+      (let ((removed 0)
+            (b1 (generate-new-buffer " *v1*"))
+            (b2 (generate-new-buffer " *v2*")))
+        (unwind-protect
+            (cl-letf (((symbol-function 'valign-remove-advice)
+                       (lambda () (setq removed (1+ removed)))))
+              (with-current-buffer b1 (setq-local valign-mode t))
+              (with-current-buffer b2 (setq-local valign-mode t))
+              ;; Disabling b1 while b2 still has valign-mode must NOT strip global advices.
+              (with-current-buffer b1
+                (setq-local valign-mode nil)
+                (spacemacs//valign-maybe-remove-advice))
+              (should (= removed 0))
+              ;; Disabling the last buffer removes global advices once.
+              (with-current-buffer b2
+                (setq-local valign-mode nil)
+                (spacemacs//valign-maybe-remove-advice))
+              (should (= removed 1)))
+          (kill-buffer b1)
+          (kill-buffer b2)))
+      ;; `spacemacs//org-appear-setup-evil' adds on enable and removes + stops on disable.
+      (let ((stopped 0))
+        (cl-letf (((symbol-function 'org-appear-manual-stop)
+                   (lambda () (setq stopped (1+ stopped)))))
+          (with-temp-buffer
+            (setq-local org-appear-mode t)
+            (spacemacs//org-appear-setup-evil)
+            (should (memq #'org-appear-manual-start evil-insert-state-entry-hook))
+            (should (memq #'org-appear-manual-stop evil-insert-state-exit-hook))
+            (setq-local org-appear-mode nil)
+            (spacemacs//org-appear-setup-evil)
+            (should-not (memq #'org-appear-manual-start evil-insert-state-entry-hook))
+            (should-not (memq #'org-appear-manual-stop evil-insert-state-exit-hook))
+            (should (= stopped 1))))))))

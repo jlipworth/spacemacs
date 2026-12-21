@@ -128,14 +128,48 @@
 
 
 
-(defun spacemacs//evil-org-mode ()
-  (evil-org-mode)
-  (evil-normalize-keymaps))
-
 (defun spacemacs/org-setup-evil-surround ()
-  (with-eval-after-load 'evil-surround
-    (add-to-list 'evil-surround-pairs-alist '(?: . spacemacs//surround-drawer))
-    (add-to-list 'evil-surround-pairs-alist '(?# . spacemacs//surround-code))))
+  (add-to-list 'evil-surround-pairs-alist '(?: . spacemacs//surround-drawer))
+  (add-to-list 'evil-surround-pairs-alist '(?# . spacemacs//surround-code)))
+
+(defun spacemacs//org-present-start ()
+  "Initiate `org-present' mode."
+  (org-present-big)
+  (org-display-inline-images)
+  (org-present-hide-cursor)
+  (org-present-read-only)
+  ;; Ensure Evil activates the normal-state keymap in `org-present-mode'.
+  (when (memq dotspacemacs-editing-style '(vim hybrid))
+    (evil-normal-state)))
+
+(defun spacemacs//org-present-end ()
+  "Clean up after `org-present' mode exits."
+  (unless org-startup-with-inline-images
+    (org-remove-inline-images))
+  (org-present-show-cursor))
+
+(defun spacemacs//valign-maybe-remove-advice ()
+  "Remove global `valign' advices only when no live buffer uses `valign-mode'."
+  (unless (or (bound-and-true-p valign-mode)
+              (cl-some (lambda (buf)
+                         (and (local-variable-p 'valign-mode buf)
+                              (buffer-local-value 'valign-mode buf)))
+                       (buffer-list)))
+    (valign-remove-advice)))
+
+(defun spacemacs//org-appear-setup-evil ()
+  "Sync `org-appear' manual trigger hooks with Evil insert/hybrid state."
+  (when-let* ((hooks
+               (pcase dotspacemacs-editing-style
+                 ('vim '(evil-insert-state-entry-hook . evil-insert-state-exit-hook))
+                 ('hybrid '(evil-hybrid-state-entry-hook . evil-hybrid-state-exit-hook)))))
+    (if org-appear-mode
+        (progn
+          (add-hook (car hooks) #'org-appear-manual-start nil t)
+          (add-hook (cdr hooks) #'org-appear-manual-stop nil t))
+      (remove-hook (car hooks) #'org-appear-manual-start t)
+      (remove-hook (cdr hooks) #'org-appear-manual-stop t)
+      (org-appear-manual-stop))))
 
 (defun spacemacs//org-maybe-activate-evil-insert (&rest _)
   "Switch to evil insert state if the current state is normal.
