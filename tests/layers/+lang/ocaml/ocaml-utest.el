@@ -31,6 +31,8 @@
       (should (equal (spacemacs/ocaml-dune-build) "my-wrapper dune build"))
       (should (equal (spacemacs/ocaml-dune-check-format)
                      (ocaml-test--wrapped-command "build" "@fmt")))
+      (should (equal (spacemacs/ocaml-dune-index)
+                     (ocaml-test--wrapped-command "build" "@ocaml-index")))
       (should (equal (spacemacs/ocaml-dune-test) "my-wrapper dune runtest"))
       (should (equal (spacemacs/ocaml-dune-test-directory)
                      (ocaml-test--wrapped-command "build" "--" "@nested tests/runtest")))
