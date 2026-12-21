@@ -1,4 +1,4 @@
-;;; funcs.el --- Org Layer functions File for Spacemacs  -*- lexical-binding: nil; -*-
+;;; funcs.el --- Org Layer functions File for Spacemacs  -*- lexical-binding: t; -*-
 ;;
 ;; Copyright (c) 2012-2025 Sylvain Benner & Contributors
 ;;
@@ -21,8 +21,36 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-;; Autoload space-doc-mode
-(autoload 'space-doc-mode "space-doc" nil 'interactive)
+(defmacro spacemacs|org-emphasize (fname char)
+  "Make function for setting the emphasis in org mode."
+  `(defun ,fname () (interactive)
+          (org-emphasize ,char)))
+
+(define-minor-mode spacemacs//org-note-mode
+  "A minor mode to provide Spacemacs key bindings for *Org Note* buffers.")
+
+;; Insert key for org-mode and markdown a la C-h k
+;; from SE https://emacs.stackexchange.com/a/2208
+(defun spacemacs/insert-keybinding-org (key)
+  "Ask for a key then insert its description.
+Will work on both org-mode and any mode that accepts plain html."
+  (interactive "kType key sequence: ")
+  (let ((tag "@@html:<kbd>@@ %s @@html:</kbd>@@"))
+    (if (equal key "\r")
+        (progn
+          (insert (format tag ""))
+          (forward-char -8))
+      (insert (format tag (help-key-description key nil))))))
+
+(defun spacemacs//org-agenda-remove-deadline ()
+  "Remove the deadline from the current agenda entry."
+  (interactive)
+  (org-agenda-deadline '(4)))
+
+(defun spacemacs//org-agenda-remove-schedule ()
+  "Remove the schedule from the current agenda entry."
+  (interactive)
+  (org-agenda-schedule '(4)))
 
 (defun org-clocks-prefix ()
   (if org-enable-org-contacts-support
@@ -197,6 +225,8 @@ into buffer, but are not Evil-aware (e.g. `org-insert-item')."
   (interactive)
   (org-trello-sync-card))
 
+(autoload #'org-clock-jump-to-current-clock "org-clock")
+
 (defun spacemacs/org-clock-jump-to-current-clock ()
   (interactive)
   (org-clock-jump-to-current-clock))
@@ -215,11 +245,11 @@ For example: To unfold from a magit diff buffer, evaluate the following:
 
 ;; Based on the suggestion here:
 ;; https://orgmode.org/manual/Breaking-Down-Tasks.html
-(defun spacemacs/org-summary-todo-naive-auto (n-done n-not-done)
+(defun spacemacs/org-summary-todo-naive-auto (_n-done n-not-done)
   "Switch entry to DONE when all subentries are done, to TODO otherwise."
   (org-todo (if (= n-not-done 0) "DONE" "TODO")))
 
-(defun spacemacs/org-summary-todo-semiauto (n-done n-not-done)
+(defun spacemacs/org-summary-todo-semiauto (_n-done n-not-done)
   "Prompt to change entry state when the state of the subentries imply it."
   (and (org-get-todo-state) ;; Don't force a todo state if there is none yet
        ;; If either it is in a todo state but should be in a done state
