@@ -345,3 +345,44 @@
       (should (equal (cdr (assoc "mmji" mode-prefixes)) "issues"))
       (should (equal (cdr (assoc "aort" global-prefixes)) "org-roam-tags"))
       (should (equal (cdr (assoc "mrt" mode-prefixes)) "org-roam-tags")))))
+
+(ert-deftest org-lazy-link-modules-and-oc-basic ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (require 'org)
+      (spacemacs//org-setup-lazy-link-modules)
+      (advice-add 'org-set-font-lock-defaults :around
+                  #'spacemacs//org-defer-cite-processor-during-font-lock)
+      (advice-add 'org-cite-activate :around
+                  #'spacemacs//org-cite-activate-lazy)
+      ;; Opening a normal Org buffer without citations loads zero heavy ol-* or oc-basic.
+      (with-temp-buffer
+        (insert "* Heading\nPlain text without citations.\n")
+        (org-mode)
+        (font-lock-ensure)
+        (should-not (featurep 'ol-gnus))
+        (should-not (featurep 'ol-eww))
+        (should-not (featurep 'ol-docview))
+        (should-not (featurep 'ol-bibtex))
+        (should-not (featurep 'oc-basic))
+        ;; All lazy link types are still registered in `org-link-parameters'.
+        (should (assoc "gnus" org-link-parameters))
+        (should (assoc "doi" org-link-parameters))
+        (should (assoc "info" org-link-parameters))
+        ;; Running :store in `org-mode' does not load `ol-gnus'.
+        (should-not (funcall (org-link-get-parameter "gnus" :store)))
+        (should-not (featurep 'ol-gnus))
+        ;; Exporting a `doi:' link lazily loads ONLY `ol-doi'.
+        (let ((exported (funcall (org-link-get-parameter "doi" :export)
+                                 "10.1000/182" "DOI" 'html nil)))
+          (should (stringp exported))
+          (should (featurep 'ol-doi))
+          (should-not (featurep 'ol-gnus))))
+      ;; Fontifying a buffer WITH a `[cite:@key]' lazily loads `oc-basic'.
+      (with-temp-buffer
+        (insert "* Refs\nSee [cite:@knuth1984].\n")
+        (org-mode)
+        (font-lock-ensure)
+        (should (featurep 'oc-basic))))))
