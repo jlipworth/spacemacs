@@ -177,12 +177,12 @@ To generate a table of contents type on top of the buffer:
 
 ** Header navigation
 
-| Key binding | Description                  |
-|-------------+------------------------------|
-| ~gj~        | outline forward same level   |
-| ~gk~        | outline backward same level  |
-| ~gh~        | outline up one level         |
-| ~gl~        | outline next visible heading |
+| Key binding | Description                   |
+|-------------+-------------------------------|
+| ~gj~        | markdown forward same level   |
+| ~gk~        | markdown backward same level  |
+| ~gh~        | markdown up one level         |
+| ~gl~        | markdown next visible heading |
 
 ** Buffer-wide commands
 

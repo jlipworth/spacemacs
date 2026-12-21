@@ -53,8 +53,8 @@
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
-        "cr" 'gh-md-render-buffer))))
+      (spacemacs//markdown-set-default-leader-keys
+       "cr" 'gh-md-render-buffer))))
 
 (defun markdown/post-init-valign ()
   (add-hook 'markdown-mode-hook #'spacemacs//markdown-maybe-enable-valign)
@@ -71,17 +71,19 @@
   (use-package edit-indirect
     :defer t
     :config
+    (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-leader-key)
+      (spacemacs/set-leader-keys-for-minor-mode 'edit-indirect--overlay
+        dotspacemacs-major-mode-leader-key 'edit-indirect-commit))
     (spacemacs/set-leader-keys-for-minor-mode 'edit-indirect--overlay
       "c" 'edit-indirect-commit
       "a" 'edit-indirect-abort
-      "k" 'edit-indirect-abort)
-    (when (spacemacs//acceptable-leader-p dotspacemacs-major-mode-leader-key)
-      (spacemacs/set-leader-keys-for-minor-mode 'edit-indirect--overlay
-        dotspacemacs-major-mode-leader-key 'edit-indirect-commit))))
+      "k" 'edit-indirect-abort)))
 
 (defun markdown/init-markdown-mode ()
   (use-package markdown-mode
-    :mode ("\\.mdk\\'" . markdown-mode)
+    :mode
+    (("\\.mdk\\'" . markdown-mode)
+     ("\\.mdx\\'" . markdown-mode))
     :defer t
     :init
     ;; Make markdown-mode behave a bit more like org w.r.t. code blocks i.e.
@@ -103,7 +105,7 @@
                       ("mx" . "markdown/text")))
       (spacemacs/declare-prefix-for-mode
         'markdown-mode (car prefix) (cdr prefix)))
-    (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+    (spacemacs//markdown-set-default-leader-keys
         ;; rebind this so terminal users can use it
         "'" 'markdown-edit-code-block
         "M-RET" 'markdown-insert-list-item
@@ -186,17 +188,19 @@
       "P"   'markdown-previous-link
       "<RET>" 'markdown-do)
     (when (eq 'eww markdown-live-preview-engine)
-      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+      (spacemacs//markdown-set-default-leader-keys
         "cP" 'markdown-live-preview-mode))
     (dolist (mode (remq 'markdown-mode markdown--key-bindings-modes))
       (spacemacs/inherit-leader-keys-from-parent-mode mode 'markdown-mode))
     ;; Header navigation in normal state movements
     (evil-define-key 'normal markdown-mode-map
-      "gj" 'outline-forward-same-level
-      "gk" 'outline-backward-same-level
-      "gh" 'outline-up-heading
-      ;; next visible heading is not exactly what we want but close enough
-      "gl" 'outline-next-visible-heading)
+      "gj" 'markdown-forward-same-level
+      "gk" 'markdown-backward-same-level
+      "gh" 'markdown-up-heading
+      "gl" 'markdown-next-visible-heading)
+    ;; Allow closing read-only markdown/gfm view buffers with `q' in normal state
+    (evil-define-key 'normal markdown-view-mode-map
+      "q" 'kill-current-buffer)
     ;; Promotion, Demotion
     (add-hook 'spacemacs-editing-style-hook
               'spacemacs//markdown-hjkl-promotion-demotion)
@@ -211,14 +215,19 @@
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
-        "it" 'markdown-toc-generate-toc
-        "p" 'markdown-toc-follow-link-at-point))))
+      (spacemacs//markdown-set-default-leader-keys
+       "it" 'markdown-toc-generate-toc
+       "p" 'markdown-toc-follow-link-at-point))))
 
 (defun markdown/init-vmd-mode ()
   (use-package vmd-mode
     :defer t
     :init
     (with-eval-after-load 'markdown-mode
-      (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
-        "cP" 'vmd-mode))))
+      (if (and (boundp 'spacemacs-markdown-mode-map)
+               (eq (lookup-key spacemacs-markdown-mode-map (kbd "cP"))
+                   'markdown-live-preview-mode))
+          (spacemacs/set-leader-keys-for-major-mode 'markdown-mode
+            "cP" 'vmd-mode)
+        (spacemacs//markdown-set-default-leader-keys
+         "cP" 'vmd-mode)))))
