@@ -6,6 +6,7 @@
 (ert-deftest ocaml-dune-project-keys-work-in-source-and-dune-buffers ()
   (dolist (map (list spacemacs-tuareg-mode-map spacemacs-dune-mode-map))
     (dolist (entry '(("c." . spacemacs/ocaml-dune-rerun)
+                     ("cd" . spacemacs/ocaml-dune-doc)
                      ("cn" . spacemacs/ocaml-dune-new)
                      ("cx" . spacemacs/ocaml-dune-exec)
                      ("cX" . spacemacs/ocaml-dune-exec-target)))
@@ -57,16 +58,30 @@
                              (ocaml-test--compile
                               (spacemacs/ocaml-dune-exec-target "./bin/main.bc.exe" "done")))))))
 
-(ert-deftest ocaml-dune-creates-fresh-project ()
+(ert-deftest ocaml-dune-creates-fresh-project-and-only-opens-successful-docs ()
   (skip-unless (eq 0 (process-file "dune" nil nil nil "init" "project" "--help=plain")))
   (let* ((parent (make-temp-file "new projects " t))
          (dir (expand-file-name "hello" parent))
-         (project (expand-file-name "dune-project" dir)))
+         (project (expand-file-name "dune-project" dir))
+         (index (expand-file-name "_build/default/_doc/_html/index.html" dir))
+         opened)
     (save-window-excursion
       (unwind-protect
           (progn
             (spacemacs/ocaml-dune-new dir)
             (should (file-equal-p buffer-file-name project))
             (should (file-exists-p "bin/main.ml"))
-            (should-error (spacemacs/ocaml-dune-new dir) :type 'user-error))
+            (should-error (spacemacs/ocaml-dune-new dir) :type 'user-error)
+            (cl-letf (((symbol-function 'browse-url-of-file) (lambda (file) (push file opened))))
+              (when (executable-find "odoc")
+                (ocaml-test--compile (spacemacs/ocaml-dune-doc))
+                (should (file-equal-p (car opened) index))
+                (setq opened nil))
+              ;; A failed rebuild must not open a stale report.
+              (unless (file-regular-p index)
+                (make-directory (file-name-directory index) t)
+                (with-temp-file index (insert "old")))
+              (with-temp-file "lib/dune" (insert "(library\n"))
+              (ocaml-test--compile (spacemacs/ocaml-dune-doc) t)
+              (should-not opened)))
         (when-let* ((buffer (get-file-buffer project))) (kill-buffer buffer))))))
