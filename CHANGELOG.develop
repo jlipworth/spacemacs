@@ -269,6 +269,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
   tree-sitter support for navigation and UTop sends.
 - Added project file navigation, opam package listing, linting and dependency
   preview with a separate confirmed installation command.
+- Added commands to run a Dune executable, select a target and repeat the
+  previous run for the current workspace and switch.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

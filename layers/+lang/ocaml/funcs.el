@@ -695,6 +695,113 @@ With PROJECT, stop at the nearest project or workspace boundary."
       dune-command
     (spacemacs//ocaml-tool "dune")))
 
+(defun spacemacs//ocaml-dune-run-key ()
+  "Identify the workspace and switch for a repeatable Dune command."
+  (cons (file-truename (or (spacemacs//ocaml-dune-root)
+                           (user-error "No dune-project or dune-workspace found")))
+        (spacemacs//ocaml-switch-id)))
+
+(defun spacemacs//ocaml-dune-query (&rest args)
+  "Run Dune with literal ARGS from the workspace and return raw stdout on success."
+  (let* ((default-directory (or (spacemacs//ocaml-dune-root)
+                                (user-error "No dune-project or dune-workspace found")))
+         (command (concat (spacemacs//ocaml-dune-command) " "
+                          (mapconcat #'shell-quote-argument args " ")))
+         (coding-system-for-read 'no-conversion)
+         status
+         (output (with-output-to-string
+                   ;; Keep the source buffer's switch and the exact byte counts
+                   ;; in Dune's canonical S-expressions.
+                   (with-current-buffer standard-output (set-buffer-multibyte nil))
+                   ;; Dune writes the plain target listing to stderr. Keep
+                   ;; stderr out of its machine-readable metadata.
+                   (setq status
+                         (process-file shell-file-name nil
+                                       (if (equal (seq-take args 2) '("describe" "targets"))
+                                           standard-output (list standard-output nil))
+                                       nil shell-command-switch command)))))
+    (and (eq status 0) output)))
+
+(defun spacemacs//ocaml-dune-csexp (bytes)
+  "Decode one canonical S-expression from BYTES, or nil if malformed.
+Dune encodes atoms as a decimal byte length, a colon and UTF-8 text."
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert bytes)
+    (goto-char (point-min))
+    (let (stack items)
+      (catch 'invalid
+        (while (not (eobp))
+          (cond
+           ((eq (char-after) ?\()
+            (push items stack)
+            (setq items nil)
+            (forward-char))
+           ((and stack (eq (char-after) ?\)))
+            (setq items (cons (nreverse items) (pop stack)))
+            (forward-char))
+           ((looking-at "\\([0-9]+\\):")
+            (let* ((start (match-end 0))
+                   (end (+ start (string-to-number (match-string 1)))))
+              (when (> end (point-max)) (throw 'invalid nil))
+              (push (decode-coding-string (buffer-substring start end) 'utf-8-unix) items)
+              (goto-char end)))
+           (t (throw 'invalid nil))))
+        (when (and (null stack) (length= items 1) (listp (car items)))
+          (car items))))))
+
+(defun spacemacs//ocaml-dune-describe (kind)
+  "Return Dune's description of KIND as nested lists of strings, if available."
+  (when-let* ((output (apply #'spacemacs//ocaml-dune-query "describe" kind "--format=csexp"
+                             (when (equal kind "workspace") '("--lang=0.1")))))
+    (spacemacs//ocaml-dune-csexp output)))
+
+(defun spacemacs//ocaml-dune-executables (&optional extension workspace)
+  "List executable names in Dune's WORKSPACE description with EXTENSION.
+The default extension is exe.  Dune reports names, not enabled link modes."
+  (let* ((entries (or workspace (spacemacs//ocaml-dune-describe "workspace")))
+         (context (cadr (assoc "build_context" entries)))
+         targets)
+    (dolist (entry entries)
+      ;; All executables in a stanza share its .NAME.eobjs/byte directory.
+      (when-let* (((equal (car entry) "executables"))
+                  (fields (cadr entry))
+                  (dir (car (cadr (assoc "include_dirs" fields))))
+                  (context)
+                  ((string-prefix-p (concat context "/") dir))
+                  ((string-match "/\\.[^/]+\\.eobjs/[^/]+\\'" dir)))
+        (let ((path (substring dir (length context) (match-beginning 0))))
+          (dolist (name (cadr (assoc "names" fields)))
+            (push (concat "." path "/" name "." (or extension "exe")) targets)))))
+    (sort targets #'string<)))
+
+(defun spacemacs//ocaml-dune-targets (&optional debug)
+  "Suggest runnable workspace targets, or only bytecode targets for DEBUG."
+  (let* ((names (spacemacs//ocaml-dune-executables (if debug "bc" "exe")))
+         (dirs (delete-dups (mapcar #'file-name-directory names)))
+         ;; Workspace descriptions omit link modes. Ask for all directories
+         ;; together. Dune emits one paragraph per directory, in input order.
+         (bytes (and dirs (apply #'spacemacs//ocaml-dune-query
+                                 "describe" "targets" "--" dirs)))
+         ;; Allow LF and CRLF in this plain-text response. Keep the
+         ;; canonical S-expressions from other queries byte-exact.
+         (groups (and bytes (split-string (decode-coding-string bytes 'utf-8)
+                                          "\n\n+" t))))
+    (if (/= (length groups) (length dirs))
+        names
+      (let* ((files (mapcar (lambda (group) (split-string group "\n" t)) groups))
+             (targets (cl-pairlis dirs files)))
+        (cl-loop for name in names
+                 for dir = (file-name-directory name)
+                 for available = (cdr (assoc dir targets))
+                 for base = (file-name-base name)
+                 for target = (seq-find (lambda (file) (member file available))
+                                        (if debug (list (concat base ".bc"))
+                                          (list (concat base ".exe")
+                                                (concat base ".bc.exe")
+                                                (concat base ".bc"))))
+                 when target collect (concat dir target))))))
+
 (defun spacemacs//ocaml-dune-compilation-mode ()
   "Set up a Dune compilation buffer, including on `recompile'."
   (compilation-mode)
@@ -741,6 +848,40 @@ With PROJECT, stop at the nearest project or workspace boundary."
   "Build the Dune index used by project-wide occurrences."
   (interactive)
   (spacemacs//ocaml-dune-run 'index "build" "@ocaml-index"))
+
+(defvar spacemacs--ocaml-dune-last-execs (make-hash-table :test #'equal)
+  "Last argument list passed to Dune exec in each workspace and switch.")
+
+(defun spacemacs//ocaml-dune-run-executable (args)
+  "Run the executable and arguments in ARGS and remember them for a rerun."
+  (when (member (car args) '(nil ""))
+    (user-error "Specify an executable, e.g. ./bin/main.exe"))
+  (let ((key (spacemacs//ocaml-dune-run-key)))
+    (prog1 (apply #'spacemacs//ocaml-dune-run 'exec "exec" "--" args)
+      (puthash key args spacemacs--ocaml-dune-last-execs))))
+
+(defun spacemacs/ocaml-dune-exec (command)
+  "Run COMMAND, a program and its arguments, with Dune."
+  (interactive (list (read-string "Dune executable and arguments: ")))
+  (spacemacs//ocaml-dune-run-executable (split-string-and-unquote command)))
+
+(defun spacemacs/ocaml-dune-exec-target (target arguments)
+  "Choose a workspace executable TARGET and run it with ARGUMENTS."
+  (interactive
+   (let ((targets (spacemacs//ocaml-dune-targets)))
+     (unless targets
+       (user-error "No executables from dune describe workspace.  Enter one with SPC m c x"))
+     (list (completing-read "Dune executable: " targets nil t nil nil (car targets))
+           (read-string "Arguments: "))))
+  (spacemacs//ocaml-dune-run-executable
+   (cons target (split-string-and-unquote arguments))))
+
+(defun spacemacs/ocaml-dune-rerun ()
+  "Repeat the last Dune executable and arguments in this workspace and switch."
+  (interactive)
+  (let ((args (gethash (spacemacs//ocaml-dune-run-key) spacemacs--ocaml-dune-last-execs)))
+    (unless args (user-error "No previous Dune run for this workspace and switch"))
+    (apply #'spacemacs//ocaml-dune-run 'exec "exec" "--" args)))
 
 (defun spacemacs/ocaml-dune-test (&optional force)
   "Run all tests in the Dune workspace, bypassing the cache with prefix FORCE."
