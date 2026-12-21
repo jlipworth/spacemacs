@@ -37,5 +37,5 @@
   ],
   "pr": null,
   "tracking": null,
-  "notes": "Ordered 7-commit proposal series documented in .git/info/python-repl-8a014b68a/series.tsv; submit sequentially one commit per PR."
+  "notes": "Ordered 7-commit proposal series documented in .git/info/python-repl-8a014b68a/series.tsv; submit sequentially one commit per PR. Related feature request: spacemacs-python-ipython-proposal. Port the IPython changes to upstream's shell setup and tests separately from the standalone send-line fix."
 }

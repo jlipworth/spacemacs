@@ -1,0 +1,20 @@
+{
+  "id": "spacemacs-python-ipython-proposal",
+  "kind": "issue",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[python] Improve interactive IPython support",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "tracking": "jlipworth/spacemacs#1",
+  "notes": "Related implementation series: spacemacs-python-repl-series. See layers/+lang/python/REPL_PROPOSAL.md for test results and porting notes.\n\nDraft issue body\n\nThe Python layer already supports automatic IPython discovery. I've been working on improving the interactive workflow, particularly when using uv-managed project environments.\n\nOne addition is `SPC m s I` to explicitly start or switch to a project IPython session while preserving the usual `SPC m s i` behavior. I've also made improvements to multiline evaluation, code cells and REPL completion.\n\nAny interest in seeing some small PRs around this?",
+  "issue": null
+}
