@@ -998,6 +998,85 @@ This executes the binary directly with Dune, bypassing custom test actions."
   (interactive)
   (spacemacs//ocaml-dune-run 'watch "runtest" "--watch"))
 
+;;; Review and promotion of expected output
+
+(defun spacemacs//ocaml-dune-promotion-state (&optional expected)
+  "Check the current file and return its promotion state, requiring EXPECTED if set."
+  (unless (and buffer-file-name (not buffer-read-only) (file-regular-p buffer-file-name)
+               (file-writable-p buffer-file-name) (not (file-symlink-p buffer-file-name)))
+    (user-error "Visit a writable source file to promote it"))
+  (when (or (buffer-modified-p) (not (verify-visited-file-modtime (current-buffer))))
+    (user-error "Save or revert the file before promoting it"))
+  (let* ((key (spacemacs//ocaml-dune-run-key))
+         (file (file-truename buffer-file-name))
+         (state (list (spacemacs//ocaml-dune-relative-name file (car key)) key
+                      (buffer-chars-modified-tick) (visited-file-modtime)
+                      (getenv "DUNE_BUILD_DIR"))))
+    (unless (file-in-directory-p file (car key))
+      (user-error "File is outside the Dune workspace"))
+    (when (and expected (not (equal state expected)))
+      (user-error "File, workspace or switch changed. Run the tests again"))
+    state))
+
+(defun spacemacs/ocaml-dune-promote (&optional expected)
+  "Review and promote only the current file if it still matches EXPECTED."
+  (interactive)
+  (require 'ansi-color)
+  (let* ((state (spacemacs//ocaml-dune-promotion-state expected))
+         (file (car state))
+         (diff (spacemacs//ocaml-dune-query "promotion" "diff" "--" file)))
+    (unless diff (user-error "Could not run Dune promotion diff for %s" file))
+    (when (string-blank-p diff) (user-error "No pending Dune correction for %s" file))
+    (when (save-window-excursion
+            (with-temp-buffer
+              (rename-buffer "*Dune promotion*" t)
+              (insert (ansi-color-filter-apply (decode-coding-string diff 'utf-8-unix)))
+              (diff-mode)
+              (and (temp-buffer-window-show (current-buffer))
+                   (yes-or-no-p (format "Promote these changes to %s? " file)))))
+      (spacemacs//ocaml-dune-promotion-state state)
+      (unless (equal diff (spacemacs//ocaml-dune-query "promotion" "diff" "--" file))
+        (user-error "The Dune correction changed. Review it again"))
+      (unless (spacemacs//ocaml-dune-query "promote" "--" file)
+        (user-error "Dune could not promote %s" file))
+      (when (and (not (buffer-modified-p)) (not (verify-visited-file-modtime (current-buffer))))
+        (revert-buffer t t t)))))
+
+(defvar-local spacemacs--ocaml-dune-promotion nil
+  "Test process, source buffer and file state for a pending promotion review.")
+
+(defun spacemacs//ocaml-dune-promotion-finished (buffer _status)
+  "Review a failed diff for the requested file after the tests in BUFFER finish."
+  (with-current-buffer buffer
+    (remove-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-promotion-finished t)
+    (pcase-let ((`(,process ,source ,state) spacemacs--ocaml-dune-promotion))
+      (setq spacemacs--ocaml-dune-promotion nil)
+      ;; A diff exits with code 1. Early failures (e.g. a locked workspace)
+      ;; can leave stale promotions behind, so require a matching diagnostic.
+      (when (and (eq (process-status process) 'exit) (= (process-exit-status process) 1)
+                 (buffer-live-p source)
+                 (save-excursion
+                   (goto-char (point-min))
+                   (let ((case-fold-search nil))
+                     (search-forward (format "File \"%s\"," (car state)) nil t))))
+        (with-current-buffer source
+          (condition-case err
+              (spacemacs/ocaml-dune-promote state)
+            (error (message "Dune promotion: %s" (error-message-string err)))))))))
+
+(defun spacemacs/ocaml-dune-runtest-and-promote ()
+  "Run this directory's tests and review any correction for the current file."
+  (interactive)
+  (let* ((source (current-buffer))
+         (state (spacemacs//ocaml-dune-promotion-state))
+         (alias (concat "@@" (file-name-directory (car state)) "runtest"))
+         (buffer (spacemacs//ocaml-dune-run 'promotion "build" "--force" "--" alias)))
+    (with-current-buffer buffer
+      (when-let* ((process (get-buffer-process buffer)))
+        (setq spacemacs--ocaml-dune-promotion (list process source state))
+        (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-promotion-finished nil t)))
+    buffer))
+
 ;;; UTop sessions and process callbacks
 
 (defvar-local spacemacs--ocaml-utop-project nil
