@@ -61,16 +61,68 @@
   "Give project.el a Dune fallback in OCaml, Dune and opam buffers."
   (add-hook 'project-find-functions #'spacemacs//ocaml-dune-project 90 t))
 
-(defun spacemacs//ocaml-setup-backend ()
-  "Start Merlin in file buffers after applying directory variables."
-  (when (and (buffer-file-name (buffer-base-buffer))
-             (configuration-layer/package-used-p 'merlin))
-    (merlin-mode 1)
+(defun spacemacs//ocaml-configure-lsp ()
+  "Send the selected workspace settings to ocamllsp."
+  (when ocaml-lsp-server-settings
+    (lsp-notify "workspace/didChangeConfiguration"
+                (list :settings ocaml-lsp-server-settings))))
+
+(defun spacemacs//ocaml-setup-lsp-jumps ()
+  "Use xref for OCaml jumps when the LSP layer's peek UI is unavailable."
+  ;; The LSP layer installs an asynchronous peek handler. Spacemacs
+  ;; stops looking for a handler even when that command is unavailable.
+  (unless (and (bound-and-true-p lsp-use-lsp-ui)
+               (configuration-layer/package-used-p 'lsp-ui))
+    (add-to-list 'spacemacs-jump-handlers #'xref-find-definitions)))
+
+(defun spacemacs//ocaml-keep-selected-backend ()
+  "Decline Eglot's automatic adoption of a buffer using another backend."
+  ;; Eglot visits all matching files when a server connects. Its hook
+  ;; runs after didOpen, so close this document without shutting down
+  ;; the server, which may still be attaching to its first Eglot buffer.
+  (when (and (not (eq ocaml-backend 'eglot)) (eglot-managed-p))
+    (let ((eglot-autoshutdown nil))
+      (eglot--signal-textDocument/didClose)
+      (eglot--managed-mode-off))
     (when (bound-and-true-p merlin-mode)
-      (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate))))
+      (setq-local spacemacs-jump-handlers
+                  (cons #'spacemacs/merlin-locate
+                        (remq #'spacemacs/merlin-locate spacemacs-jump-handlers))))))
+
+(defun spacemacs//ocaml-setup-backend ()
+  "Start the selected OCaml backend after applying directory variables."
+  (pcase ocaml-backend
+    ('merlin
+     (when (and (buffer-file-name (buffer-base-buffer))
+                (configuration-layer/package-used-p 'merlin))
+       (merlin-mode 1)
+       (when (bound-and-true-p merlin-mode)
+         (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate))))
+    ((or 'lsp 'eglot)
+     (cond
+      ((not (configuration-layer/layer-used-p ocaml-backend))
+       (message "Enable the %s layer to use it with OCaml" ocaml-backend))
+      ((eq ocaml-backend 'eglot) (eglot-ensure))
+      (t
+       ;; Emacs 29 and older Tuareg opam integrations register this
+       ;; legacy checker globally. It has no handler for OCaml sources.
+       (when (memq #'flymake-proc-legacy-flymake
+                   (bound-and-true-p flymake-diagnostic-functions))
+         (setq-local flymake-diagnostic-functions
+                     (remq #'flymake-proc-legacy-flymake flymake-diagnostic-functions)))
+       (add-hook 'lsp-after-open-hook #'spacemacs//ocaml-setup-lsp-jumps 90 t)
+       (when ocaml-lsp-server-settings
+         (add-hook 'lsp-ocaml-lsp-server-after-open-hook
+                   #'spacemacs//ocaml-configure-lsp nil t))
+       (lsp-deferred))))
+    (_ (user-error "Unknown OCaml backend: %s" ocaml-backend)))
+  (when (or (bound-and-true-p merlin-mode) (eq ocaml-backend 'lsp))
+    (add-hook 'eglot-managed-mode-hook #'spacemacs//ocaml-keep-selected-backend 90 t)
+    (when (bound-and-true-p eglot--managed-mode)
+      (spacemacs//ocaml-keep-selected-backend))))
 
 (defun spacemacs//ocaml-setup-flycheck ()
-  "Enable Flycheck in supported Merlin buffers."
+  "Enable Flycheck for Merlin.  LSP clients manage their own diagnostics."
   (when (and (derived-mode-p 'tuareg-mode)
              (bound-and-true-p merlin-mode)
              (bound-and-true-p syntax-checking-enable-by-default))
@@ -135,7 +187,13 @@
          (cond
           ((bound-and-true-p merlin-mode)
            (spacemacs//ocaml-merlin-interface))
-          (t (user-error "Enable Merlin first")))))
+          ((bound-and-true-p lsp-managed-mode)
+           (lsp-request "ocamllsp/inferIntf" (vector (lsp--buffer-uri))))
+          ((and (fboundp 'eglot-managed-p) (eglot-managed-p))
+           (eglot--signal-textDocument/didChange)
+           (jsonrpc-request (eglot-current-server) :ocamllsp/inferIntf
+                            (vector (plist-get (eglot--TextDocumentIdentifier) :uri))))
+          (t (user-error "Enable Merlin or connect ocamllsp first")))))
     (unless (and (stringp signature) (not (string-blank-p signature)))
       (user-error "No interface inferred for this buffer"))
     (let ((preview (generate-new-buffer
@@ -260,7 +318,10 @@ Merlin hints expire on the next edit, without polling the compiler."
       (unless spacemacs--ocaml-inlay-hints (user-error "No type hints for this buffer"))
       (dolist (hook '(after-change-functions change-major-mode-hook merlin-mode-hook))
         (add-hook hook #'spacemacs//ocaml-clear-inlay-hints nil t))))
-   (t (user-error "Enable Merlin first"))))
+   ((bound-and-true-p lsp-managed-mode) (call-interactively #'lsp-inlay-hints-mode))
+   ((and (fboundp 'eglot-managed-p) (eglot-managed-p))
+    (call-interactively #'eglot-inlay-hints-mode))
+   (t (user-error "Enable Merlin or connect ocamllsp first"))))
 
 ;;; Dune workspaces
 

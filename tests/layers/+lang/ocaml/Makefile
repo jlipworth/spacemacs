@@ -4,20 +4,26 @@
 ## current opam switch or on PATH.
 ## "make merlin_tests OCAML_ELPA=..." also checks completion and diagnostics
 ## with ocamlmerlin, dune, auto-completion and syntax-checking.
+## "make client_tests OCAML_ELPA=..." uses dune, ocamllsp, auto-completion
+## and both client layers. Use lsp_tests or eglot_tests for just one.
 EMACS ?= emacs
 ROOT := ../../../..
 LAYER := $(ROOT)/layers/+lang/ocaml
 OCAML_CLIENT :=
 
-.PHONY: test unit_tests func_tests merlin_tests
+.PHONY: test unit_tests func_tests merlin_tests client_tests lsp_tests eglot_tests
 test: unit_tests
+client_tests: lsp_tests eglot_tests
 
 unit_tests: LOAD = $(ROOT)/core/core-jump.el $(LAYER)/config.el $(LAYER)/funcs.el $(wildcard *-utest.el)
 func_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el $(wildcard *-ftest.el)
 merlin_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el ocaml-merlin-itest.el
 merlin_tests: OCAML_CLIENT = merlin
+lsp_tests eglot_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el ocaml-client-itest.el
+lsp_tests: OCAML_CLIENT = lsp
+eglot_tests: OCAML_CLIENT = eglot
 
-unit_tests func_tests merlin_tests:
+unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	@set -eu; \
 	tmp=$${TMPDIR:-/tmp}; \
 	runtime=$$(mktemp -d "$${tmp%/}/ocaml-tests.XXXXXXXX"); \
@@ -30,6 +36,7 @@ unit_tests func_tests merlin_tests:
 	    cp -R "$(OCAML_ELPA)/." "$$runtime/elpa/develop/"; \
 	    case "$(OCAML_CLIENT)" in \
 	        merlin) tool=ocamlmerlin ;; \
+	        lsp|eglot) tool=ocamllsp ;; \
 	        *) tool=dune ;; \
 	    esac; \
 	    if bin=$$(opam var bin --readonly 2>/dev/null) && \

@@ -25,6 +25,17 @@
 
 (spacemacs|define-jump-handlers tuareg-mode)
 
+(defvar ocaml-backend 'merlin
+  "Backend for OCaml navigation, completion and diagnostics.
+Use `merlin' (default), `lsp' or `eglot'. Both LSP clients use ocamllsp.")
+(put 'ocaml-backend 'safe-local-variable
+     (lambda (backend) (memq backend '(merlin lsp eglot))))
+
+(defvar ocaml-lsp-server-settings nil
+  "Optional plist of ocamllsp workspace settings for lsp-mode.
+If non-nil, send the full configuration when opening an OCaml document.
+For Eglot use `eglot-workspace-configuration' instead.")
+
 (define-obsolete-variable-alias 'ocaml-format-before-save 'ocaml-format-on-save "May 2021")
 (defvar ocaml-format-on-save nil
   "Whether to run ocamlformat before saving OCaml source files.

@@ -42,12 +42,53 @@
           (should (memq #'ocamlformat-before-save before-save-hook))))
       (should (equal before (default-value 'before-save-hook))))))
 
+(ert-deftest ocaml-backend-dispatch ()
+  (dolist (backend '(merlin lsp eglot))
+    (with-temp-buffer
+      (setq buffer-file-name (expand-file-name "example.ml"))
+      (let ((ocaml-backend backend)
+            calls)
+        (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'identity)
+                  ((symbol-function 'configuration-layer/package-used-p) #'identity)
+                  ((symbol-function 'merlin-mode)
+                   (lambda (arg)
+                     (should (= arg 1))
+                     (setq-local merlin-mode t)
+                     (push 'merlin calls)))
+                  ((symbol-function 'eglot-ensure) (lambda () (push 'eglot calls)))
+                  ((symbol-function 'lsp-deferred) (lambda () (push 'lsp calls))))
+          (spacemacs//ocaml-setup-backend)
+          (should (equal calls (list backend)))
+          (should (eq (eq backend 'merlin)
+                      (and (memq #'spacemacs/merlin-locate spacemacs-jump-handlers) t))))))))
+
+(ert-deftest ocaml-lsp-leaves-the-legacy-opam-checker-out-of-source-buffers ()
+  (let ((global (and (boundp 'flymake-diagnostic-functions)
+                     (default-value 'flymake-diagnostic-functions))))
+    (with-temp-buffer
+      (setq-local ocaml-backend 'lsp
+                  flymake-diagnostic-functions '(custom-checker flymake-proc-legacy-flymake))
+      (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'identity)
+                ((symbol-function 'lsp-deferred) #'ignore))
+        (spacemacs//ocaml-setup-backend))
+      (should (equal flymake-diagnostic-functions '(custom-checker)))
+      (should (equal global (default-value 'flymake-diagnostic-functions))))))
+
 (ert-deftest ocaml-merlin-skips-non-file-buffers ()
   (with-temp-buffer
-    (cl-letf (((symbol-function 'configuration-layer/package-used-p) #'identity)
+    (let ((ocaml-backend 'merlin))
+      (cl-letf (((symbol-function 'configuration-layer/package-used-p) #'identity)
+                ((symbol-function 'merlin-mode) (lambda (_) (ert-fail "Started Merlin"))))
+        (spacemacs//ocaml-setup-backend)
+        (should-not (memq #'spacemacs/merlin-locate spacemacs-jump-handlers))))))
+
+(ert-deftest ocaml-unavailable-client-does-not-enable-another-backend ()
+  (dolist (ocaml-backend '(lsp eglot))
+    (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'ignore)
+              ((symbol-function 'lsp-deferred) (lambda () (ert-fail "Started LSP")))
+              ((symbol-function 'eglot-ensure) (lambda () (ert-fail "Started Eglot")))
               ((symbol-function 'merlin-mode) (lambda (_) (ert-fail "Started Merlin"))))
-      (spacemacs//ocaml-setup-backend)
-      (should-not (memq #'spacemacs/merlin-locate spacemacs-jump-handlers)))))
+      (spacemacs//ocaml-setup-backend))))
 
 (ert-deftest ocaml-flycheck-needs-an-active-merlin-buffer ()
   (with-temp-buffer
