@@ -25,6 +25,12 @@
 
 (spacemacs|define-jump-handlers tuareg-mode)
 
+(defvar ocaml-enable-tree-sitter nil
+  "Use built-in tree-sitter for OCaml phrase boundaries when available.
+Keep Tuareg's major mode, indentation and fontification. No grammar is
+downloaded by the layer.")
+(put 'ocaml-enable-tree-sitter 'safe-local-variable #'booleanp)
+
 (defvar ocaml-utop-per-project nil
   "When non-nil, keep a UTop session for each project and opam switch.
 The default uses the shared UTop buffer and checks its owner before sending.")

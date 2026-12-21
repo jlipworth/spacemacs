@@ -265,6 +265,8 @@ the [[file:CHANGELOG.org][CHANGELOG.org]] file.
 - Added explicit Dune UTop sessions for the current project (~SPC m s d~) or a
   selected directory (~SPC m s t~).
 - Enabled ~TAB~ completion at the UTop prompt, with or without Company.
+- Added phrase navigation and selection with Tuareg and optional built-in
+  tree-sitter support for navigation and UTop sends.
 ***** Org
 Org key bindings were all over the place and we needed to reorganize them in a
 sane way, here is the complete list of changed key bindings

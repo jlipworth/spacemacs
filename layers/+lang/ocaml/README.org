@@ -15,6 +15,7 @@
   - [[#merlin-diagnostics][Merlin diagnostics]]
   - [[#project-switches][Project switches]]
   - [[#enabling-formatting-on-save][Enabling formatting on save]]
+  - [[#optional-tree-sitter-grammars][Optional tree-sitter grammars]]
 - [[#key-bindings][Key bindings]]
   - [[#merlin][Merlin]]
   - [[#repl-utop][REPL (UTop)]]
@@ -28,6 +29,7 @@ Edit OCaml implementations and interfaces with [[https://github.com/ocaml/tuareg
 - Completion, diagnostics, type information and navigation with [[https://github.com/ocaml/merlin][Merlin]]
 - Optional =ocamllsp= support through =lsp-mode= or Eglot
 - Inferred interface previews, inline type hints and Merlin refactoring
+- Navigation and selection of whole definitions with Tuareg or tree-sitter
 - Phrase, region and buffer evaluation in plain UTop or =dune utop=
 - Dune builds, test runs and stanza templates
 - Indentation with =ocp-indent= and optional formatting with =ocamlformat=
@@ -179,6 +181,35 @@ setting in =dotspacemacs/user-config= with a recent =ocamlformat.el=.
   (setq ocamlformat-enable 'enable-outside-detected-project)
 #+END_SRC
 
+** Optional tree-sitter grammars
+Tuareg provides phrase navigation and selection by default. To use
+Emacs's built-in tree-sitter support for these commands and UTop phrase
+sends, enable it in the layer.
+
+#+BEGIN_SRC emacs-lisp
+  (ocaml :variables ocaml-enable-tree-sitter t)
+#+END_SRC
+
+If you need the grammars, evaluate this once in an Emacs built with
+tree-sitter. It downloads the [[https://github.com/tree-sitter/tree-sitter-ocaml][OCaml grammars]] and compiles them locally,
+which requires Git and a C compiler.
+
+#+BEGIN_SRC emacs-lisp
+  (require 'treesit)
+  (dolist (recipe '((ocaml "https://github.com/tree-sitter/tree-sitter-ocaml"
+                           "v0.26.0-abi14" "grammars/ocaml/src")
+                    (ocaml-interface "https://github.com/tree-sitter/tree-sitter-ocaml"
+                                     "v0.26.0-abi14" "grammars/interface/src")))
+    (add-to-list 'treesit-language-source-alist recipe)
+    (treesit-install-language-grammar (car recipe)))
+#+END_SRC
+
+In an =.ml= or =.mli= file, press ~SPC m V~ on a nested binding to select
+the whole top-level module or recursive group. In an implementation, use
+~SPC m s r~ to send the selection to UTop. Tuareg remains the major mode
+and handles phrases in narrowed buffers or when a grammar is unavailable.
+The layer never downloads grammars automatically.
+
 * Key bindings
 
 From an =.ml= buffer, press ~SPC m h i~ to preview its inferred interface,
@@ -196,8 +227,11 @@ to close the preview and return to the source.
 | ~SPC m g A~ | Open the alternate file in another window      |
 | ~SPC m g g~ | Jump to a definition                           |
 | ~SPC m g G~ | Jump to a definition in another window         |
+| ~SPC m g [~ | Move back to a definition start                |
+| ~SPC m g ]~ | Move forward to the next definition            |
 | ~SPC m h i~ | Preview the inferred interface                 |
 | ~SPC m T i~ | Toggle inline type hints                       |
+| ~SPC m V~   | Select the entire phrase                       |
 
 ** Merlin
 To fill in a program incrementally, leave an underscore (a typed hole) where

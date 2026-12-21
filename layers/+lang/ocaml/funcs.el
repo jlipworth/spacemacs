@@ -374,6 +374,78 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
   (merlin-enclosing-expand)
   (spacemacs//ocaml-visual-region))
 
+(defun spacemacs//ocaml-treesit-root ()
+  "Get a syntax tree on demand for a complete OCaml implementation or interface."
+  (when-let* (ocaml-enable-tree-sitter
+              buffer-file-name
+              ((not (buffer-narrowed-p)))
+              (language (pcase (file-name-extension buffer-file-name)
+                          ("ml" 'ocaml) ("mli" 'ocaml-interface)))
+              ((require 'treesit nil t))
+              ((treesit-ready-p language t)))
+    (treesit-parser-root-node (treesit-parser-create language))))
+
+(defun spacemacs//ocaml-treesit-skip-comments (node &optional backward)
+  "Return NODE or its nearest non-comment sibling, going BACKWARD if set."
+  (while (and node (member (treesit-node-type node) '("comment" "shebang")))
+    (setq node (if backward (treesit-node-prev-sibling node t)
+                 (treesit-node-next-sibling node t))))
+  node)
+
+(defun spacemacs//ocaml-treesit-phrase (root)
+  "Find the entire top-level phrase at point in ROOT and the next start.
+Never send just the inner binding of a module or part of a recursive group."
+  (let ((node (spacemacs//ocaml-treesit-skip-comments
+               (treesit-node-first-child-for-pos root (max (point-min) (1- (point))) t))))
+    (unless node (user-error "No OCaml phrase at point"))
+    (let ((next (spacemacs//ocaml-treesit-skip-comments (treesit-node-next-sibling node t))))
+      ;; A trailing '=' can be a separate error node, leaving what looks
+      ;; like a complete shorthand binding immediately before it.
+      (when (or (treesit-node-check node 'has-error)
+                (and next (equal "ERROR" (treesit-node-type next))
+                     (eq (char-after (treesit-node-start next)) ?=)))
+        (user-error "Incomplete OCaml phrase. Fix it or select a region"))
+      (list (treesit-node-start node) (treesit-node-end node)
+            (if next (treesit-node-start next) (point-max))))))
+
+(defun spacemacs/ocaml-mark-phrase ()
+  "Select the OCaml phrase at point, for example before a region send."
+  (interactive)
+  (let* ((root (spacemacs//ocaml-treesit-root))
+         (phrase (if root (spacemacs//ocaml-treesit-phrase root)
+                   (save-excursion (tuareg-discover-phrase)))))
+    (unless (and phrase (< (car phrase) (cadr phrase)))
+      (user-error "No OCaml phrase at point"))
+    (goto-char (car phrase))
+    (push-mark (cadr phrase) t t)
+    (spacemacs//ocaml-visual-region)))
+
+(defun spacemacs//ocaml-move-phrase (backward)
+  "Move to the next phrase start, or BACKWARD to the preceding start."
+  (if-let* ((root (spacemacs//ocaml-treesit-root)))
+      (let ((node (treesit-node-first-child-for-pos root (point) t)))
+        (cond
+         (backward
+          (cond ((not node) (setq node (treesit-node-child root -1 t)))
+                ((>= (treesit-node-start node) (point))
+                 (setq node (treesit-node-prev-sibling node t)))))
+         ((and node (<= (treesit-node-start node) (point)))
+          (setq node (treesit-node-next-sibling node t))))
+        (setq node (spacemacs//ocaml-treesit-skip-comments node backward))
+        (unless node (user-error "No more OCaml phrases"))
+        (goto-char (treesit-node-start node)))
+    (tuareg-beginning-of-defun (if backward 1 -1))))
+
+(defun spacemacs/ocaml-previous-phrase ()
+  "Move to the preceding OCaml definition start."
+  (interactive)
+  (spacemacs//ocaml-move-phrase t))
+
+(defun spacemacs/ocaml-next-phrase ()
+  "Move to the next OCaml definition start."
+  (interactive)
+  (spacemacs//ocaml-move-phrase nil))
+
 ;;; Merlin refactoring and type hints
 
 (defun spacemacs//ocaml-check-extracted-comments (start end text)
@@ -969,12 +1041,17 @@ Use MULTI for input containing multiple phrases."
   "Send the current OCaml phrase to UTop."
   (interactive)
   (require 'utop)
-  (let ((phrase (save-excursion (funcall utop-discover-phrase))))
+  (let* ((root (and (memq utop-discover-phrase '(utop-compat-discover-phrase
+                                                utop-tuareg-discover-phrase
+                                                tuareg-discover-phrase))
+                    (spacemacs//ocaml-treesit-root)))
+         (phrase (if root (spacemacs//ocaml-treesit-phrase root)
+                   (save-excursion (funcall utop-discover-phrase)))))
     (unless phrase (user-error "No OCaml phrase at point"))
     (prog1 (spacemacs//ocaml-utop-send (car phrase) (cadr phrase))
       (when utop-skip-after-eval-phrase
         (goto-char (nth 2 phrase))
-        (funcall utop-next-phrase-beginning)))))
+        (unless root (funcall utop-next-phrase-beginning))))))
 
 (defun spacemacs/utop-eval-phrase-and-go ()
   "Send the current OCaml phrase and switch to UTop."
