@@ -106,7 +106,10 @@
         "layers/+lang/markdown/packages.el"
       ],
       "tracking": "jlipworth/spacemacs#62",
-      "upstreamRefs": [],
+      "upstreamRefs": [
+        "casouri/valign#42",
+        "casouri/valign#43"
+      ],
       "reason": "Remove cl-generic/cl-lib/pcase runtime requires (7.95x faster cold .elc load), cache table-start regexp and charset rules (13.4x faster prose scans, 73.6x faster typing), single-pass table analysis reusing cell geometry (1.8x faster, -44% right-aligned pixel calls), fix valign--maybe-clean-advice/cursor-sensor ownership/table.el unwind-protect/src-block org-block checks"
     }
   ]
