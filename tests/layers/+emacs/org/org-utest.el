@@ -412,16 +412,17 @@
           (should-not (org-rich-yank--treat-as-image))
           (should-not (featurep 'org-download))))
       ;; `spacemacs//org-link-preview-region-fast-skip' skips 0-image Org buffers
-      ;; and passes through when an image extension is present.
+      ;; even when REFRESH is non-nil (as in startup `(org-link-preview '(16))')
+      ;; as long as no preview overlays exist, and passes through for `.png'.
       (require 'org)
       (let ((calls 0))
         (with-temp-buffer
           (insert "* Links\n[[https://example.com][ex]]\n")
           (org-mode)
           (spacemacs//org-link-preview-region-fast-skip
-           (lambda (&rest _) (setq calls (1+ calls))))
+           (lambda (&rest _) (setq calls (1+ calls))) nil t)
           (should (= calls 0))
           (insert "[[file:diagram.png]]\n")
           (spacemacs//org-link-preview-region-fast-skip
-           (lambda (&rest _) (setq calls (1+ calls))))
+           (lambda (&rest _) (setq calls (1+ calls))) nil t)
           (should (= calls 1)))))))
