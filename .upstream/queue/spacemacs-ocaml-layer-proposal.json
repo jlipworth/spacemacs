@@ -1,0 +1,20 @@
+{
+  "id": "spacemacs-ocaml-layer-proposal",
+  "kind": "issue",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[ocaml] Improve layer keybindings and development workflow",
+  "status": "open",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "ocaml-layer-draft",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [],
+  "tracking": "jlipworth/spacemacs#8",
+  "notes": "Asked about small PRs for the existing Merlin, ocamldebug and Tuareg TODOs, plus UTop and Dune. The draft is on jlipworth/spacemacs at ocaml-layer-draft. The implementation commits are tracked in spacemacs-ocaml-dune-merlin-series.",
+  "issue": 17385
+}
