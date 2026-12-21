@@ -25,7 +25,7 @@ This is a very basic layer for editing ocaml files.
 - Error reporting, completion and type display via [[https://github.com/ocaml/merlin][merlin]]
 - auto-completion with company mode via [[https://github.com/ocaml/merlin][merlin]]
 - syntax-checking via [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] (or alternatively [[https://github.com/ocaml/merlin][merlin]])
-- =dune= file syntax highlighting and template insertion via [[https://github.com/ocaml/dune/][dune-mode]]
+- Build and test projects and insert Dune stanzas via [[https://github.com/ocaml/dune/][dune-mode]]
 - Automatic formatting via [[https://github.com/ocaml-ppx/ocamlformat][ocamlformat]]
 
 * Install
@@ -54,7 +54,7 @@ This layer requires some [[http://opam.ocaml.org][opam]] packages:
 To install them, use the following command:
 
 #+BEGIN_SRC sh
-  opam install merlin utop ocp-indent ocamlformat
+  opam install merlin utop dune ocp-indent ocamlformat
 #+END_SRC
 
 Make sure opam is initialized and configured.
@@ -96,8 +96,6 @@ variable =ocaml-format-on-save=, e.g.,
 | ~SPC m h T~ | Prompt for expression and show its type                  |
 | ~SPC m r c~ | Construct expression at hole (_) based on its type       |
 | ~SPC m r d~ | Case analyze the current enclosing                       |
-| ~SPC m t p~ | Dune run tests and promote.                              |
-| ~SPC m t P~ | Dune promote.                                            |
 
 ** REPL (utop)
 
@@ -115,9 +113,31 @@ variable =ocaml-format-on-save=, e.g.,
 
 ** Dune
 
+Run these commands in OCaml or Dune buffers under =dune-workspace= or
+=dune-project=. Install Dune on =PATH= or customize =dune-command=, for
+example to =opam exec -- dune=.
+
+In the compilation buffer, press ~RET~ on a diagnostic to visit its source
+or use =M-x next-error=.
+
+| Key binding | Description                                 |
+|-------------+---------------------------------------------|
+| ~SPC m c b~ | Build the workspace                         |
+| ~SPC m c c~ | Compile with an editable command            |
+| ~SPC m t a~ | Run all tests                               |
+| ~SPC m t d~ | Run tests under the current directory       |
+| ~SPC m t p~ | Run tests and promote                       |
+| ~SPC m t P~ | Promote pending corrections                 |
+
+Workspace and directory runs use
+Dune's usual cache, retrying failures and changed tests. Give either command
+a prefix argument to force a fresh run. Directory runs only cover that
+subtree, so running in =lib/= skips a sibling =test/= directory.
+
+The following bindings insert stanzas in =dune-mode=.
+
 | Key binding | Description                    |
 |-------------+--------------------------------|
-| ~SPC m c c~ | Compile.                       |
 | ~SPC m i a~ | Insert ~alias~ stanza.         |
 | ~SPC m i c~ | Insert ~copyfiles~ stanza.     |
 | ~SPC m i d~ | Insert ignored subdirs stanza. |
@@ -131,8 +151,6 @@ variable =ocaml-format-on-save=, e.g.,
 | ~SPC m i v~ | Insert ~env~ stanza.           |
 | ~SPC m i x~ | Insert ~executables~ stanza.   |
 | ~SPC m i y~ | Insert ~ocamlyacc~ stanza.     |
-| ~SPC m t p~ | Dune run tests and promote.    |
-| ~SPC m t P~ | Dune promote.                  |
 
 * TODO layer improvements list
 1. Add more proper spacemacs key bindings for basic merlin tasks

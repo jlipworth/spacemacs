@@ -59,6 +59,99 @@
   (let ((merlin-locate-in-new-window 'always))
     (merlin-locate)))
 
+;;; Dune workspaces
+
+(defun spacemacs//ocaml-dune-root ()
+  "Return the Dune workspace root, if any."
+  (if (and (require 'dune nil t) (fboundp 'dune-root))
+      (dune-root)
+    (or (locate-dominating-file default-directory "dune-workspace")
+        (locate-dominating-file default-directory "dune-project"))))
+
+(defun spacemacs//ocaml-dune-relative-name (path root)
+  "Return PATH relative to ROOT, preserving Dune's on-disk spelling."
+  (let ((relative (file-relative-name path root)))
+    ;; macOS can store either normalization. Dune compares the raw names
+    ;; it enumerates, even where file lookups accept both spellings.
+    (if (or (not (eq system-type 'darwin)) (file-remote-p root)
+            (not (string-match-p "[^[:ascii:]]" relative)))
+        relative
+      (require 'ucs-normalize)
+      (let ((file-name-coding-system 'utf-8-unix)
+            (directory root))
+        (mapconcat
+         (lambda (part)
+           (when (and (string-match-p "[^[:ascii:]]" part) (file-directory-p directory))
+             (let ((pattern (regexp-opt (list (ucs-normalize-NFD-string part)
+                                              (ucs-normalize-NFC-string part)))))
+               (setq part (or (car (directory-files directory nil
+                                                     (concat "\\`" pattern "\\'") t 1))
+                              part))))
+           (setq directory (file-name-concat directory part))
+           part)
+         (split-string relative "/") "/")))))
+
+(defun spacemacs//ocaml-dune-command ()
+  "Use `dune-command' when customized, otherwise use Dune on PATH."
+  (require 'dune nil t)
+  (if (and (boundp 'dune-command) (not (equal dune-command "dune")))
+      dune-command
+    "dune"))
+
+(defun spacemacs//ocaml-dune-compilation-mode ()
+  "Set up a Dune compilation buffer, including on `recompile'."
+  (compilation-mode)
+  ;; Tuareg and compile.el exclude spaces and commas even inside quotes.
+  ;; Leave ordinary paths to Tuareg's more detailed diagnostic rule.
+  (setq-local compilation-error-regexp-alist
+              (cons (list (rx line-start "File \""
+                              (group (* (not (any "\"\n \t,"))) (any " \t,")
+                                     (* (not (any "\"\n"))))
+                              "\", line" (? "s") " " (group (+ digit))
+                              (? "-" (group (+ digit)))
+                              (? ", character" (? "s") " " (group (+ digit))))
+                          1 '(2 . 3) 4)
+                    compilation-error-regexp-alist)))
+
+(defun spacemacs//ocaml-dune-buffer-name (label _mode)
+  "Name the compilation buffer for LABEL in the current Dune workspace."
+  (format "*dune %s: %s*" label (abbreviate-file-name default-directory)))
+
+(defun spacemacs//ocaml-dune-run (label &rest args)
+  "Run Dune with literal ARGS in the workspace's LABEL compilation buffer."
+  (require 'compile)
+  (let* ((default-directory
+          (or (spacemacs//ocaml-dune-root)
+              (user-error "No dune-project or dune-workspace found")))
+         (command
+          (concat (spacemacs//ocaml-dune-command) " "
+                  (mapconcat #'shell-quote-argument args " "))))
+    (save-some-buffers (not compilation-ask-about-save) compilation-save-buffers-predicate)
+    (compilation-start command #'spacemacs//ocaml-dune-compilation-mode
+                       (apply-partially #'spacemacs//ocaml-dune-buffer-name label))))
+
+(defun spacemacs/ocaml-dune-build ()
+  "Build the Dune workspace."
+  (interactive)
+  (spacemacs//ocaml-dune-run 'build "build"))
+
+(defun spacemacs/ocaml-dune-test (&optional force)
+  "Run all tests in the Dune workspace, bypassing the cache with prefix FORCE."
+  (interactive "P")
+  (apply #'spacemacs//ocaml-dune-run 'runtest "runtest" (when force '("--force"))))
+
+(defun spacemacs/ocaml-dune-test-directory (&optional force)
+  "Run tests under the current directory, bypassing the cache with prefix FORCE."
+  (interactive "P")
+  ;; A test binary with the same name takes precedence over the directory.
+  ;; Request the recursive alias explicitly.
+  (let* ((root (or (spacemacs//ocaml-dune-root)
+                   (user-error "No dune-project or dune-workspace found")))
+         (dir (spacemacs//ocaml-dune-relative-name default-directory root)))
+    (apply #'spacemacs//ocaml-dune-run 'runtest "build"
+           (append (when force '("--force"))
+                   (list "--" (concat "@" (file-name-as-directory dir) "runtest"))))))
+
 (defun spacemacs/utop-eval-phrase-and-go ()
   "Send phrase to REPL and evaluate it and switch to the REPL in
 `insert state'"
