@@ -61,6 +61,28 @@
   "Give project.el a Dune fallback in OCaml, Dune and opam buffers."
   (add-hook 'project-find-functions #'spacemacs//ocaml-dune-project 90 t))
 
+(defun spacemacs//ocaml-setup-backend ()
+  "Start Merlin in file buffers after applying directory variables."
+  (when (and (buffer-file-name (buffer-base-buffer))
+             (configuration-layer/package-used-p 'merlin))
+    (merlin-mode 1)
+    (when (bound-and-true-p merlin-mode)
+      (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate))))
+
+(defun spacemacs//ocaml-setup-flycheck ()
+  "Enable Flycheck in supported Merlin buffers."
+  (when (and (derived-mode-p 'tuareg-mode)
+             (bound-and-true-p merlin-mode)
+             (bound-and-true-p syntax-checking-enable-by-default))
+    ;; flycheck-ocaml declines some files (e.g. outside a Dune project).
+    ;; Its predicate checks for duplicate diagnostics, so probe with
+    ;; Merlin's own checker off before handing the buffer to Flycheck.
+    (when (and (configuration-layer/package-used-p 'flycheck-ocaml)
+               (let ((merlin-error-after-save nil))
+                 (flycheck-may-use-checker 'ocaml-merlin)))
+      (setq-local merlin-error-after-save nil)
+      (flycheck-mode 1))))
+
 (defun spacemacs//ocaml-setup-format-on-save ()
   "Install a buffer-local formatter after reading directory variables."
   (when (and ocaml-format-on-save
@@ -160,6 +182,11 @@
   "Check Dune workspace formatting and show the proposed changes."
   (interactive)
   (spacemacs//ocaml-dune-run 'fmt "build" "@fmt"))
+
+(defun spacemacs/ocaml-dune-index ()
+  "Build the Dune index used by project-wide occurrences."
+  (interactive)
+  (spacemacs//ocaml-dune-run 'index "build" "@ocaml-index"))
 
 (defun spacemacs/ocaml-dune-test (&optional force)
   "Run all tests in the Dune workspace, bypassing the cache with prefix FORCE."

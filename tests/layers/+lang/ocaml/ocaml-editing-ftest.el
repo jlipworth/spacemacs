@@ -44,6 +44,31 @@
             (with-current-buffer source (set-buffer-modified-p nil))
             (kill-buffer source)))))))
 
+(ert-deftest ocaml-tuareg-enables-merlin-with-its-own-keys ()
+  (ert-with-temp-directory dir
+    (with-temp-buffer
+      (setq buffer-file-name (expand-file-name "numbers.ml" dir)
+            default-directory dir)
+      (normal-mode)
+      (should (eq major-mode 'tuareg-mode))
+      (should (bound-and-true-p merlin-mode))
+      (evil-normal-state)
+      (should (eq (key-binding (kbd "SPC m =")) #'ocp-indent-buffer))
+      (should (memq #'spacemacs/merlin-locate spacemacs-jump-handlers))
+      (should (eq (lookup-key spacemacs-tuareg-mode-map (kbd "ga"))
+                  #'tuareg-find-alternate-file))
+      (dolist (key '(("cp" . merlin-configuration-check)
+                     ("gn" . merlin-next-hole)
+                     ("gN" . merlin-previous-hole)
+                     ("gt" . merlin-locate-type)
+                     ("gO" . merlin-project-occurrences)
+                     ("ro" . merlin-refactor-open)
+                     ("rO" . merlin-refactor-open-qualify)))
+        (should (eq (lookup-key spacemacs-merlin-mode-map (kbd (car key)))
+                    (cdr key)))
+        (should-not (eq (lookup-key spacemacs-tuareg-mode-map (kbd (car key)))
+                        (cdr key)))))))
+
 (ert-deftest ocaml-project-root-follows-dune-outside-version-control ()
   (require 'project)
   (ert-with-temp-directory root
