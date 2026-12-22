@@ -148,7 +148,11 @@
     :defer t
     :init
     (spacemacs|use-package-add-hook org
-      :post-config (add-to-list 'org-babel-load-languages '(mermaid . t)))))
+      :post-config (add-to-list 'org-babel-load-languages '(mermaid . t)))
+    ;; `mermaid-mode' redefines `org-babel-execute:mermaid' with fewer header
+    ;; arguments, so (re)load `ob-mermaid' after it, whichever came first.
+    (with-eval-after-load 'mermaid-mode
+      (load "ob-mermaid" nil t))))
 
 (defun org/init-org ()
   (use-package org

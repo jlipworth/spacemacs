@@ -169,6 +169,29 @@
         (should (equal "sql" (car (org-babel-get-src-block-info 'no-eval))))
         (should (featurep 'ob-sql))))))
 
+;; `mermaid-mode' defines its own `org-babel-execute:mermaid'.
+(ert-deftest org-ob-mermaid-wins-over-mermaid-mode-executor ()
+  (dolist (load-first '(mermaid-mode ob-mermaid))
+    (org-test--run-isolated
+     `(progn
+        (defmacro spacemacs|use-package-add-hook (&rest _) nil)
+        (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+        (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+        (load ,(expand-file-name "packages.el" org-test--org-layer-dir) nil t)
+        (org/init-ob-mermaid)
+        (require 'org)
+        (setq org-babel-load-languages '((mermaid . t)))
+        (should-not (featurep 'ob-mermaid))
+        (require ',load-first)
+        (require 'mermaid-mode)
+        (spacemacs//org-babel-load-language "mermaid")
+        ;; `:scale' is only supported by `ob-mermaid'.
+        (let ((ob-mermaid-cli-path "mmdc") command)
+          (cl-letf (((symbol-function 'org-babel-eval)
+                     (lambda (cmd _body) (setq command cmd))))
+            (org-babel-execute:mermaid "graph LR" '((:file . "a.png") (:scale . 3))))
+          (should (string-match-p " -s 3" command)))))))
+
 (ert-deftest spacemacs-org-no-double-post-config-and-lazy-toc-org ()
   (org-test--run-isolated
    `(progn
