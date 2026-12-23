@@ -55,6 +55,11 @@
   "Directory where rendered diagrams are cached."
   :type 'directory)
 
+(defcustom markdown-mermaid-inline-cache-days 30
+  "Delete cached diagrams rendered more than this many days ago.
+This happens once per session.  If nil, never delete them."
+  :type '(choice (integer :tag "Days") (const :tag "Never" nil)))
+
 (defcustom markdown-mermaid-inline-scale 2
   "Pixel density of rendered diagrams.
 Diagrams are displayed at their natural size whatever the value; higher values
@@ -80,11 +85,16 @@ Each one starts a headless browser."
 (defvar markdown-mermaid-inline--failures (make-hash-table :test #'equal)
   "Map from diagram keys to error messages.")
 
+(defvar markdown-mermaid-inline--pruned nil
+  "Non-nil once old cached diagrams were deleted in this session.")
+
 (defvar-local markdown-mermaid-inline--overlays nil)
 (defvar-local markdown-mermaid-inline--revealed nil
   "The overlay whose source is currently shown because point is in it.")
 (defvar-local markdown-mermaid-inline--dirty nil
   "Non-nil if the buffer changed since the last refresh.")
+(defvar-local markdown-mermaid-inline--pending nil
+  "Non-nil if a refresh is waiting for the buffer to be displayed.")
 (defvar-local markdown-mermaid-inline--timer nil)
 (defvar-local markdown-mermaid-inline--width nil
   "Width in pixels that the diagrams of the buffer were fitted to.")
@@ -143,6 +153,21 @@ ignored."
 (defun markdown-mermaid-inline--file (key)
   "Return the image file for KEY."
   (expand-file-name (concat key ".png") markdown-mermaid-inline-cache-directory))
+
+(defun markdown-mermaid-inline--prune ()
+  "Delete old images from the cache, the first time this is called."
+  (unless markdown-mermaid-inline--pruned
+    (setq markdown-mermaid-inline--pruned t)
+    (when (and markdown-mermaid-inline-cache-days
+               (file-directory-p markdown-mermaid-inline-cache-directory))
+      (let ((limit (time-subtract
+                    nil (days-to-time markdown-mermaid-inline-cache-days))))
+        (pcase-dolist (`(,file . ,attributes)
+                       (directory-files-and-attributes
+                        markdown-mermaid-inline-cache-directory t
+                        "\\`[0-9a-f]\\{40\\}\\(?:\\.partial\\)?\\.png\\'" t))
+          (when (time-less-p (file-attribute-modification-time attributes) limit)
+            (ignore-errors (delete-file file))))))))
 
 (defun markdown-mermaid-inline--busy-p ()
   "Return non-nil while diagrams are being rendered."
@@ -303,11 +328,12 @@ ignored."
 If the buffer is not displayed, wait until it is."
   (if-let ((window (get-buffer-window nil t)))
       (markdown-mermaid-inline--refresh-in window)
-    (setq markdown-mermaid-inline--dirty t)))
+    (setq markdown-mermaid-inline--pending t)))
 
 (defun markdown-mermaid-inline--refresh-in (window)
   "Synchronize the diagrams with the buffer text, as displayed in WINDOW."
   (setq markdown-mermaid-inline--dirty nil
+        markdown-mermaid-inline--pending nil
         markdown-mermaid-inline--width (window-body-width window t))
   (markdown-mermaid-inline--delete-overlays)
   (let ((theme (markdown-mermaid-inline--theme))
@@ -366,9 +392,7 @@ If the buffer is not displayed, wait until it is."
   (with-current-buffer (window-buffer window)
     (cond
      ((not markdown-mermaid-inline-mode))
-     ((and markdown-mermaid-inline--dirty
-           (not markdown-mermaid-inline--revealed)
-           (not markdown-mermaid-inline--timer))
+     (markdown-mermaid-inline--pending
       (markdown-mermaid-inline--refresh))
      ((not (eql markdown-mermaid-inline--width (window-body-width window t)))
       (markdown-mermaid-inline--schedule)))))
@@ -407,6 +431,7 @@ The source of a block is shown while point is in it."
           (add-hook 'enable-theme-functions #'markdown-mermaid-inline--theme-changed))
         ;; Toggling the mode retries failed diagrams.
         (clrhash markdown-mermaid-inline--failures)
+        (markdown-mermaid-inline--prune)
         (markdown-mermaid-inline--refresh))
     (remove-hook 'post-command-hook #'markdown-mermaid-inline--post-command t)
     (remove-hook 'after-change-functions #'markdown-mermaid-inline--schedule t)

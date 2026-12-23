@@ -104,7 +104,9 @@ when point leaves. This only works in graphical frames. Use ~SPC m T M~ to
 toggle the diagrams in the current buffer, which also retries failed ones.
 
 Rendered diagrams are kept in =markdown-mermaid-inline/= in the Spacemacs cache
-directory, which can be deleted at any time.
+directory, which can be deleted at any time. Those rendered more than
+=markdown-mermaid-inline-cache-days= days ago (30 by default) are deleted once
+per session.
 
 * Usage
 ** Generate a TOC

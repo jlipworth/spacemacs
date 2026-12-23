@@ -680,6 +680,55 @@ The fake appends a line to `log' per run, fails on sources containing
           (should (equal started "diagram 3\n"))
           (should (= (length markdown-mermaid-inline--queue) 4)))))))
 
+(ert-deftest markdown-mermaid-inline-prunes-old-cached-images-once ()
+  (markdown-test--run-mermaid
+   '(let* ((dir markdown-mermaid-inline-cache-directory)
+           (old (expand-file-name (concat (make-string 40 ?a) ".png") dir))
+           (partial (expand-file-name (concat (make-string 40 ?b) ".partial.png") dir))
+           (recent (expand-file-name (concat (make-string 40 ?c) ".png") dir))
+           (foreign (expand-file-name "holiday.png" dir))
+           (age (time-subtract nil (days-to-time 31))))
+      (make-directory dir t)
+      (dolist (file (list old partial recent foreign))
+        (write-region "" nil file nil 'quiet))
+      (dolist (file (list old partial foreign))
+        (set-file-times file age))
+      (markdown-mermaid-inline-mode 1)
+      (should-not (file-exists-p old))
+      (should-not (file-exists-p partial))
+      (should (file-exists-p recent))
+      ;; Never delete files this package did not create.
+      (should (file-exists-p foreign))
+      ;; Once per session, so that displayed images are never deleted.
+      (set-file-times recent age)
+      (markdown-mermaid-inline-mode -1)
+      (markdown-mermaid-inline-mode 1)
+      (should (file-exists-p recent)))))
+
+(ert-deftest markdown-mermaid-inline-follows-theme-even-when-hidden ()
+  (markdown-test--run-mermaid
+   '(let ((theme "default") (main (current-buffer)))
+      (cl-letf (((symbol-function 'markdown-mermaid-inline--theme)
+                 (lambda () theme)))
+        (insert "```mermaid\none\n```\n\n```mermaid\ntwo\n```\n")
+        ;; Point is in the first block, so its source is revealed.
+        (set-window-point nil (point-min))
+        (goto-char (point-min))
+        (markdown-mermaid-inline-mode 1)
+        (settle)
+        (should (equal (shown) '(nil t)))
+        (let ((before (overlay-get (car markdown-mermaid-inline--overlays) 'display)))
+          (set-window-buffer nil (get-buffer-create "other"))
+          (setq theme "dark")
+          (markdown-mermaid-inline--refresh)
+          (should-not (markdown-mermaid-inline--busy-p))
+          (set-window-buffer nil main)
+          (markdown-mermaid-inline--window-changed (selected-window))
+          (settle)
+          (should (equal (shown) '(nil t)))
+          (should-not (equal before (overlay-get (car markdown-mermaid-inline--overlays)
+                                                 'display))))))))
+
 (ert-deftest markdown-mermaid-inline-is-opt-in-and-deferred ()
   (markdown-test--run-isolated
    `(progn
