@@ -43,3 +43,10 @@ Will work on both org-mode and any mode that accepts plain html."
         (kbd "M-j") 'markdown-move-down
         (kbd "M-k") 'markdown-move-up
         (kbd "M-l") 'markdown-demote))))
+
+(defun spacemacs//markdown-maybe-enable-inline-mermaid ()
+  "Enable inline Mermaid diagrams in graphical frames if `mmdc' is available."
+  (when (and (display-graphic-p)
+             (executable-find (or (bound-and-true-p markdown-mermaid-inline-executable)
+                                  "mmdc")))
+    (markdown-mermaid-inline-mode 1)))

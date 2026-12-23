@@ -28,6 +28,7 @@
     edit-indirect
     emoji-cheat-sheet-plus
     gh-md
+    (markdown-mermaid-inline :location local)
     markdown-mode
     markdown-toc
     smartparens
@@ -197,6 +198,20 @@
     (define-key markdown-mode-map (kbd "M-<left>") 'markdown-promote)
     (define-key markdown-mode-map (kbd "M-<right>") 'markdown-demote)
     (define-key markdown-mode-map (kbd "M-<up>") 'markdown-move-up)))
+
+(defun markdown/init-markdown-mermaid-inline ()
+  (use-package markdown-mermaid-inline
+    :defer t
+    :commands markdown-mermaid-inline-mode
+    :init
+    (setq markdown-mermaid-inline-cache-directory
+          (expand-file-name "markdown-mermaid-inline/" spacemacs-cache-directory))
+    (when markdown-enable-inline-mermaid
+      (add-hook 'markdown-mode-hook
+                #'spacemacs//markdown-maybe-enable-inline-mermaid))
+    (dolist (mode markdown--key-bindings-modes)
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "TM" 'markdown-mermaid-inline-mode))))
 
 (defun markdown/init-markdown-toc ()
   (use-package markdown-toc

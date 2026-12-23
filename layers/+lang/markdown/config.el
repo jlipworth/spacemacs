@@ -26,5 +26,9 @@
 (defvar markdown-live-preview-engine 'eww
   "Possibe values are `eww' (built-in browser) or `vmd' (installed with `npm').")
 
+(defvar markdown-enable-inline-mermaid nil
+  "If non-nil, display Mermaid code blocks as diagrams in graphical frames.
+Requires the `mmdc' executable from mermaid-cli.")
+
 (defvar markdown--key-bindings-modes '(markdown-mode gfm-mode)
   "Modes using markdown key bindings.")
