@@ -21,14 +21,14 @@
       "Address gpt-6.3-astra review findings"
     ],
     "shas": [
-      "d54dd8d",
-      "1487bb5",
-      "8cf1f8c",
-      "3a169bb"
+      "b2a8137",
+      "922077c",
+      "d53f333",
+      "926de4b"
     ]
   },
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#58",
-  "notes": "Remaining commits on jlipworth/magic-latex-buffer spacemacs-pin held back while #51 is open."
+  "notes": "Remaining commits on jlipworth/magic-latex-buffer spacemacs-pin rebased onto upstream/master after #51 merged."
 }
