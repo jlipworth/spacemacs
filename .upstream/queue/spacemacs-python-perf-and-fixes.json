@@ -18,7 +18,8 @@
       "[python] Fix sphinx-doc autoload, pyvenv dir-locals/paths, cscope key, breakpoint matcher, and ruff sort",
       "[python] Gate flycheck/eldoc under LSP/eglot and defer shell discovery",
       "[python] Fix edge-case crashes in smartparens, LSP save, autoflake, execute-file, poetry, and pylookup",
-      "[python] Deduplicate REPL send helpers and sync README.org"
+      "[python] Deduplicate REPL send helpers and sync README.org",
+      "[python] Make ruff-format unit tests self-contained"
     ],
     "shas": [
       "50bbf8ea1",
@@ -29,7 +30,8 @@
       "49fd8e9bf",
       "c8cb8c044",
       "15dc0d3d5",
-      "b68a640d7"
+      "b68a640d7",
+      "fde9477be"
     ]
   },
   "upstreamIssues": [],

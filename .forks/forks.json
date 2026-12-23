@@ -43,7 +43,10 @@
       "upstreamBranch": "master",
       "files": ["layers/+lang/latex/packages.el"],
       "tracking": "jlipworth/spacemacs#58",
-      "upstreamRefs": ["jlipworth/spacemacs#49"],
+      "upstreamRefs": [
+        "jlipworth/spacemacs#49",
+        "zk-phi/magic-latex-buffer#52"
+      ],
       "reason": "Iterative block scanner, bounded lookback, font-lock/keyword and overlay-hook optimizations, AUCTeX compatibility"
     },
     {

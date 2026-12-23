@@ -1,0 +1,28 @@
+{
+  "id": "magic-latex-buffer-batch-remaining-symbols",
+  "kind": "pr",
+  "targetRepo": "zk-phi/magic-latex-buffer",
+  "targetBase": "master",
+  "title": "Batch remaining built-in symbol regexps and avoid per-match eval",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [
+    "magic-latex-buffer-matcher-and-overlay-cleanup"
+  ],
+  "source": {
+    "repo": "jlipworth/magic-latex-buffer",
+    "localPath": "~/Projects/magic-latex-buffer",
+    "branch": "pr/batch-remaining-builtin-symbols",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Batch remaining built-in symbol regexps and avoid per-match eval"
+    ],
+    "shas": [
+      "be3b3a8"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 52,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Open PR #52 (branch pr/batch-remaining-builtin-symbols): reduces default symbol plan from 66 to 8 segments, keeps \\\\ separate from lit-table for partial-region boundary safety, and cuts symbols median from 0.654 ms to 0.284 ms (-57%)."
+}
