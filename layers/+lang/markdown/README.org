@@ -11,6 +11,7 @@
 - [[#install][Install]]
 - [[#configuration][Configuration]]
   - [[#live-preview][Live preview]]
+  - [[#inline-mermaid-diagrams][Inline Mermaid diagrams]]
 - [[#usage][Usage]]
   - [[#generate-a-toc][Generate a TOC]]
 - [[#key-bindings][Key bindings]]
@@ -34,6 +35,7 @@ This layer adds markdown support to Spacemacs.
 - markdown files support via [[http://jblevins.org/git/markdown-mode.git/][markdown-mode]]
 - [[https://github.com/mdx-js/mdx][mdx]] file support via [[http://jblevins.org/git/markdown-mode.git/][markdown-mode]]
 - Fast GitHub-flavored live preview via [[https://github.com/blak3mill3r/vmd-mode][vmd-mode]]
+- Inline [[https://mermaid.js.org/][Mermaid]] diagrams (optional)
 - TOC generation via [[https://github.com/ardumont/markdown-toc][markdown-toc]]
 - Completion of Emojis using [[https://github.com/dunn/company-emoji][company-emoji]] (still needs a way of showing, either
   using the =emoji= layer or having a proper font) :clap:
@@ -87,6 +89,22 @@ And install the executable with:
 Additionally there is =flymd= package in =chrome= layer that allows to preview
 markdown buffer in Chrome. Please refer to =chrome= layer documentation for more
 information.
+
+** Inline Mermaid diagrams
+To display Mermaid code blocks as diagrams inside Markdown buffers, install
+[[https://github.com/mermaid-js/mermaid-cli][mermaid-cli]] and set =markdown-enable-inline-mermaid= to =t=:
+
+#+BEGIN_SRC emacs-lisp
+  dotspacemacs-configuration-layers '(
+    (markdown :variables markdown-enable-inline-mermaid t))
+#+END_SRC
+
+The source of a block is shown while point is in it, and the diagram is updated
+when point leaves. This only works in graphical frames. Use ~SPC m T M~ to
+toggle the diagrams in the current buffer, which also retries failed ones.
+
+Rendered diagrams are kept in =markdown-mermaid-inline/= in the Spacemacs cache
+directory, which can be deleted at any time.
 
 * Usage
 ** Generate a TOC
@@ -226,10 +244,11 @@ To generate a table of contents type on top of the buffer:
 
 ** Toggles
 
-| Key binding | Description          |
-|-------------+----------------------|
-| ~SPC m T i~ | toggle inline images |
-| ~SPC m T l~ | toggle hidden urls   |
-| ~SPC m T m~ | toggle markup hiding |
-| ~SPC m T t~ | toggle checkbox      |
-| ~SPC m T w~ | toggle wiki links    |
+| Key binding | Description                    |
+|-------------+--------------------------------|
+| ~SPC m T i~ | toggle inline images           |
+| ~SPC m T l~ | toggle hidden urls             |
+| ~SPC m T m~ | toggle markup hiding           |
+| ~SPC m T M~ | toggle inline Mermaid diagrams |
+| ~SPC m T t~ | toggle checkbox                |
+| ~SPC m T w~ | toggle wiki links              |

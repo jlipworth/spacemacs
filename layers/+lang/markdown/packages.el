@@ -32,6 +32,7 @@
                    (recipe :fetcher github
                            :repo "jlipworth/markdown-mode"
                            :commit "9518c58bd972c07ea4c64956c314f1b870b8b7f5"))
+    (markdown-mermaid-inline :location local)
     markdown-toc
     smartparens
     (valign :location
@@ -214,6 +215,20 @@
     (define-key markdown-mode-map (kbd "M-<left>") 'markdown-promote)
     (define-key markdown-mode-map (kbd "M-<right>") 'markdown-demote)
     (define-key markdown-mode-map (kbd "M-<up>") 'markdown-move-up)))
+
+(defun markdown/init-markdown-mermaid-inline ()
+  (use-package markdown-mermaid-inline
+    :defer t
+    :commands markdown-mermaid-inline-mode
+    :init
+    (setq markdown-mermaid-inline-cache-directory
+          (expand-file-name "markdown-mermaid-inline/" spacemacs-cache-directory))
+    (when markdown-enable-inline-mermaid
+      (add-hook 'markdown-mode-hook
+                #'spacemacs//markdown-maybe-enable-inline-mermaid))
+    (with-eval-after-load 'markdown-mode
+      (spacemacs//markdown-set-default-leader-keys
+       "TM" 'markdown-mermaid-inline-mode))))
 
 (defun markdown/init-markdown-toc ()
   (use-package markdown-toc
