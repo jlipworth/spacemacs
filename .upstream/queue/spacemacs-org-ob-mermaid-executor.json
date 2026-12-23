@@ -20,5 +20,5 @@
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#61",
-  "notes": "Independent of the lazy-babel commit in spacemacs-org-perf-and-fixes. From reading upstream develop (not yet run there), the bug occurs when mermaid-mode loads after ob-mermaid; the reverse order is only broken by our lazy loader, so reword the commit body. Upstream has no org-utest.el and the test calls spacemacs//org-babel-load-language: adapt or omit it. Drop the syl20bnr/spacemacs#17220 and #61 refs from the commit message. Integration was introduced in upstream PR 17220."
+  "notes": "Upstream-ready on the local-only branch upstream-pr-ob-mermaid-executor-20261223 (one commit on c2b804e0b: reworded message, CHANGELOG.develop, no test because upstream has no org test file). Reproduced with upstream's org/init-ob-mermaid: mermaid-mode's executor wins when it loads after ob-mermaid; fixed in both load orders. Rebase onto develop and re-verify before submitting."
 }

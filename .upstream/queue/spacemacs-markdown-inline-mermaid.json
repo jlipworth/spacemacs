@@ -11,14 +11,16 @@
     "repo": "spacemacs",
     "branch": "working",
     "subjects": [
-      "[markdown] Add optional inline Mermaid diagrams"
+      "[markdown] Add optional inline Mermaid diagrams",
+      "[markdown] Prune inline Mermaid cache and fix theme change in hidden buffers"
     ],
     "shas": [
-      "902e38896"
+      "902e38896",
+      "bbaaf039a"
     ]
   },
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#63",
-  "notes": "New feature (~420-line local package, off by default); consider asking maintainers whether they want it in the layer before submitting. Before submitting: use it for a week or two, check light/dark theme switching, and decide on cache pruning (see #63). Against upstream: bind SPC m T M the way upstream's markdown layer does if spacemacs//markdown-set-default-leader-keys is still fork-only, adapt the tests if markdown-utest.el is absent, and add CHANGELOG.develop. Benchmarks are in #63; keep the PR text short."
+  "notes": "Upstream-ready on the local-only branch upstream-pr-markdown-inline-mermaid-20261223 (one commit on c2b804e0b, both fork commits squashed, key binding and tests adapted; 7 tests pass there). Theme switching and cache pruning are done. Kept at needs-work until it has had a week or two of real use and maintainers have said whether they want a ~450-line local package in the layer; otherwise publish it on MELPA. Port any later fork fixes to the branch. Benchmarks are in jlipworth/spacemacs issue 63; keep the PR text short."
 }
