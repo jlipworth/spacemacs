@@ -44,7 +44,7 @@
     (magic-latex-buffer :location (recipe
                                    :fetcher github
                                    :repo "jlipworth/magic-latex-buffer"
-                                   :commit "926de4b501a4b9725c5334c59b480446d9a1dcae")
+                                   :commit "5f8474d9a8277f3bad14d709abb5df84819ac751")
                         :toggle latex-enable-magic)
     smartparens
     (reftex :location built-in)
