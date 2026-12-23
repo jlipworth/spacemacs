@@ -3178,6 +3178,8 @@ files (thanks to Daniel Nicolai)
 - Added =ox-asciidoc= as org export backend (thanks to Christian "West" Westrom)
 - Fix org-roam v2 compatibility (thanks to Alex Kapranoff and Caleb Rogers)
 - Fix =space-doc.el= to use cl-return (thanks to practicalli-john)
+- Fixed =ob-mermaid= header arguments being ignored once =mermaid-mode= is loaded
+  (thanks to Jonathan Lipworth)
 **** Osx
 - Key bindings:
   - Added key bindings to use ~command-1..9~ for selecting window
