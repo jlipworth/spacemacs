@@ -18,11 +18,11 @@
       "Batch remaining built-in symbol regexps and avoid per-match eval"
     ],
     "shas": [
-      "be3b3a8"
+      "47a77bc"
     ]
   },
   "upstreamIssues": [],
   "pr": 52,
   "tracking": "jlipworth/spacemacs#58",
-  "notes": "Open PR #52 (branch pr/batch-remaining-builtin-symbols): reduces default symbol plan from 66 to 8 segments, keeps \\\\ separate from lit-table for partial-region boundary safety, and cuts symbols median from 0.654 ms to 0.284 ms (-57%)."
+  "notes": "Open PR #52 (branch pr/batch-remaining-builtin-symbols, Opus 5.6 reviewed): reduces default symbol plan from 66 to 8 segments, keeps \\\\ separate from lit-table for partial-region boundary safety, Emacs 25.1+ clean, and cuts symbols median from 0.660 ms to 0.282 ms (-57%)."
 }

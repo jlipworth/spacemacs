@@ -15,14 +15,12 @@
     "branch": "origin/spacemacs-pin",
     "baseRef": "upstream/master",
     "subjects": [
-      "Make ml/skip-blocks iterative and bound block lookback",
-      "Strip AUCTeX extend-region hooks and preserve AUCTeX $ syntax",
-      "Address gpt-6.3-astra review findings"
+      "Strip AUCTeX math extend-region hook and preserve AUCTeX $ syntax",
+      "Make ml/skip-blocks iterative and bound block lookback"
     ],
     "shas": [
-      "b2a8137",
-      "922077c",
-      "926de4b"
+      "80d6231",
+      "5f8474d"
     ]
   },
   "upstreamIssues": [],
