@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-markdown-inline-mermaid",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[markdown] Add optional inline Mermaid diagrams",
+  "status": "needs-work",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[markdown] Add optional inline Mermaid diagrams"
+    ],
+    "shas": [
+      "902e38896"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#63",
+  "notes": "New feature (~420-line local package, off by default); consider asking maintainers whether they want it in the layer before submitting. Before submitting: use it for a week or two, check light/dark theme switching, and decide on cache pruning (see #63). Against upstream: bind SPC m T M the way upstream's markdown layer does if spacemacs//markdown-set-default-leader-keys is still fork-only, adapt the tests if markdown-utest.el is absent, and add CHANGELOG.develop. Benchmarks are in #63; keep the PR text short."
+}
