@@ -4,7 +4,7 @@
   "targetRepo": "zk-phi/magic-latex-buffer",
   "targetBase": "master",
   "title": "Eliminate matcher exceptions and per-overlay allocations",
-  "status": "open",
+  "status": "merged",
   "priority": "P2",
   "dependsOn": [],
   "source": {

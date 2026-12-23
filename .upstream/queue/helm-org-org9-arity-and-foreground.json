@@ -4,7 +4,7 @@
   "targetRepo": "emacs-helm/helm-org",
   "targetBase": "master",
   "title": "Avoid per-heading Org 9 arity errors and hoist foreground lookup",
-  "status": "draft",
+  "status": "merged",
   "priority": "P2",
   "dependsOn": [],
   "source": {

@@ -1,0 +1,24 @@
+{
+  "id": "spacemacs-org-ob-mermaid-executor",
+  "kind": "pr",
+  "targetRepo": "syl20bnr/spacemacs",
+  "targetBase": "develop",
+  "title": "[org] Keep ob-mermaid active when mermaid-mode loads",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "spacemacs",
+    "branch": "working",
+    "subjects": [
+      "[org] Keep ob-mermaid active when mermaid-mode loads"
+    ],
+    "shas": [
+      "a94daf50e"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#61",
+  "notes": "Independent of the lazy-babel commit in spacemacs-org-perf-and-fixes. From reading upstream develop (not yet run there), the bug occurs when mermaid-mode loads after ob-mermaid; the reverse order is only broken by our lazy loader, so reword the commit body. Upstream has no org-utest.el and the test calls spacemacs//org-babel-load-language: adapt or omit it. Drop the syl20bnr/spacemacs#17220 and #61 refs from the commit message. Integration was introduced in upstream PR 17220."
+}
