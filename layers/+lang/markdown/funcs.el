@@ -43,6 +43,13 @@
           (valign-mode 1))
       (add-hook 'after-save-hook #'spacemacs//markdown-maybe-enable-valign nil t))))
 
+(defun spacemacs//markdown-maybe-enable-inline-mermaid ()
+  "Enable inline Mermaid diagrams in graphical frames if `mmdc' is available."
+  (when (and (display-graphic-p)
+             (executable-find (or (bound-and-true-p markdown-mermaid-inline-executable)
+                                  "mmdc")))
+    (markdown-mermaid-inline-mode 1)))
+
 (defun spacemacs//markdown-fontify-code-block-quiet (orig-fn &rest args)
   "Suppress mode hooks and messages in hidden code-block fontification buffers."
   (let ((inhibit-message t)
