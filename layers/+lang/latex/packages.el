@@ -36,7 +36,6 @@
     evil-matchit
     evil-tex
     flycheck
-    flyspell
     ggtags
     (lsp-latex :requires lsp-mode)
     (magic-latex-buffer :location (recipe
@@ -190,10 +189,9 @@
   (add-hook 'LaTeX-mode-hook 'evil-matchit-mode))
 
 (defun latex/post-init-flycheck ()
+  ;; Flycheck tests exact major mode names.  AUCTeX 14 uses LaTeX-mode.
+  (spacemacs/enable-flycheck 'LaTeX-mode)
   (spacemacs/enable-flycheck 'latex-mode))
-
-(defun latex/post-init-flyspell ()
-  (spell-checking/add-flyspell-hook 'LaTeX-mode-hook))
 
 (defun latex/init-evil-tex ()
   (use-package evil-tex
@@ -244,6 +242,7 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
   (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
   (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
   (autoload 'spacemacs/latex-paste-table "spacemacs-latex-table" nil t)
@@ -261,6 +260,7 @@
       "t"  #'spacemacs/latex-edit-table
       "if" #'spacemacs/latex-insert-figure
       "iF" #'spacemacs/latex-figure-drop-mode
+      "Pp" #'spacemacs/latex-check-prose
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
