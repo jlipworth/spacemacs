@@ -25,11 +25,10 @@
 ;;; Code:
 
 (require 'reftex)
-(require 'subr-x)
+(require 'spacemacs-latex-project)
 (require 'xref)
 
 (declare-function lsp-diagnostics "ext:lsp-mode")
-(declare-function lsp-find-workspace "ext:lsp-mode")
 (declare-function lsp-get "ext:lsp-protocol")
 (declare-function lsp-show-xrefs "ext:lsp-mode")
 (declare-function reftex-show-label-location "reftex-ref")
@@ -204,27 +203,28 @@ closed chapters.  Only the selected destination is opened."
   "Offer duplicate labels from the current RefTeX index, grouped by file."
   ;; `reftex-find-duplicate-labels' forces a rescan and walks the whole
   ;; index once per label.  Only format candidates for actual duplicates.
-  (let ((labels (make-hash-table :test 'equal)) choices)
+  (let ((labels (make-hash-table :test 'equal))
+        (locations (make-hash-table :test 'equal))
+        (paths (make-hash-table :test 'equal)) choices)
     (dolist (entry (symbol-value reftex-docstruct-symbol))
       ;; RefTeX also indexes commented-out labels, flagged in field five.
       (when (and (stringp (car entry)) (not (nth 4 entry)))
         (push entry (gethash (car entry) labels))))
+    (maphash (lambda (label entries)
+               (when (cdr entries)
+                 (dolist (entry entries)
+                   (push entry (gethash (cons label (nth 3 entry)) locations)))))
+             labels)
     (maphash
-     (lambda (label entries)
-       (when (cdr entries)
-         (let ((files (make-hash-table :test 'equal)))
-           (dolist (entry entries)
-             (push entry (gethash (nth 3 entry) files)))
-           (maphash
-            (lambda (file matches)
-              (let ((title (format "%s  %s" label (file-relative-name file))))
-                (if (cdr matches)
-                    (dotimes (i (length matches))
-                      (push (list (format "%s  #%d" title (1+ i))
-                                  (car matches) (1+ i)) choices))
-                  (push (list title (car matches)) choices))))
-            files))))
-     labels)
+     (lambda (key matches)
+       (let* ((file (cdr key))
+              (path (or (gethash file paths) (puthash file (file-relative-name file) paths)))
+              (title (format "%s  %s" (car key) path)))
+         (if (cdr matches)
+             (cl-loop for entry in matches for i from 1
+                      do (push (list (format "%s  #%d" title i) entry i) choices))
+           (push (list title (car matches)) choices))))
+     locations)
     (if choices
         (when-let* ((name (completing-read "Duplicate label: " choices nil t))
                     (choice (assoc name choices)))
@@ -238,10 +238,7 @@ With prefix DUPLICATES or without TexLab, visit duplicate labels from
 RefTeX's index.  Use C-u with `spacemacs/latex-toggle-outline' to rescan."
   (interactive "P")
   (spacemacs//latex-review-toc-buffer)
-  (if (and (not duplicates) (bound-and-true-p lsp-mode)
-           (fboundp 'lsp-find-workspace)
-           (or (lsp-find-workspace 'texlab2 buffer-file-name)
-               (lsp-find-workspace 'texlab buffer-file-name)))
+  (if (and (not duplicates) (spacemacs//latex-texlab-workspace))
       (let* ((diagnostics (lsp-diagnostics t))
              (items (when (> (hash-table-count diagnostics) 0)
                       (reftex-access-scan-info)

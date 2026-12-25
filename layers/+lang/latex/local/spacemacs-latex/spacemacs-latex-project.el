@@ -75,6 +75,12 @@ file for a filename.  Avoid a full-buffer string or a blocking process pipe."
            (t (save-restriction (widen) (write-region nil nil file nil 'silent)))))
       ((error quit) (delete-file file) (signal (car err) (cdr err))))))
 
+(defun spacemacs//latex-texlab-workspace ()
+  "Return the current document's TexLab workspace without starting LSP."
+  (and (bound-and-true-p lsp-mode) (fboundp 'lsp-find-workspace)
+       (or (lsp-find-workspace 'texlab2 buffer-file-name)
+           (lsp-find-workspace 'texlab buffer-file-name))))
+
 (defun spacemacs//latex-project-hints ()
   "Return (ROOTS . PROGRAMS) from the first 4096 characters of the header."
   (save-match-data
@@ -221,9 +227,7 @@ Only known engines are mapped.  Never execute a program from a comment."
            (sync (concat base ".synctex"))
            (local (not (or (file-remote-p master) (file-remote-p pdf))))
            (readable (and local (file-regular-p master) (file-readable-p master)))
-           (texlab (and (bound-and-true-p lsp-mode) (fboundp 'lsp-find-workspace)
-                        (or (lsp-find-workspace 'texlab2 buffer-file-name)
-                            (lsp-find-workspace 'texlab buffer-file-name)))))
+           (texlab (spacemacs//latex-texlab-workspace)))
       (with-help-window "*LaTeX project*"
         (princ (format "Source       %s\nMaster       %s (%s)%s\nEngine       %s\n"
                        (buffer-file-name source) master origin
