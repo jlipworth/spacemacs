@@ -235,9 +235,19 @@
 (defun latex/init-spacemacs-latex ()
   ;; Each workflow has a separate autoload.  Opening a document should not
   ;; load a formatter, scan the project, or start a background process.
+  (autoload 'spacemacs//latex-master-file "spacemacs-latex-project")
+  (autoload 'spacemacs/latex-project-info "spacemacs-latex-project" nil t)
+  (autoload 'spacemacs/latex-select-master "spacemacs-latex-project" nil t)
+  (when latex-enable-project-hints
+    (autoload 'spacemacs//latex-apply-project-hints "spacemacs-latex-project")
+    (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
+      (add-hook hook #'spacemacs//latex-apply-project-hints)))
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (with-eval-after-load 'latex
+    (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      "Pi" #'spacemacs/latex-project-info
+      "Pm" #'spacemacs/latex-select-master
       "it" #'spacemacs/latex-insert-template)))
 
 (defun latex/post-init-smartparens ()

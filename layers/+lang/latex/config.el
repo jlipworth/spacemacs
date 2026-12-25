@@ -54,6 +54,11 @@ If `nil' then 'company-auctex` is the default backend unless `lsp' layer is used
   "Name in `TeX-command-list' to run with `latex/build'.
 Prefer AUCTeX's built-in LaTeXMk command when available.")
 
+(defvar latex-enable-project-hints nil
+  "Use unambiguous !TeX root and engine comments in local files.
+Explicit file and directory locals take precedence.  Only known engine
+names and readable relative TeX filenames are accepted.")
+
 (defvar latex-build-engine (if (and (or (configuration-layer/layer-used-p 'chinese)
                                         (configuration-layer/layer-used-p 'japanese))
                                     (executable-find "xetex"))
