@@ -20,13 +20,49 @@
       "reason": "LaTeX performance (memoized texmathp, bounded looking-back, cached regexp-opt) and AUCTeX 14 compatibility"
     },
     {
+      "fork": "jlipworth/cdlatex",
+      "upstream": "cdominik/cdlatex",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": [],
+      "reason": "Keep TAB navigation inside the accessible buffer at delimiters, newlines and trailing spaces"
+    },
+    {
+      "fork": "jlipworth/company-auctex",
+      "upstream": "alexeyr/company-auctex",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": [],
+      "reason": "Bound command completion to one token while preserving multiline labels and citations"
+    },
+    {
       "fork": "jlipworth/company-reftex",
       "upstream": "TheBB/company-reftex",
       "upstreamBranch": "master",
       "files": ["layers/+lang/latex/packages.el"],
       "tracking": "jlipworth/spacemacs#58",
-      "upstreamRefs": ["jlipworth/company-reftex#1"],
-      "reason": "Bounded looking-back and avoid unconditional reftex-parse-all on idle completion"
+      "upstreamRefs": ["jlipworth/company-reftex#1", "TheBB/company-reftex#15"],
+      "reason": "Bounded prefix lookup, on-demand label rescans, cached citations and preservation of citation spacing"
+    },
+    {
+      "fork": "jlipworth/evil-tex",
+      "upstream": "iyefrat/evil-tex",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": [],
+      "reason": "Skip repeated lookups of missing optional libraries and avoid duplicate surround and embrace bindings"
+    },
+    {
+      "fork": "jlipworth/lsp-latex",
+      "upstream": "ROCKTAKEY/lsp-latex",
+      "upstreamBranch": "master",
+      "files": ["layers/+lang/latex/packages.el"],
+      "tracking": "jlipworth/spacemacs#58",
+      "upstreamRefs": [],
+      "reason": "Honor Texlab arguments at startup, drop redundant configuration notifications and defer Consult"
     },
     {
       "fork": "jlipworth/pdf-tools",
@@ -47,7 +83,7 @@
         "jlipworth/spacemacs#49",
         "zk-phi/magic-latex-buffer#52"
       ],
-      "reason": "Iterative block scanner, bounded lookback, font-lock/keyword and overlay-hook optimizations, AUCTeX compatibility"
+      "reason": "Iterative block scanner, bounded lookback, reusable enclosing block endpoints, font-lock and overlay optimizations, AUCTeX compatibility"
     },
     {
       "fork": "jlipworth/ESS",

@@ -24,25 +24,40 @@
 (defconst latex-packages
   '(
     auctex
-    (cdlatex :toggle latex-enable-cdlatex)
+    (cdlatex :location (recipe
+                        :fetcher github
+                        :repo "jlipworth/cdlatex"
+                        :commit "e2b83118acacb33559a7f2910a578686dde3aa23")
+             :toggle latex-enable-cdlatex)
     company
     math-symbol-lists
     (company-math :requires company math-symbol-lists)
-    (company-auctex :requires company)
+    (company-auctex :location (recipe
+                               :fetcher github
+                               :repo "jlipworth/company-auctex"
+                               :commit "ce22b03745b69122d1f516760421864a9e6164c2")
+                    :requires company)
     (company-reftex :location (recipe
                                :fetcher github
                                :repo "jlipworth/company-reftex"
-                               :commit "8ddf78a8b4d215483671d2b1c8d194e220859030")
+                               :commit "1046574c1cbe6764d15f5993de2f9858e7aeee46")
                     :requires company)
     evil-matchit
-    evil-tex
+    (evil-tex :location (recipe
+                         :fetcher github
+                         :repo "jlipworth/evil-tex"
+                         :commit "c6ea7ee9dec1a8e217f9882077c3dcbaf777d16e"))
     flycheck
     ggtags
-    (lsp-latex :requires lsp-mode)
+    (lsp-latex :location (recipe
+                          :fetcher github
+                          :repo "jlipworth/lsp-latex"
+                          :commit "0b1353cf12710992dd41a0fa26edf18cb6b74f29")
+               :requires lsp-mode)
     (magic-latex-buffer :location (recipe
                                    :fetcher github
                                    :repo "jlipworth/magic-latex-buffer"
-                                   :commit "5f8474d9a8277f3bad14d709abb5df84819ac751")
+                                   :commit "f07bb0004d8ee3e667fd136af7a0026b537f3c7d")
                         :toggle latex-enable-magic)
     smartparens
     (reftex :location built-in)
