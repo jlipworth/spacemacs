@@ -1,0 +1,26 @@
+{
+  "id": "company-auctex-bound-command-prefix",
+  "kind": "pr",
+  "targetRepo": "alexeyr/company-auctex",
+  "targetBase": "master",
+  "title": "Bound control-word completion to the current token",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/company-auctex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Bound control-word completion to the current token"
+    ],
+    "shas": [
+      "ce22b03"
+    ],
+    "localPath": "~/Projects/company-auctex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Covers all three control-word backends and multiline labels and citations. The median for three failed prefix lookups on a large article dropped from 4.0 ms to 1 µs. Run test/company-auctex-test.el."
+}

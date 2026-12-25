@@ -1,0 +1,26 @@
+{
+  "id": "lsp-latex-defer-consult",
+  "kind": "pr",
+  "targetRepo": "ROCKTAKEY/lsp-latex",
+  "targetBase": "master",
+  "title": "Load Consult when selecting a LaTeX environment",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/lsp-latex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Load Consult when selecting a LaTeX environment"
+    ],
+    "shas": [
+      "0b1353c"
+    ],
+    "localPath": "~/Projects/lsp-latex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Independent of the command fix. Loading the client after lsp-mode took 1.8 ms instead of 7.9 ms across 21 fresh processes. Check the interactive picker in test/lsp-latex-test.el and a real Texlab workspace."
+}

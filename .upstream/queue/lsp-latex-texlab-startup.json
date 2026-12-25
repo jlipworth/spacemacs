@@ -1,0 +1,26 @@
+{
+  "id": "lsp-latex-texlab-startup",
+  "kind": "pr",
+  "targetRepo": "ROCKTAKEY/lsp-latex",
+  "targetBase": "master",
+  "title": "Honor Texlab command arguments at connection time",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/lsp-latex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Honor Texlab command arguments at connection time"
+    ],
+    "shas": [
+      "a248868"
+    ],
+    "localPath": "~/Projects/lsp-latex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Check executable and argument changes after client registration. Texlab 5.26.0 requested the texlab section and received no redundant startup pushes. Run test/lsp-latex-test.el."
+}

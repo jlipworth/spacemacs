@@ -1,0 +1,26 @@
+{
+  "id": "evil-tex-optional-integrations",
+  "kind": "pr",
+  "targetRepo": "iyefrat/evil-tex",
+  "targetBase": "master",
+  "title": "Avoid repeated optional package work in evil-tex-mode",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/evil-tex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Avoid repeated optional package work in evil-tex-mode"
+    ],
+    "shas": [
+      "c6ea7ee"
+    ],
+    "localPath": "~/Projects/evil-tex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Check repeat activation and late loading with and without evil-embrace. A missing optional library on a 384-directory load path took 5.4 ms per new buffer before the fix and 4 µs after the initial lookup. Run test/evil-tex-test.el."
+}
