@@ -244,6 +244,8 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
+  (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
   (autoload 'spacemacs/latex-paste-table "spacemacs-latex-table" nil t)
   (autoload 'spacemacs/latex-edit-table "spacemacs-latex-table" nil t)
   (autoload 'spacemacs/latex-count-words "spacemacs-latex-count" nil t)
@@ -257,6 +259,8 @@
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
       "iT" #'spacemacs/latex-paste-table
       "t"  #'spacemacs/latex-edit-table
+      "if" #'spacemacs/latex-insert-figure
+      "iF" #'spacemacs/latex-figure-drop-mode
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
