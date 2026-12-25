@@ -87,6 +87,9 @@ Include words outside the selection to exercise Flyspell's boundary cases."
 
 (ert-deftest latex-prose-skips-code-math-and-keys-but-keeps-prose ()
   (with-temp-buffer
+    ;; With RefTeX loaded, listings registers its label environments
+    ;; against the current document's master file.
+    (setq buffer-file-name (expand-file-name "prose.tex" temporary-file-directory))
     (LaTeX-mode)
     (TeX-run-style-hooks "listings" "minted")
     (insert "normal $formula$ \\verb|literal|\n"
