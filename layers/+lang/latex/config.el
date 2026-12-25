@@ -85,6 +85,9 @@ Allowed values are defined in `TeX-engine-alist'. The default allowed values are
 (defvar latex-enable-folding nil
   "Whether to use `TeX-fold-mode' or not in tex/latex buffers.")
 
+(defvar latex-enable-cdlatex nil
+  "Offer explicit CDLaTeX math commands without enabling its minor mode.")
+
 (defvar latex-enable-magic nil
   "Whether to enable \"magic\" symbols in the buffer.
 
