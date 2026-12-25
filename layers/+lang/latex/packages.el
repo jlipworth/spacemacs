@@ -243,9 +243,16 @@
       (add-hook hook #'spacemacs//latex-apply-project-hints)))
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
+  (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
   (with-eval-after-load 'latex
+    ;; Keep the LSP format prefix.  Its buffer command can silently do
+    ;; nothing with TexLab's default LaTeX formatter.
+    (when (eq latex-backend 'lsp)
+      (define-key LaTeX-mode-map [remap lsp-format-buffer]
+                  #'spacemacs/latex-format-buffer))
     (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
       "Pm" #'spacemacs/latex-select-master
       "it" #'spacemacs/latex-insert-template
