@@ -175,7 +175,6 @@
         (spacemacs/set-leader-keys-for-major-mode 'latex-mode
           "au"   'TeX-command-run-all
           "c"    'latex/build
-          "iC"   'org-ref-insert-cite-key
           "ic"   'LaTeX-close-environment ;; C-c ]
           "ie"   'LaTeX-environment)       ;; C-c C-e
       (spacemacs/set-leader-keys-for-major-mode 'latex-mode
@@ -243,12 +242,14 @@
     (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
       (add-hook hook #'spacemacs//latex-apply-project-hints)))
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
+  (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (with-eval-after-load 'latex
     (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
       "Pi" #'spacemacs/latex-project-info
       "Pm" #'spacemacs/latex-select-master
-      "it" #'spacemacs/latex-insert-template)))
+      "it" #'spacemacs/latex-insert-template
+      (if (eq latex-backend 'lsp) "iC" "ic") #'spacemacs/latex-insert-citation)))
 
 (defun latex/post-init-smartparens ()
   (add-hook 'LaTeX-mode-hook #'spacemacs//activate-smartparens))
