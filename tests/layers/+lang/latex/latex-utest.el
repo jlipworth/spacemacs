@@ -57,6 +57,17 @@
         (should (eq (latex/build) 'started))
         (should (equal saved "../main"))))))
 
+(ert-deftest latex-build-leaves-an-active-watcher-in-charge ()
+  (require 'spacemacs-latex-build)
+  (let ((latex-build-command "LaTeX")
+        saved)
+    (cl-letf (((symbol-function 'TeX-master-file) (lambda () "../paper"))
+              ((symbol-function 'TeX-save-document) (lambda (name) (setq saved name)))
+              ((symbol-function 'TeX-command) (lambda (&rest _) (ert-fail "Second build")))
+              ((symbol-function 'spacemacs//latex-continuous-process) (lambda () 'busy)))
+      (latex/build)
+      (should (equal saved "../paper")))))
+
 (ert-deftest latex-refresh-skips-missing-and-failed-output ()
   (let ((target (make-temp-file "latex-refresh-" nil ".pdf"))
         (compilation-in-progress '(unrelated current))
