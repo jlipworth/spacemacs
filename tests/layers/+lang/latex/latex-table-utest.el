@@ -113,6 +113,32 @@
                    "\\begin{tabular}{c}\n50\\% \\\\\né \\\\\n\\end{tabular}"))
     (should-error (spacemacs/latex-edit-table 'delete-column) :type 'user-error)))
 
+(ert-deftest latex-table-edit-navigation-preserves-text-and-boundaries ()
+  (latex-table-test--with-tsv "A&B\t\nfirst\tlast"
+    (let ((buffer-read-only t)
+          (tick (buffer-chars-modified-tick)))
+      (should-error (spacemacs/latex-edit-table 'previous-cell) :type 'user-error)
+      (spacemacs/latex-edit-table 'next-cell)
+      (should (looking-at-p (regexp-quote " \\\\")))
+      (spacemacs/latex-edit-table 'next-cell)
+      (should (looking-at-p "first"))
+      (spacemacs/latex-edit-table 'next-cell)
+      (should (looking-at-p "last"))
+      (should-error (spacemacs/latex-edit-table 'next-cell) :type 'user-error)
+      (should (looking-at-p "last"))
+      (dotimes (_ 3) (spacemacs/latex-edit-table 'previous-cell))
+      (should (looking-at-p (regexp-quote "A\\&B")))
+      (should (= tick (buffer-chars-modified-tick))))))
+
+(ert-deftest latex-table-edit-alignment-changes-only-the-current-spec ()
+  (latex-table-test--with-tsv "one\ttwo\tthree"
+    (search-forward "two")
+    (let ((original (buffer-string)) (start (point)))
+      (dolist (case '((align-right "lrl") (align-center "lcl") (align-left "lll")))
+        (spacemacs/latex-edit-table (car case))
+        (should (equal (buffer-string) (string-replace "lll" (cadr case) original)))
+        (should (= start (point)))))))
+
 (ert-deftest latex-table-edit-rows-and-undo ()
   (latex-table-test--with-tsv "\tβ\t"
     (let ((original (buffer-string)))
