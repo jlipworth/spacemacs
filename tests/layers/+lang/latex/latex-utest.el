@@ -262,6 +262,27 @@
     (latex/auto-fill-mode -1)
     (should-not auto-fill-function)))
 
+(ert-deftest latex-company-bounds-control-words-and-preserves-multiline-arguments ()
+  (let ((command "\\\\\\([a-zA-Z]*\\)\\=")
+        start)
+    (cl-flet ((prefix (regexp)
+                (setq start (point-min))
+                (when (looking-back regexp)
+                  (match-string-no-properties 1))))
+      (with-temp-buffer
+        (insert (make-string 10000 ?a) " prose")
+        (should-not (spacemacs//latex-company-command-prefix #'prefix command))
+        (should (= start (- (point) 5)))
+        (should-not (buffer-narrowed-p))
+        (let ((word (make-string 1200 ?a)))
+          (insert " \\" word)
+          (should (equal word (spacemacs//latex-company-command-prefix #'prefix command))))
+        (insert "\\ref{sec:\nchap")
+        (should (equal "sec:\nchap"
+                       (spacemacs//latex-company-command-prefix
+                        #'prefix "\\\\ref{\\([^}]*\\)\\=")))
+        (should (= start (point-min)))))))
+
 (ert-deftest latex-setup-company-omits-auctex-and-math-under-lsp ()
   (let ((latex-backend 'lsp)
         (latex-test--recorded-company-backends nil))

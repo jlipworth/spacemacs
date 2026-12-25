@@ -367,7 +367,12 @@
 
 (defun latex/init-company-auctex ()
   (use-package company-auctex
-    :defer t))
+    :defer t
+    :config
+    ;; Packages accepting an optional search limit can bound their own scans.
+    (when (and (fboundp 'company-auctex-prefix)
+               (equal (func-arity #'company-auctex-prefix) '(1 . 1)))
+      (advice-add 'company-auctex-prefix :around #'spacemacs//latex-company-command-prefix))))
 
 (defun latex/init-company-reftex ()
   (use-package company-reftex
