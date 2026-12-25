@@ -1380,15 +1380,15 @@ Features:
 **** LaTeX
 [[file:+lang/latex/README.org][+lang/latex/README.org]]
 
-This layer adds support for LaTeX files with [[https://savannah.gnu.org/projects/auctex/][AucTeX]].
+This layer supports LaTeX editing and compilation with [[https://www.gnu.org/software/auctex/][AUCTeX]].
 
 Features:
-- Multi-pass builds with AUCTeX's built-in [[https://ctan.org/pkg/latexmk][latexmk]] command
-- Syntax highlighting
-- Auto-completion
-- Tags navigation on ~%~ with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
-- Labels, references, citations and index entries management with [[http://www.gnu.org/software/emacs/manual/html_node/reftex/index.html][RefTeX]]
-- LaTeX-specific text objects and much more with [[https://github.com/iyefrat/evil-tex][evil-tex]]
+- Syntax highlighting, completion and optional [[https://github.com/latex-lsp/texlab][TexLab]] language services
+- Master selection, [[https://ctan.org/pkg/latexmk][latexmk]] builds, error navigation and PDF synchronization
+- Outlines, labels, citations and indexes with [[https://www.gnu.org/software/emacs/manual/html_node/reftex/index.html][RefTeX]]
+- Templates, math symbols, inline previews, figures and table editing
+- Word counts, proofreading, revision comparisons and submission preparation
+- LaTeX text objects with [[https://github.com/iyefrat/evil-tex][evil-tex]] and matching tags with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
 
 **** Markdown
 [[file:+lang/markdown/README.org][+lang/markdown/README.org]]
