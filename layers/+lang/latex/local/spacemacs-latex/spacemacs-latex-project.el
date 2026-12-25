@@ -35,11 +35,20 @@
   "Last master selected from a header hint in this buffer.")
 
 ;;;###autoload
-(defun spacemacs//latex-master-file ()
-  "Return the absolute AUCTeX master filename, including its extension."
+(defun spacemacs//latex-master-file (&optional unresolved)
+  "Return the absolute AUCTeX master filename, including its extension.
+If the master is not known, UNRESOLVED can be `choose' to prompt or
+`report' to show AUCTeX's fallback in a read-only query.  Otherwise
+stop before processing a shared chapter as a standalone document."
   (with-current-buffer (or (buffer-base-buffer) (current-buffer))
     (unless buffer-file-name
       (user-error "Save this TeX buffer before working with its project"))
+    (when (or (eq TeX-master 'dwim)
+              (and (memq TeX-master '(nil shared)) (not TeX-transient-master)))
+      (pcase unresolved
+        ('choose (call-interactively #'spacemacs/latex-select-master))
+        ('report nil)
+        (_ (user-error "Select a master first with M-x spacemacs/latex-select-master"))))
     ;; AUCTeX can normalize a self-reference to t.  Keep queries read-only.
     (let ((TeX-master TeX-master))
       (expand-file-name (TeX-master-file t)))))
@@ -59,7 +68,9 @@
                                "\\(root\\|\\(?:TS-\\)?program\\)[ \t]*="
                                "\\(.*\\)$\\|[^% \t\n]\\)")
                        limit t)
-                      (match-beginning 1))
+                       (match-beginning 1)
+                       ;; A directive split by the size limit is incomplete.
+                       (eolp))
             ;; Trimming with a trailing whitespace regexp can backtrack
             ;; quadratically on a long run of spaces inside a filename.
             (let* ((key (downcase (match-string-no-properties 1)))
@@ -105,9 +116,10 @@ Only known engines are mapped.  Never execute a program from a comment."
   (when (and buffer-file-name (not (file-remote-p buffer-file-name)))
     (let* ((hints (spacemacs//latex-project-hints))
            (programs (cdr hints)))
-      (when (and (eq TeX-master t) (not (local-variable-p 'TeX-master)))
-        (when-let ((root (spacemacs//latex-root-hint (car hints))))
-          (spacemacs//latex-set-master root t)))
+      (when (and (car hints) (eq TeX-master t) (not (local-variable-p 'TeX-master)))
+        ;; AUCTeX understands 'shared and asks without writing file variables.
+        ;; An unreadable or conflicting root must not silently build the child.
+        (spacemacs//latex-set-master (or (spacemacs//latex-root-hint (car hints)) 'shared) t))
       (when (and (eq TeX-engine 'default) (not (local-variable-p 'TeX-engine))
                  (null (cdr programs)))
         (when-let ((engine (cdr (assoc (car programs)
@@ -128,7 +140,9 @@ Only known engines are mapped.  Never execute a program from a comment."
        (list (read-file-name prompt nil
                              (or (and (eq TeX-master t) (not (local-variable-p 'TeX-master))
                                       (spacemacs//latex-root-hint roots))
-                                 (spacemacs//latex-master-file))
+                                 (and (memq TeX-master '(nil shared dwim))
+                                      (TeX-dwim-master))
+                                 (spacemacs//latex-master-file 'report))
                              t)))))
   (unless (TeX-buffer-file-name)
     (user-error "Save this TeX buffer before selecting its master"))
@@ -148,16 +162,19 @@ Only known engines are mapped.  Never execute a program from a comment."
   (interactive)
   (with-current-buffer (or (buffer-base-buffer) (current-buffer))
     (let* ((source (current-buffer))
-           (master (spacemacs//latex-master-file))
+           (master (spacemacs//latex-master-file 'report))
            (hints (spacemacs//latex-project-hints))
            (roots (car hints))
            (programs (cdr hints))
            (root-status (cond ((cdr roots) " (conflicting)")
                               ((and roots (not (spacemacs//latex-root-hint roots)))
                                " (missing or unsupported)")))
-           (origin (cond ((and spacemacs--latex-hinted-master
-                               (equal TeX-master spacemacs--latex-hinted-master)) "root hint")
+           (origin (cond ((and (memq TeX-master '(nil shared)) TeX-transient-master)
+                          "temporary AUCTeX master")
                          ((eq TeX-master 'shared) "shared chapter, choose a master")
+                         ((memq TeX-master '(nil dwim)) "unresolved, choose a master")
+                         ((and spacemacs--latex-hinted-master
+                               (equal TeX-master spacemacs--latex-hinted-master)) "root hint")
                          ((member (cons 'TeX-master TeX-master) dir-local-variables-alist)
                           "directory local")
                          ((member (cons 'TeX-master TeX-master) file-local-variables-alist)

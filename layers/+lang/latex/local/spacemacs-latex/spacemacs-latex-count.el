@@ -26,7 +26,7 @@
 
 (require 'subr-x)
 
-(declare-function spacemacs//latex-master-file "spacemacs-latex-project" ())
+(declare-function spacemacs//latex-master-file "spacemacs-latex-project" (&optional unresolved))
 
 (defvar-local spacemacs--latex-count-process nil
   "TeXcount job owning this results buffer.")

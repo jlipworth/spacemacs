@@ -26,7 +26,7 @@
 
 (require 'subr-x)
 
-(declare-function spacemacs//latex-master-file "spacemacs-latex-project" ())
+(declare-function spacemacs//latex-master-file "spacemacs-latex-project" (&optional unresolved))
 (declare-function TeX-command-expand "ext:tex" (command &optional list))
 (declare-function TeX-process-buffer "ext:tex" (name))
 (declare-function TeX-process-environment "ext:tex" ())
