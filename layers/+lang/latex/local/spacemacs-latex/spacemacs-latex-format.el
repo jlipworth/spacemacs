@@ -97,10 +97,12 @@ Use a file so a slow tool cannot block Emacs reading a large input pipe."
                                  (point-min) (point-max))))
          (output (generate-new-buffer " *latex-format*" t))
          (errors (generate-new-buffer " *latex-format-errors*" t))
+         (discard-input (lambda () (ignore-errors (delete-file input))))
          (cleanup (lambda ()
+                    (remove-hook 'kill-emacs-hook discard-input)
+                    (funcall discard-input)
                     (kill-buffer output)
-                    (kill-buffer errors)
-                    (delete-file input)))
+                    (kill-buffer errors)))
          process timer)
     (unwind-protect
         (setq process
@@ -122,6 +124,8 @@ Use a file so a slow tool cannot block Emacs reading a large input pipe."
                              (setq spacemacs--latex-format-process nil)
                              (remove-hook 'kill-buffer-hook
                                           #'spacemacs//latex-format-stop t)
+                             (remove-hook 'change-major-mode-hook
+                                          #'spacemacs//latex-format-stop t)
                              (spacemacs//latex-format-finish
                               proc tick output errors))))
                      (cancel-timer timer)
@@ -129,7 +133,10 @@ Use a file so a slow tool cannot block Emacs reading a large input pipe."
       (unless process (funcall cleanup)))
     (setq spacemacs--latex-format-process process
           timer (run-at-time 30 nil #'delete-process process))
+    ;; The process sentinel may never run on normal Emacs exit.
+    (add-hook 'kill-emacs-hook discard-input)
     (add-hook 'kill-buffer-hook #'spacemacs//latex-format-stop nil t)
+    (add-hook 'change-major-mode-hook #'spacemacs//latex-format-stop nil t)
     process))
 
 (defun spacemacs//latex-format-program ()
