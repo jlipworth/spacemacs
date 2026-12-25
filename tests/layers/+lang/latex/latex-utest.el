@@ -283,6 +283,13 @@
                         #'prefix "\\\\ref{\\([^}]*\\)\\=")))
         (should (= start (point-min)))))))
 
+(ert-deftest latex-company-citation-skips-just-the-separator-whitespace ()
+  (cl-flet ((backend (_command value) value))
+    (should (equal "van D" (spacemacs//latex-company-citation #'backend 'prefix "\n  van D")))
+    (should (equal "" (spacemacs//latex-company-citation #'backend 'prefix "\t")))
+    (should-not (spacemacs//latex-company-citation #'backend 'prefix nil))
+    (should (equal " -> A" (spacemacs//latex-company-citation #'backend 'annotation " -> A")))))
+
 (ert-deftest latex-setup-company-omits-auctex-and-math-under-lsp ()
   (let ((latex-backend 'lsp)
         (latex-test--recorded-company-backends nil))
