@@ -376,4 +376,6 @@
 
 (defun latex/init-company-reftex ()
   (use-package company-reftex
-    :defer t))
+    :defer t
+    :config
+    (advice-add 'company-reftex-citations :around #'spacemacs//latex-company-citation)))

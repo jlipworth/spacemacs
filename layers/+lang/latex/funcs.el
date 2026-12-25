@@ -33,6 +33,15 @@ arguments can span lines."
         (funcall original regexp))
     (funcall original regexp)))
 
+(defun spacemacs//latex-company-citation (original command &rest args)
+  "Keep whitespace after commas outside the citation replacement.
+Only change the prefix returned by ORIGINAL for Company's prefix COMMAND.
+Pass other requests and ARGS through unchanged."
+  (let ((result (apply original command args)))
+    (if (and (eq command 'prefix) (stringp result))
+        (string-trim-left result)
+      result)))
+
 (defun spacemacs//latex-setup-company ()
   "Conditionally setup company based on backend."
   ;; Only register auctex and math backends when not using lsp, avoiding eager
