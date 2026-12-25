@@ -48,6 +48,7 @@
                         :toggle latex-enable-magic)
     smartparens
     (reftex :location built-in)
+    (spacemacs-latex :location local :requires auctex)
     typo
     which-key
     yasnippet))
@@ -243,6 +244,14 @@
 
 (defun latex/post-init-ggtags ()
   (add-hook 'latex-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
+
+(defun latex/init-spacemacs-latex ()
+  ;; Each workflow has a separate autoload.  Opening a document should not
+  ;; load a formatter, scan the project, or start a background process.
+  (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
+  (with-eval-after-load 'latex
+    (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      "it" #'spacemacs/latex-insert-template)))
 
 (defun latex/post-init-smartparens ()
   (add-hook 'LaTeX-mode-hook #'spacemacs//activate-smartparens))
