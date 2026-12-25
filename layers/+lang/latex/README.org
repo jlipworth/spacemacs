@@ -7,365 +7,352 @@
 * Table of Contents                     :TOC_5_gh:noexport:
 - [[#description][Description]]
   - [[#features][Features:]]
-- [[#bibtex][BibTeX]]
 - [[#install][Install]]
 - [[#configuration][Configuration]]
   - [[#variables][Variables]]
   - [[#choosing-a-backend][Choosing a backend]]
-    - [[#lsp][LSP]]
-    - [[#company-auctex][Company-auctex]]
-  - [[#pdf-viewer][PDF viewer]]
-  - [[#previewing][Previewing]]
+  - [[#master-file-and-engine][Master file and engine]]
   - [[#build-command][Build command]]
-  - [[#tex-engine][TeX Engine]]
+  - [[#pdf-viewer][PDF viewer]]
   - [[#auto-fill][Auto-fill]]
-  - [[#folding][Folding]]
-  - [[#magic-latex-buffer][Magic latex buffer]]
+  - [[#folding-and-symbol-display][Folding and symbol display]]
+  - [[#formatting-and-proofreading][Formatting and proofreading]]
 - [[#key-bindings][Key bindings]]
-  - [[#folding-1][Folding]]
+  - [[#project-and-review][Project and review]]
+  - [[#build-and-view][Build and view]]
+  - [[#backend-shortcuts][Backend shortcuts]]
+  - [[#editing-and-insertion][Editing and insertion]]
+  - [[#figures-and-tables][Figures and tables]]
+  - [[#inline-previews][Inline previews]]
+  - [[#revision-comparison-and-submission][Revision comparison and submission]]
+  - [[#folding][Folding]]
   - [[#reftex][RefTeX]]
   - [[#evil-tex][evil-tex]]
 
 * Description
-This layer adds support for LaTeX files with [[https://savannah.gnu.org/projects/auctex/][AucTeX]].
+This layer supports LaTeX editing and compilation with [[https://www.gnu.org/software/auctex/][AUCTeX]].
 
 ** Features:
-- Multi-pass builds with AUCTeX's built-in [[https://ctan.org/pkg/latexmk][latexmk]] command
-- Syntax highlighting
-- Auto-completion
-- Tags navigation on ~%~ with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
-- Labels, references, citations and index entries management with [[http://www.gnu.org/software/emacs/manual/html_node/reftex/index.html][RefTeX]]
-- LaTeX-specific text objects and much more with [[https://github.com/iyefrat/evil-tex][evil-tex]]
-
-* BibTeX
-For more extensive support of BibTeX files than RefTeX provides, have a look at
-the [[https://github.com/syl20bnr/spacemacs/blob/develop/layers/%2Blang/bibtex/README.org][BibTeX layer]].
+- Syntax highlighting, completion and optional [[https://github.com/latex-lsp/texlab][TexLab]] language services
+- Master selection, [[https://ctan.org/pkg/latexmk][latexmk]] builds, error navigation and PDF synchronization
+- Outlines, labels, citations and indexes with [[https://www.gnu.org/software/emacs/manual/html_node/reftex/index.html][RefTeX]]
+- Templates, math symbols, inline previews, figures and table editing
+- Word counts, proofreading, revision comparisons and submission preparation
+- LaTeX text objects with [[https://github.com/iyefrat/evil-tex][evil-tex]] and matching tags with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
 
 * Install
-To use this configuration layer, add it to your =~/.spacemacs=. You will need to
-add =latex= to the existing =dotspacemacs-configuration-layers= list in this
-file.
+Add ~latex~ to ~dotspacemacs-configuration-layers~ in your dotfile. Install a
+TeX distribution to compile documents. Open a LaTeX file and press ~SPC m P i~
+to check which tools Emacs can find. Missing optional programs only affect
+the commands that use them.
+
+The [[file:../../+completion/auto-completion/README.org][auto-completion]] layer adds Company completion. Add [[file:../../+tools/lsp/README.org][lsp]] and install
+[[https://github.com/latex-lsp/texlab/releases][TexLab]] for language services, [[file:../../+readers/pdf/README.org][pdf]] for an integrated PDF viewer or [[file:../bibtex/README.org][bibtex]] for
+editing bibliography databases. RefTeX citation insertion works with the
+LaTeX layer alone.
 
 * Configuration
-Most layer configurations can be done by setting layer variables in your
-dotfile. Some however require adding lines to your user-config. If the =pdf=
-layer is used, then the layer automatically configures =pdf-tools= as the
-'output-pdf' viewer, see [[#pdf-viewer]].
+Use a layer entry like this one to keep Company completion, recognize project
+headers and display PDFs in a second window when the pdf layer is enabled.
+
+#+BEGIN_SRC emacs-lisp
+  (latex :variables
+         latex-backend 'company-auctex
+         latex-enable-project-hints t
+         latex-view-pdf-in-split-window t)
+#+END_SRC
 
 ** Variables
-A number of configuration variables have been exposed via the layer =config.el=.
-Sensible defaults have been provided, however they may all be overridden in your
-.spacemacs.
-
-| Variable Name                    | Default                                                            | Description                                                                    |
-|----------------------------------+--------------------------------------------------------------------+--------------------------------------------------------------------------------|
-| ~latex-backend~                  | ~nil~                                                              | Use LSP backend, unless it's `company-auctex` or =LSP= layer isn't enabled     |
-| ~latex-build-command~            | ~'latexmk~ if it's found                                           | Default command to use with ~SPC m b~                                          |
-| ~latex-build-engine~             | ~'xetex~ if it's found and =chinese= / =japanese= layer is enabled | Default TeX engine to use with ~SPC m b~                                       |
-| ~latex-enable-auto-fill~         | ~t~                                                                | When non-nil, enable ~auto-fill-mode~                                          |
-| ~latex-enable-folding~           | ~nil~                                                              | When non-nil, enable ~TeX-fold-mode~                                           |
-| ~latex-enable-magic~             | ~nil~                                                              | When non-nil, enable magic symbols                                             |
-| ~latex-nofill-env~               | See [[#auto-fill][details below]]                                                  | A list of LaTeX environment name where ~auto-fill-mode~ is disabled            |
-| ~latex-refresh-preview~          | ~nil~                                                              | When non-nil, enable refreshing the preview buffer after recompiling           |
-| ~latex-view-with-pdf-tools~      | ~t~ if pdf layer is installed, else ~nil~                          | When non-nil, use =pdf-tools= for viewing output pdf files                     |
-| ~latex-view-pdf-in-split-window~ | ~nil~ setting is neglected if ~latex-view-with-pdf-tools~ is ~nil~ | When non-nil, open =pdf-tools= in split window (when using =TeX-view= command) |
+| Variable                         | Default                                  | Purpose                                                         |
+|----------------------------------+------------------------------------------+-----------------------------------------------------------------|
+| ~latex-backend~                  | ~'lsp~ with lsp, else ~'company-auctex~  | Completion and language services                                |
+| ~latex-build-command~            | ~"LaTeXMk"~ with latexmk, else ~"LaTeX"~ | AUCTeX command for ~SPC m B b~                                  |
+| ~latex-build-engine~             | ~'default~ or ~'xetex~                   | Default AUCTeX engine                                           |
+| ~latex-enable-project-hints~     | ~nil~                                    | Read local root and engine hints                                |
+| ~latex-formatter~                | ~'auto~                                  | Explicit buffer formatting                                      |
+| ~latex-enable-auto-fill~         | ~t~                                      | Wrap prose as you type                                          |
+| ~latex-nofill-env~               | See [[#auto-fill][Auto-fill]]            | Environments exempt from wrapping                               |
+| ~latex-enable-folding~           | ~nil~                                    | Enable ~TeX-fold-mode~                                          |
+| ~latex-enable-magic~             | ~nil~                                    | Display symbols and styled text                                 |
+| ~latex-enable-cdlatex~           | ~nil~                                    | Install CDLaTeX for explicit math commands                      |
+| ~latex-user-templates~           | ~nil~                                    | Additional literal templates                                    |
+| ~latex-view-with-pdf-tools~      | ~t~ with pdf, else ~nil~                 | Use PDF Tools for output                                        |
+| ~latex-view-pdf-in-split-window~ | ~nil~                                    | Request another window for PDF Tools                            |
+| ~latex-refresh-preview~          | ~nil~                                    | Refresh an open output document after a successful AUCTeX build |
 
 ** Choosing a backend
-This layer provides two alternative backends to choose from.
+With the lsp layer enabled, the default is ~'lsp~. TexLab handles completion,
+diagnostics and operations such as cross-file label renaming (~SPC m r r~).
+The client starts for visible files. In Company's completion menu, ~C-b~ can
+switch to another backend, including RefTeX for citations and labels.
 
-*** LSP
-This is the default backend if =LSP= layer is enabled.
-It provides proper IDE support and is recommended over =company-auctex=.
+Choose ~'company-auctex~ to use AUCTeX, RefTeX and Company without a language
+server. The auto-completion layer also supplies math symbols via ~company-math~.
+Use ~(latex :packages (not company-math))~ to omit that backend.
 
-Currently, the LaTeX LSP backend depends on =TexLab=. You may built the newest version from
-[[https://github.com/latex-lsp/texlab#building-from-source][source]] by first installing
-[[https://rustup.rs/][Rust]] and then running
+** Master file and engine
+Use ~SPC m P i~ from a chapter to check the master, engine, build template,
+output directory, PDF, log, SyncTeX data, viewer and TexLab connection.
+The report leaves AUCTeX placeholders unexpanded to avoid running build
+prompts. Use ~SPC m P m~ to select another master for this buffer. This leaves
+the source unchanged.
 
-#+BEGIN_SRC shell
-  cargo install --git https://github.com/latex-lsp/texlab
-#+END_SRC
-
-Alternatively, you can install it in your package manager, or get the
-[[https://github.com/latex-lsp/texlab/releases][pre-compiled binaries]]. You also need to enable =LSP= layer in your
-=~/.spacemacs=.
-
-To explicitly choose LSP backend for =LaTeX= layer, add the following:
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-backend 'lsp)))
-#+END_SRC
-
-When LSP is chosen as the backend, auto-completions are provided by LSP.
-If you are not happy with the suggestions for completing citation keys and
-reference labels (in =\cite{...}=, =\ref{...}=, and related macros), you can
-press ~C-b~ in the auto-completion dropdown (see [[file:../../+completion/auto-completion/README.org][the auto-completion layer]])
-to switch to suggestions provided by RefTeX.
-
-*** Company-auctex
-This would be the backend if =LSP= layer is not enabled, and =latex-backend= is
-not set.
-
-This mode only provides very limited IDE capabilities and only recommended best
-for infrequent LaTeX editing needs.
-
-To explicitly choose =company-auctex= as the backend, set the following in your
-=~/.spacemacs=:
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-backend 'company-auctex)))
-#+END_SRC
-
-When =company-auctex= is chosen as the backend, it uses =company-math= for the
-completion of math symbols. =company-math= displays a unicode representation of
-symbols proposed for completion. It is supposed to have a better coverage of
-latex symbols than the default counter-part in =company-auctex=. If you prefer to
-use =company-auctex= for math symbols completion set the following in your
-=~/.spacemacs=:
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :packages (not company-math))))
-#+END_SRC
-
-** PDF viewer
-If the =pdf= layer is used, then the layer automatically configures =pdf-tools=
-as the 'output-pdf' viewer, see [[#pdf-viewer]]. To additionally make =pdf-tools=
-open in a split window, set the layer variable =latex-view-pdf-in-split-window=
-to =t=.
-
-If, despite using the pdf layer, you prefer to use another pdf viewer to preview
-the output pdf's, set the layer variable =latex-view-with-pdf-tools= to =nil=.
-
-** Previewing
-=LaTex= layer support full-document previews and inline preview (via ~SPC m p~).
-
-To update the preview buffer automatically after recompiling, set
-=latex-refresh-preview= to =t= in your =~/.spacemacs=:
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-refresh-preview t)))
-#+END_SRC
-
-=TexLab= also supports more sophisticated previewing setup, which is documented
-[[https://texlab.netlify.app/docs/installation/previewing][here]].
-
-** Build command
-A build command can be specified via the layer variable =latex-build-command=.
-This variable can be set to any of the entities in =TeX-command-list=, including
-any custom entries you may have added there.
-
-The layer uses AUCTeX's =LaTeXMk= command when =latexmk= is on Emacs's
-=exec-path=. AUCTeX 14.0.5 introduced this command and 14.0.7 added
-=TeX-output-dir= support. Older releases without a latexmk command use
-=LaTeX=. An explicit =LatexMk= still selects a custom command of that name
-when present and otherwise resolves to the built-in command.
-
-To use the regular =AucTeX= command, set =latex-build-command= to =LaTeX= as
-shown below.
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-build-command "LaTeX")))
-#+END_SRC
-
-** TeX Engine
-AUCTeX determines build options from the buffer-local variable =TeX-engine=.
-
-It should be one of the symbol defined in =TeX-engine-alist=. The default valid
-symbols are:
-- ~default~
-- ~luatex~
-- ~omega~
-- ~xetex~
-
-An appropriate =TeX-engine= is required for high-quality typesetting in certain
-languages. For convenience, ~xetex~ is chosen when it's found on PATH and when
-either =chinese= or =japanese= layer is enabled.
-
-You can choose the engine on a per file basis, by setting file-local
-variable. For example, you can append these code to the end of a =.tex= file:
+To persist a choice, put file-local variables at the end of a chapter.
+Use the same output directory in the master and included files.
 
 #+BEGIN_SRC tex
   %%% Local Variables:
+  %%% TeX-master: "../main"
   %%% TeX-engine: xetex
+  %%% TeX-output-dir: "build"
   %%% End:
 #+END_SRC
 
-Should you use AUCTeX's keystroke ~C-c C-c~ for compilation instead of
-Spacemacs' ~SPC m b~, the minibuffer will still show ~LaTeX~ as compilation
-command, however ~xetex~ will be used on the background and no specific
-~Xe(La)TeX~ command is needed. Likewise for the other engines.
+When ~latex-enable-project-hints~ is enabled, the layer also recognizes
+comments like these at the start of a local file.
 
-If you predominantly work with one specific engine, you can set it as a layer
-variable.
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-build-engine 'xetex)))
+#+BEGIN_SRC tex
+  % !TeX root = ../main.tex
+  % !TeX program = lualatex
 #+END_SRC
 
-More information on TeX engine and languages support can be found in =auctex=
-[[https://www.gnu.org/software/auctex/manual/auctex/Internationalization.html#Internationalization][manual page]].
+Explicit file and directory locals take priority. The layer only considers
+complete lines in the first 4096 characters before the first non-comment
+line of text. A root must identify one readable relative ~.tex~ file. If
+roots conflict or the target is missing, select a master before using
+project commands. The default build asks when a choice is needed.
+
+An engine hint of ~pdflatex~, ~xelatex~ or ~lualatex~ can replace the default
+engine. Hints never supply arbitrary commands. AUCTeX also accepts engines
+listed in ~TeX-engine-alist~. The layer selects ~'xetex~ when ~xetex~ is
+available with the chinese or japanese layer. TexLab detects its own project
+and has separate build settings.
+
+** Build command
+The layer uses the native ~LaTeXMk~ command in AUCTeX 14.0.5 and later
+when ~latexmk~ is available. Older AUCTeX versions fall back to ~LaTeX~
+if neither latexmk entry exists. An explicit ~"LatexMk"~ still selects a
+custom command with that spelling when present. Set ~latex-build-command~
+to ~"LaTeX"~ for the usual single pass or to another name in ~TeX-command-list~.
+
+For continuous compilation, save your local project and use ~SPC m B w~.
+This starts ~latexmk -pvc~ at the master without launching a viewer. It
+watches saved dependencies, honors the engine and output directory and
+keeps a bounded log. Repeat the command to stop. Closing the buffer that
+started the watcher or its log also stops it. During a watch, ~SPC m B b~
+saves the document and leaves the build to latexmk. Disable TexLab's
+~lsp-latex-build-on-save~ or other continuous build modes before starting.
+
+** PDF viewer
+The pdf layer selects PDF Tools for AUCTeX output. With a current SyncTeX
+file, ~SPC m v~ jumps from the source to the PDF. With ~pdf-sync-minor-mode~
+active, double-click the corresponding PDF location to return to the source.
+Set ~latex-view-with-pdf-tools~ to ~nil~ to keep your own viewer in
+~TeX-view-program-selection~. To request a split, enable
+~latex-view-pdf-in-split-window~. The orientation depends on
+~split-width-threshold~ and the available space.
+
+~latex-refresh-preview~ refreshes the output after successful AUCTeX builds.
+A failed build can leave an older PDF on disk. Check ~SPC m B e~ and the log
+before relying on it. Inline math has separate controls under ~SPC m p~.
 
 ** Auto-fill
-To disable auto-fill (which is on by default) set the variable
-=latex-enable-auto-fill= to =nil=.
+Set ~latex-enable-auto-fill~ to ~nil~ to turn off automatic wrapping. By
+default ~latex-nofill-env~ exempts ~equation~, ~align~, ~tabular~, ~tabu~, their
+starred variants and ~tikzpicture~.
 
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-enable-auto-fill nil)))
-#+END_SRC
+** Folding and symbol display
+Enable ~latex-enable-folding~ for AUCTeX folding. Enable ~latex-enable-magic~
+for [[https://github.com/jlipworth/magic-latex-buffer][Magic LaTeX Buffer]] styling and pretty symbols. This adds fontification
+work, especially in long documents. Disable ~magic-latex-enable-pretty-symbols~
+in your user configuration to keep the other styling.
 
-The variable =latex-nofill-env= provides the list of environment names where
-=auto-fill-mode= will be inhibited. By default it includes:
-- "equation"
-- "equation*"
-- "align"
-- "align*"
-- "tabular"
-- "tabular*"
-- "tabu"
-- "tabu*"
-- "tikzpicture"
+** Formatting and proofreading
+The ~'auto~ formatter respects an explicit TexLab formatter, including
+~"none"~. With TexLab's unimplemented LaTeX formatter setting ~"texlab"~
+or without a server it looks for ~tex-fmt~, then ~latexindent~. Set
+~latex-formatter~ to ~'tex-fmt~, ~'latexindent~, ~'lsp~ or ~nil~ to choose a
+specific path or disable formatting. Direct tools run asynchronously.
+If the text changes before the result arrives, it is discarded. Formatting
+does not save the buffer or run on save.
 
-** Folding
-Enable folding of text by setting =latex-enable-folding= to =t=. Default value
-is nil.
+~SPC m P p~ checks the region or accessible buffer with Flyspell and the
+local ~ispell-program-name~, such as Aspell or Hunspell. It skips math,
+code and common label and citation keys. For continuous spelling checks
+use the [[file:../../+checkers/spell-checking/README.org][spell-checking]] layer.
 
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-enable-folding t)))
-#+END_SRC
-
-** Magic latex buffer
-To enable "magic" symbols in latex buffers, set the variable
-=latex-enable-magic= to =t=. But please note that enabling this feature can have
-a negative impact on performance, see also [[https://github.com/zk-phi/magic-latex-buffer/issues/20][this issue upstream]].
-
-#+BEGIN_SRC emacs-lisp
-  (setq-default dotspacemacs-configuration-layers
-                '((latex :variables latex-enable-magic t)))
-#+END_SRC
-
-The precise effect of this feature can be modified by adjusting the following
-variables:
-- =magic-latex-enable-block-highlight=: show font properties like =\large=
-  (default =t=).
-- =magic-latex-enable-block-align=: reflect block alignment such as =\center=
-  (default =nil=).
-- =magic-latex-enable-pretty-symbols=: substitute symbols in place of code, e.g.
-  greek letters (default =t=).
-- =magic-latex-enable-suscript=: show subscripts and superscripts (default =t=).
-- =magic-latex-enable-inline-image=: show images inline (default =nil=).
-
-By default, the underlying latex code is echoed in the echo area.
+For syntax checks with Company, enable the [[file:../../+checkers/syntax-checking/README.org][syntax-checking]] layer and
+install ChkTeX or LaCheck. With TexLab, use ~lsp-latex-chktex-on-open-and-save~
+or ~lsp-latex-chktex-on-edit~ to request ChkTeX diagnostics from the server.
+Use one provider for ChkTeX to avoid duplicate messages.
 
 * Key bindings
+The tables below show keys *after* ~SPC m~. For example, ~B b~ means
+~SPC m B b~. The notation ~C-u~ means a universal prefix argument. In Evil
+normal state use ~SPC u~ before the full sequence, for example
+~SPC u SPC m w~ to choose what to count.
 
-| Key binding                         | Description                                |
-|-------------------------------------+--------------------------------------------|
-| ~SPC m -~                           | recenter output buffer                     |
-| ~SPC m ,~                           | TeX command on master file                 |
-| ~SPC m .~                           | mark LaTeX environment                     |
-| ~SPC m *~                           | mark LaTeX section                         |
-| ~SPC m %~                           | comment or uncomment a paragraph           |
-| ~SPC m ;~                           | comment or uncomment a region              |
-| ~SPC m a~ or with LSP ~SPC m a u~   | run all commands (compile and open viewer) |
-| ~SPC m b~ or with LSP ~SPC m c~     | build the document (compile)               |
-| ~SPC m c~ or with LSP ~SPC m i c~   | close LaTeX environment                    |
-| ~SPC m i c~ or with LSP ~SPC m i C~ | insert cite key                            |
-| ~SPC m e~ or with LSP ~SPC m i e~   | insert LaTeX environment                   |
-| ~SPC m i i~                         | insert =\item=                             |
-| ~SPC m k~                           | kill TeX job                               |
-| ~SPC m l~                           | recenter output buffer                     |
-| ~SPC m m~                           | insert LaTeX macro                         |
-| ~SPC m n~                           | goto next error                            |
-| ~SPC m N~                           | goto previous error                        |
-| ~SPC m s~                           | insert LaTeX section                       |
-| ~SPC m v~                           | view output                                |
-| ~SPC m h d~                         | TeX documentation, can be very slow        |
-| ~SPC m f e~                         | fill LaTeX environment                     |
-| ~SPC m f p~                         | fill LaTeX paragraph                       |
-| ~SPC m f r~                         | fill LaTeX region                          |
-| ~SPC m f s~                         | fill LaTeX section                         |
-| ~SPC m p r~                         | preview region                             |
-| ~SPC m p R~                         | clear previews in region                   |
-| ~SPC m p b~                         | preview buffer                             |
-| ~SPC m p B~                         | clear previews in buffer                   |
-| ~SPC m p d~                         | preview document                           |
-| ~SPC m p D~                         | clear previews in document                 |
-| ~SPC m p e~                         | preview environment                        |
-| ~SPC m p s~                         | preview section                            |
-| ~SPC m p S~                         | clear previews in section                  |
-| ~SPC m p p~                         | preview at point                           |
-| ~SPC m p P~                         | clear preview at point                     |
-| ~SPC m p f~                         | cache preamble for preview                 |
-| ~SPC m p c~                         | clear previews                             |
-| ~SPC m v~                           | view                                       |
-| ~SPC m x b~                         | make font bold                             |
-| ~SPC m x B~                         | make font medium weight                    |
-| ~SPC m x c~                         | make font monospaced (for code)            |
-| ~SPC m x e~                         | make font emphasised                       |
-| ~SPC m x i~                         | make font italic                           |
-| ~SPC m x o~                         | make font oblique                          |
-| ~SPC m x r~                         | remove font properties                     |
-| ~SPC m x f a~                       | use calligraphic font                      |
-| ~SPC m x f c~                       | use small-caps font                        |
-| ~SPC m x f f~                       | use sans serif font                        |
-| ~SPC m x f n~                       | use normal font                            |
-| ~SPC m x f r~                       | use serif font                             |
-| ~SPC m x f u~                       | use upright font                           |
+** Project and review
+| Keys          | Action                                                                |
+|---------------+-----------------------------------------------------------------------|
+| ~P i~ / ~P m~ | Inspect the project / select the buffer's master                      |
+| ~P o~         | Toggle a RefTeX outline beside the source. With ~C-u~, rescan         |
+| ~P j~         | Jump to a caption, Beamer frame or TODO                               |
+| ~P l~         | Jump to a label                                                       |
+| ~P u~ / ~P U~ | Rescan the current file / whole document                              |
+| ~P r~         | Review cached TexLab reference diagnostics or RefTeX duplicate labels |
+| ~P b~         | Export cited bibliography entries with RefTeX                         |
+| ~P p~         | Check prose spelling once                                             |
+| ~P d~ / ~P s~ | Compare Git revisions / stage a submission                            |
+| ~w~           | Count words in the saved manuscript with TeXcount                     |
+
+In the outline, ~TAB~ visits a heading, ~l~ shows labels, ~c~ shows context,
+~F~ shows file boundaries, ~f~ toggles follow mode and ~q~ closes the outline.
+The item picker uses open chapters in the document and indexed, labeled
+figures and tables in closed chapters. Use ~C-u~ with ~P r~ to check duplicate
+labels from the RefTeX index even with TexLab. Rescan after large changes.
+
+Use ~C-u~ with ~w~ to choose a scope. Manuscript and section counts include
+saved input files. File and region counts include current edits and exclude
+other files. Check TeXcount's warnings when a file or macro is missing.
+
+** Build and view
+| Keys              | Action                                              |
+|-------------------+-----------------------------------------------------|
+| ~B b~             | Save and build the master                           |
+| ~B m~ / ~,~       | Choose an AUCTeX command                            |
+| ~B a~             | Run the command sequence and view                   |
+| ~B r~ / ~B s~     | Run the sequence for the region / section           |
+| ~B w~             | Toggle continuous latexmk. With ~C-u~, show its log |
+| ~B k~ / ~k~       | Stop the watcher or the current AUCTeX job          |
+| ~B e~             | Open the error overview                             |
+| ~n~ / ~N~         | Next / previous error                               |
+| ~B l~ / ~l~ / ~-~ | Show the AUCTeX output                              |
+| ~B c~             | Clean generated files with AUCTeX                   |
+| ~B v~ / ~v~       | View the output                                     |
+
+Once the TexLab client loads, ~L b~ builds, ~L k~ cancels a server build,
+~L v~ requests forward search with the server's viewer configuration, ~L g~
+shows the dependency graph and ~L e~ changes the innermost environment.
+
+** Backend shortcuts
+| Action                     | Company and AUCTeX | LSP            |
+|----------------------------+--------------------+----------------|
+| Build master               | ~b~                | ~c~            |
+| Run command sequence       | ~a~                | ~a u~          |
+| Insert / close environment | ~e~ / ~c~          | ~i e~ / ~i c~  |
+| Insert citation            | ~i c~              | ~i C~          |
+| Format buffer              | ~=~                | ~= =~ or ~= b~ |
+| RefTeX prefix              | ~r~                | ~R~            |
+
+In an existing citation's key list the citation shortcut inserts keys only.
+Elsewhere it inserts a citation with RefTeX.
+
+** Editing and insertion
+| Keys                                          | Action                                                                       |
+|-----------------------------------------------+------------------------------------------------------------------------------|
+| ~i t~                                         | Insert an article, Beamer, chapter, letter or user template                  |
+| ~i i~                                         | Insert an item                                                               |
+| ~i s~                                         | Search math macros by command, symbol or package. With ~C-u~, add delimiters |
+| ~i f~ / ~i F~                                 | Insert a figure / toggle image drops in this buffer                          |
+| ~i T~ / ~t~                                   | Paste a table / edit the current table                                       |
+| ~m~ or ~\~                                    | Insert a macro                                                               |
+| ~s~                                           | Insert a section                                                             |
+| ~*~ / ~.~                                     | Mark the section / environment                                               |
+| ~%~ / ~;~                                     | Comment or uncomment the paragraph / region                                  |
+| ~f e~ / ~f p~ / ~f r~ / ~f s~                 | Fill the environment / paragraph / region / section                          |
+| ~h d~                                         | Find documentation with TeXdoc                                               |
+| ~x b~ / ~x B~ / ~x c~ / ~x e~ / ~x i~ / ~x o~ | Bold / medium / code / emphasis / italic / oblique                           |
+| ~x r~                                         | Clear font formatting                                                        |
+| ~x f~ then ~a~, ~c~, ~f~, ~n~, ~r~ or ~u~     | Calligraphic, small caps, sans serif, normal, serif or upright               |
+
+Each ~latex-user-templates~ entry contains a name, text before point and
+optional text after point. The strings are literal. The first matching
+name wins, so an entry can replace a built-in template.
+
+#+BEGIN_SRC emacs-lisp
+  (setq latex-user-templates
+        '(("proof" "\\begin{proof}\n" "\n\\end{proof}\n")
+          ("abstract" "\\begin{abstract}\n" "\n\\end{abstract}\n")))
+#+END_SRC
+
+To use CDLaTeX, set ~latex-enable-cdlatex~ to ~t~. Use ~i TAB~ to expand or
+advance, ~i m~ for math symbols, ~i M~ for modifiers and ~i ?~ for help. The
+layer leaves ordinary ~TAB~, snippet navigation and completion bindings alone.
+
+** Figures and tables
+Load ~\usepackage{graphicx}~ in the document. Use ~i f~ with a local PNG,
+JPEG, PDF or EPS. Choose the width and an optional caption and label. In
+a float or minipage, the command inserts just ~\includegraphics~. External
+images are copied to a new name inside the project. With ~C-u~, paste a PNG
+or JPEG using Emacs 29 or newer and a supported graphical clipboard. Undo
+removes the inserted text. An imported file remains on disk.
+
+Use ~i T~ with a rectangular, tab-separated region or the latest kill. Tabs
+separate cells and newlines separate rows. TeX characters are escaped by
+default. Use ~C-u~ to keep raw LaTeX or ~C-u C-u~ to review the escaped
+result before insertion. At a cell, ~t~ offers movement, column alignment
+and row or column insertion and deletion. Editing expects plain ~tabular~
+with ~l~, ~c~ or ~r~ columns, one row per line and spaces around each ~&~.
+For merged cells, nested tables and other complex layouts, edit the source.
+
+** Inline previews
+| Keys                   | Action                                                  |
+|------------------------+---------------------------------------------------------|
+| ~p p~ / ~p P~          | Preview / clear at point                                |
+| ~p e~                  | Preview the environment                                 |
+| ~p r~ / ~p R~ or ~p c~ | Preview / clear the region                              |
+| ~p s~ / ~p S~          | Preview / clear the section                             |
+| ~p b~ / ~p B~          | Preview / clear the buffer                              |
+| ~p d~ / ~p D~          | Preview / clear the document                            |
+| ~p f~                  | Cache the preamble                                      |
+| ~p a~                  | Toggle automatic preview of visible math in this buffer |
+
+Test a manual preview first. Automatic preview runs TeX on local documents
+after an idle pause. Use it only with trusted sources. It requires a graphical
+display, asynchronous AUCTeX and a working renderer. PDF builds normally
+need Ghostscript and ~pdf2dsc~. The layer limits each batch and leaves
+manual previews intact. Turning it off cancels queued work and keeps
+existing images.
+
+** Revision comparison and submission
+Use ~P d~ on a trusted local repository to compare two Git revisions with
+~latexdiff --flatten~. The defaults are ~HEAD^~ and ~HEAD~. Both commits must
+contain the same master path. The comparison uses committed ~.tex~, ~.ltx~
+and ~.bbl~ files below the master directory. Flattening follows source
+references. With ~C-u~ and confirmation, run one pdfLaTeX pass with shell
+escape disabled, using the newer revision's graphics and classes. References
+may remain unresolved. Save the PDF with ~w~ or ~C-c C-w~ in
+the result buffer before closing it.
+
+For ~P s~, rebuild the saved master with ~-recorder~ to update its ~.fls~
+file. Review the proposed list before copying to a new directory. Check
+for missing inputs, private material and stale files. The command skips
+external paths, links and most generated outputs. Bibliography databases
+can include uncited or private entries. Use ~C-u~ with ~P s~ to omit all
+~.bib~ files when the master's compiled ~.bbl~ is recorded. Rebuild the copy
+and check the publisher's bibliography requirements. Nothing is uploaded.
 
 ** Folding
-Available only when =latex-enable-folding= is non nil.
-
-| Key binding | Description                  |
-|-------------+------------------------------|
-| ~SPC m z =~ | fold TeX math                |
-| ~SPC m z b~ | fold TeX buffer              |
-| ~SPC m z B~ | clear TeX folds in buffer    |
-| ~SPC m z e~ | fold TeX environment         |
-| ~SPC m z p~ | fold TeX paragraph           |
-| ~SPC m z P~ | clear TeX folds in paragraph |
-| ~SPC m z m~ | fold TeX macro at point      |
-| ~SPC m z I~ | clear TeX fold at point      |
-| ~SPC m z r~ | fold TeX region              |
-| ~SPC m z R~ | clear TeX folds in region    |
-| ~SPC m z z~ | fold TeX dwim                |
+When ~latex-enable-folding~ is enabled, ~z z~ folds or reveals the object at
+point and ~z I~ clears an item. Use ~z =~ for math, ~z e~ for an environment
+or ~z m~ for a macro. The pairs ~z b~ / ~z B~, ~z p~ / ~z P~ and ~z r~ / ~z R~
+fold and clear the buffer, paragraph and region respectively.
 
 ** RefTeX
+Use ~r~ with Company or ~R~ with LSP, followed by a key below.
 
-| Key binding                             | Description                           |
-|-----------------------------------------+---------------------------------------|
-| ~SPC m r c~ or with LSP ~SPC m R c~     | reftex-citation                       |
-| ~SPC m r g~ or with LSP ~SPC m R g~     | reftex-grep-document                  |
-| ~SPC m r i~ or with LSP ~SPC m R i~     | reftex-index-selection-or-word        |
-| ~SPC m r I~ or with LSP ~SPC m R I~     | reftex-display-index                  |
-| ~SPC m r TAB~ or with LSP ~SPC m R TAB~ | reftex-index                          |
-| ~SPC m r l~ or with LSP ~SPC m R l~     | reftex-label                          |
-| ~SPC m r p~ or with LSP ~SPC m R p~     | reftex-index-phrase-selection-or-word |
-| ~SPC m r P~ or with LSP ~SPC m R P~     | reftex-index-visit-phrases-buffer     |
-| ~SPC m r r~ or with LSP ~SPC m R r~     | reftex-reference                      |
-| ~SPC m r s~ or with LSP ~SPC m R s~     | reftex-search-document                |
-| ~SPC m r t~ or with LSP ~SPC m R t~     | reftex-toc                            |
-| ~SPC m r T~ or with LSP ~SPC m R T~     | reftex-toc-recenter                   |
-| ~SPC m r v~ or with LSP ~SPC m R v~     | reftex-view-crossref                  |
+| Key               | Action                                                       |
+|-------------------+--------------------------------------------------------------|
+| ~c~ / ~l~ / ~r~   | Insert a citation / label / reference                        |
+| ~v~               | View a cross-reference                                       |
+| ~t~ / ~T~         | Show / recenter the table of contents                        |
+| ~g~ / ~s~         | Grep / search the document                                   |
+| ~i~ / ~I~ / ~TAB~ | Index selection or word / display index / insert index entry |
+| ~p~ / ~P~         | Select an index phrase / visit the phrases buffer            |
 
 ** evil-tex
-See the [[https://github.com/iyefrat/evil-tex/blob/master/README.org][evil-tex documentation]] for more comprehensive explanation of text
-objects it provides and its other features, including its integration with
-~evil-surround~.
-
-| Key binding | Description                                         |
-|-------------+-----------------------------------------------------|
-| ~]]~ / ~[[~ | jump between section headings                       |
-| ~M-n~       | Move between braces, similar to ~TAB~ in ~cd-latex~ |
-| ~SPC m q~   | Prefix for [[https://github.com/iyefrat/evil-tex#toggles][evil-tex toggle commands]]                 |
-
-In order to [[https://github.com/iyefrat/evil-tex#user-options][preserve both the precious ~t~ mark and the indispensable ~ts~
-motion]], the [[https://github.com/iyefrat/evil-tex/blob/master/README.org#toggles][evil-tex "magnificent toggles"]] are bound under ~SPC m q~ rather than
-~mt~ or ~ts~. This binding can be remembered with mnemonic "quite magnificent
-toggle".
+Use ~]]~ and ~[[~ for section headings and ~M-n~ to move between braces.
+~SPC m q~ opens the [[https://github.com/iyefrat/evil-tex#toggles][evil-tex toggles]], leaving the ~t~ mark and ~ts~ motion
+available. See the [[https://github.com/iyefrat/evil-tex][evil-tex documentation]] for text objects and
+~evil-surround~ integration.
