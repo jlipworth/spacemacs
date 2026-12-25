@@ -26,6 +26,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'latex)
 
 (declare-function spacemacs//latex-master-file "spacemacs-latex-project")
@@ -59,15 +60,13 @@
 (defun spacemacs//latex-figure-directory (master)
   "Prefer an existing project-local graphics directory of MASTER."
   (let ((root (file-name-directory master)))
-    (or (and (fboundp 'LaTeX-parse-graphicspath)
-             (with-current-buffer (or (get-file-buffer master) (current-buffer))
-               (catch 'found
-                 (dolist (path (LaTeX-parse-graphicspath))
-                   (unless (file-name-absolute-p path)
-                     (let ((dir (expand-file-name path root)))
-                       (when (and (file-in-directory-p dir root)
-                                  (file-directory-p dir))
-                         (throw 'found (file-name-as-directory dir)))))))))
+    (or (when (fboundp 'LaTeX-parse-graphicspath)
+          (with-current-buffer (or (get-file-buffer master) (current-buffer))
+            (cl-loop for path in (LaTeX-parse-graphicspath)
+                     for dir = (unless (file-name-absolute-p path)
+                                 (expand-file-name path root))
+                     when (and dir (file-in-directory-p dir root) (file-directory-p dir))
+                     return (file-name-as-directory dir))))
         root)))
 
 (defun spacemacs//latex-figure-save (destination file data)
@@ -87,14 +86,12 @@
 (defun spacemacs//latex-figure-inline-p ()
   "Return non-nil in a float or minipage, including nested environments."
   (save-excursion
-    (let ((case-fold-search nil))
-      (catch 'inline
-        (while (LaTeX-backward-up-environment)
-          (when (looking-at-p
-                 (rx "\\begin" (* space) "{"
-                     (or "minipage" (seq (opt (or "sub" "wrap" "sideways"))
-                                         (or "figure" "table") (opt "*"))) "}"))
-            (throw 'inline t)))))))
+    (let ((case-fold-search nil)
+          (container (rx "\\begin" (* space) "{"
+                         (or "minipage" (seq (opt (or "sub" "wrap" "sideways"))
+                                             (or "figure" "table") (opt "*"))) "}")))
+      (cl-loop while (LaTeX-backward-up-environment)
+               thereis (looking-at-p container)))))
 
 (defun spacemacs//latex-figure-insert (path)
   "Prompt for options and insert a figure referencing relative PATH."
