@@ -206,7 +206,12 @@
 (defun latex/post-init-flycheck ()
   ;; Flycheck tests exact major mode names.  AUCTeX 14 uses LaTeX-mode.
   (spacemacs/enable-flycheck 'LaTeX-mode)
-  (spacemacs/enable-flycheck 'latex-mode))
+  (spacemacs/enable-flycheck 'latex-mode)
+  ;; syntax-checking starts global Flycheck from prog-mode-hook.  LaTeX
+  ;; derives from text-mode, so the first document can miss that hook.
+  (when (and syntax-checking-enable-by-default (not (eq latex-backend 'lsp)))
+    (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
+      (add-hook hook #'spacemacs//latex-defer-flycheck))))
 
 (defun latex/init-evil-tex ()
   (use-package evil-tex

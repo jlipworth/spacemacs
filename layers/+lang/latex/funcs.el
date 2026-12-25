@@ -90,6 +90,39 @@ to binding its text objects into the global Evil maps if not."
     (font-lock-set-defaults)
     (magic-latex-buffer 1)))
 
+(defun spacemacs//latex-flycheck-on-display (window)
+  "Start local syntax checking for the LaTeX buffer displayed in WINDOW."
+  ;; A window change can be reported with a different current buffer.
+  (with-current-buffer (window-buffer window)
+    (remove-hook 'window-buffer-change-functions #'spacemacs//latex-flycheck-on-display t)
+    (spacemacs//latex-maybe-enable-flycheck)))
+
+(defun spacemacs//latex-maybe-enable-flycheck ()
+  "Check a displayed LaTeX file if no global or LSP checker took over."
+  (when (and (bound-and-true-p syntax-checking-enable-by-default)
+             (not (or (bound-and-true-p global-flycheck-mode)
+                      (bound-and-true-p flycheck-mode)
+                      (bound-and-true-p lsp-mode)))
+             (let ((find (or (bound-and-true-p flycheck-executable-find) #'executable-find))
+                   (disabled (bound-and-true-p flycheck-disabled-checkers)))
+               (or (bound-and-true-p flycheck-checker)
+                   (and (not (memq 'tex-chktex disabled))
+                        (funcall find (or (bound-and-true-p flycheck-tex-chktex-executable)
+                                          "chktex")))
+                   (and (not (memq 'tex-lacheck disabled))
+                        (funcall find (or (bound-and-true-p flycheck-tex-lacheck-executable)
+                                          "lacheck"))))))
+    (require 'flycheck)
+    (flycheck-mode-on-safe)))
+
+(defun spacemacs//latex-defer-flycheck ()
+  "Avoid starting checkers for hidden chapters opened by RefTeX."
+  (when (and buffer-file-name (not (file-remote-p buffer-file-name))
+             (not (bound-and-true-p global-flycheck-mode)))
+    (if (get-buffer-window (current-buffer) t)
+        (spacemacs//latex-maybe-enable-flycheck)
+      (add-hook 'window-buffer-change-functions #'spacemacs//latex-flycheck-on-display nil t))))
+
 (defun spacemacs//latex-setup-backend ()
   "Start LaTeX language services only for file-backed buffers."
   (when (and (eq latex-backend 'lsp) buffer-file-name)
