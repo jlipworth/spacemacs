@@ -98,6 +98,19 @@
       (setq-local TeX-process-asynchronous nil)
       (should-error (spacemacs//latex-preview-check) :type 'user-error))))
 
+(ert-deftest latex-preview-dvips-repairs-only-the-direct-backend-marker ()
+  (let ((preview-fast-conversion nil)
+        (preview-ps-file '("preview.ps" . 1))
+        (slot t))
+    (cl-letf (((symbol-function 'preview-gs-dvips-process-setup)
+               (lambda ()
+                 (should preview-fast-conversion)
+                 (list 'job 'log 'tempdir slot 'png))))
+      (should (eq (nth 3 (spacemacs//latex-preview-dvips-setup)) preview-ps-file))
+      (setq slot 'already-correct)
+      (should (eq (nth 3 (spacemacs//latex-preview-dvips-setup)) slot))
+      (should-not preview-fast-conversion))))
+
 (ert-deftest latex-preview-toggle-coalesces-and-removes-local-hooks ()
   (latex-preview-test--with-source "$x$"
     (cl-letf (((symbol-function 'spacemacs//latex-preview-check) #'ignore))

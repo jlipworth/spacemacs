@@ -62,8 +62,18 @@ Some TeX Live rungs wrappers exit successfully even when gs is absent."
                      ('preview-dvisvgm-command "dvisvgm")
                      ('preview-dvipng-command "dvipng")
                      (command command)))
-           (preview-fast-conversion preview-fast-dvips-command)
-           (t preview-dvips-command)))))
+           (t preview-fast-dvips-command)))))
+
+(defun spacemacs//latex-preview-dvips-setup ()
+  "Use AUCTeX's single-file converter for automatic DVI previews.
+Single-file mode registers its input with Ghostscript's access controls."
+  (let* ((preview-fast-conversion t)
+         (args (preview-gs-dvips-process-setup)))
+    ;; AUCTeX 14.1.2 also passes the direct DVI backend's t sentinel to
+    ;; dvips.  Ghostscript needs the actual PS file as argument four.
+    (when (and preview-ps-file (eq (nth 3 args) t))
+      (setf (nth 3 args) preview-ps-file))
+    args))
 
 (defun spacemacs//latex-preview-bounds (start end)
   "Return a run of complete, unrendered math between START and END."
@@ -152,7 +162,14 @@ Some TeX Live rungs wrappers exit successfully even when gs is absent."
         ;; even if another buffer starts a master build in the meantime.
         (with-current-buffer (process-buffer process)
           (setq-local TeX-command-buffer source)
-          (setq-local preview-gs-file (cons #'TeX-region-file (cdr preview-gs-file))))
+          (setq-local preview-gs-file (cons #'TeX-region-file (cdr preview-gs-file)))
+          ;; Customize only the stock Ghostscript opener in this job.
+          (let* ((creator (copy-tree (assq preview-image-type preview-image-creators)))
+                 (open (assq 'open (cdr creator))))
+            (when (equal open '(open preview-gs-open))
+              (nconc open (list #'spacemacs//latex-preview-dvips-setup))
+              (setq-local preview-image-creators
+                          (cons creator preview-image-creators)))))
         (set-process-sentinel
          process (lambda (proc event)
                    (let ((TeX-current-process-region-p t))
