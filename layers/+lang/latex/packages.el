@@ -244,6 +244,7 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-count-words "spacemacs-latex-count" nil t)
   (with-eval-after-load 'latex
     ;; Keep the LSP format prefix.  Its buffer command can silently do
     ;; nothing with TexLab's default LaTeX formatter.
@@ -252,6 +253,7 @@
                   #'spacemacs/latex-format-buffer))
     (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
       "Pm" #'spacemacs/latex-select-master
