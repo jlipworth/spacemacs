@@ -30,7 +30,7 @@
 This layer adds support for LaTeX files with [[https://savannah.gnu.org/projects/auctex/][AucTeX]].
 
 ** Features:
-- Auto-build with [[https://github.com/tom-tan/auctex-latexmk/][auctex-latexmk]]
+- Multi-pass builds with AUCTeX's built-in [[https://ctan.org/pkg/latexmk][latexmk]] command
 - Syntax highlighting
 - Auto-completion
 - Tags navigation on ~%~ with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
@@ -157,8 +157,11 @@ A build command can be specified via the layer variable =latex-build-command=.
 This variable can be set to any of the entities in =TeX-command-list=, including
 any custom entries you may have added there.
 
-If =latexmk= is found on your system =PATH=, =LatexMk= will be chosen as your
-=latex-build-command=, unless if it's not set.
+The layer uses AUCTeX's =LaTeXMk= command when =latexmk= is on Emacs's
+=exec-path=. AUCTeX 14.0.5 introduced this command and 14.0.7 added
+=TeX-output-dir= support. Older releases without a latexmk command use
+=LaTeX=. An explicit =LatexMk= still selects a custom command of that name
+when present and otherwise resolves to the built-in command.
 
 To use the regular =AucTeX= command, set =latex-build-command= to =LaTeX= as
 shown below.
@@ -169,8 +172,7 @@ shown below.
 #+END_SRC
 
 ** TeX Engine
-=auctex= and =auctex-latexmk= have default rules to determine build command
-and build options according to the buffer-local variable =TeX-engine=.
+AUCTeX determines build options from the buffer-local variable =TeX-engine=.
 
 It should be one of the symbol defined in =TeX-engine-alist=. The default valid
 symbols are:

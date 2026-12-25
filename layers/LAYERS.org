@@ -1383,7 +1383,7 @@ Features:
 This layer adds support for LaTeX files with [[https://savannah.gnu.org/projects/auctex/][AucTeX]].
 
 Features:
-- Auto-build with [[https://github.com/tom-tan/auctex-latexmk/][auctex-latexmk]]
+- Multi-pass builds with AUCTeX's built-in [[https://ctan.org/pkg/latexmk][latexmk]] command
 - Syntax highlighting
 - Auto-completion
 - Tags navigation on ~%~ with [[https://github.com/redguardtoo/evil-matchit][evil-matchit]]
