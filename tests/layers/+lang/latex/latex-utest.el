@@ -132,6 +132,26 @@
           (should (equal refreshes (list target))))
       (when (file-exists-p target) (delete-file target)))))
 
+(ert-deftest latex-refresh-checks-synchronous-errors-in-the-source-buffer ()
+  (let ((target (make-temp-file "latex-refresh-" nil ".pdf"))
+        (source (current-buffer))
+        (compilation-in-progress nil)
+        (failed t)
+        refreshes)
+    (unwind-protect
+        (with-temp-buffer
+          (setq-local TeX-command-buffer source)
+          (cl-letf (((symbol-function 'TeX-error-report-has-errors-p)
+                     (lambda () (should (eq (current-buffer) source)) failed))
+                    ((symbol-function 'TeX-revert-document-buffer)
+                     (lambda (file) (push file refreshes))))
+            (spacemacs//latex-refresh-output target)
+            (should-not refreshes)
+            (setq failed nil)
+            (spacemacs//latex-refresh-output target)
+            (should (equal refreshes (list target)))))
+      (delete-file target))))
+
 (ert-deftest latex-autofill-short-circuits-below-fill-column ()
   (with-temp-buffer
     (LaTeX-mode)

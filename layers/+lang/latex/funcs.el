@@ -100,10 +100,16 @@ In the sentinel, the exited process has already disappeared from
                          (and (processp process)
                               (eq (process-buffer process) (current-buffer))))
                        (bound-and-true-p compilation-in-progress))))
-    (if (and (or (null job)
+    (if (and (file-readable-p file)
+             (if job
                  (and (eq (process-status job) 'exit)
-                      (zerop (process-exit-status job))))
-             (file-readable-p file))
+                      (zerop (process-exit-status job)))
+               ;; Synchronous jobs have no process.  AUCTeX indexes errors
+               ;; by master, which must be looked up from the source buffer.
+               (not (and (buffer-live-p (bound-and-true-p TeX-command-buffer))
+                         (fboundp 'TeX-error-report-has-errors-p)
+                         (with-current-buffer TeX-command-buffer
+                           (TeX-error-report-has-errors-p))))))
         (TeX-revert-document-buffer file)
       (message "LaTeX build failed or output missing. Preview may be stale: %s" file))))
 
