@@ -29,7 +29,7 @@ Emacs. Omit `--pdf` if pdf-tools, pdf-view-restore or tablist is unavailable.
 Pass `--cdlatex /path/to/cdlatex.el` to exercise optional math input and
 `--magic /path/to/magic-latex-buffer.el` for the LSP, folding and Magic
 profile. Tests for optional tools skip when their prerequisites are
-missing. A complete run uses Git, a POSIX shell, latexmk, pdfLaTeX,
+missing. A complete run uses Git, a POSIX shell, latexmk, pdfLaTeX, BibTeX,
 TeXcount, latexdiff, CDLaTeX and Emacs 29 or newer for image handlers.
 The keymap tests use the actual minor-mode maps and intercept server
 startup. They do not drive an editor session or access the clipboard.

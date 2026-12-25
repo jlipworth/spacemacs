@@ -48,6 +48,7 @@
     (cl-letf (((symbol-function 'yes-or-no-p)
                (lambda (_)
                  (should buffer-read-only)
+                 (should (search-forward "even uncited entries and notes" nil t))
                  (should (search-forward "out/main.bbl -> main.bbl" nil t))
                  t)))
       (let ((dir (call-interactively #'spacemacs/latex-stage-submission)))
@@ -55,6 +56,52 @@
         (should (file-regular-p (expand-file-name "chapters/first part.tex" dir)))
         (should-not (file-exists-p (expand-file-name "out" dir)))
         (should (file-exists-p "out/main.bbl"))))))
+
+(ert-deftest latex-submit-compiled-bibliography-omits-whole-databases ()
+  (latex-submit-test--with-paper
+    (with-temp-file "out/main.aux" (insert "\\bibdata{references}\n"))
+    (with-temp-file "references.bib" (insert "Private research notes"))
+    (should-error (spacemacs/latex-stage-submission t) :type 'user-error)
+    (with-temp-file "out/main.bbl" (insert "Compiled bibliography"))
+    (write-region "INPUT out/main.bbl\n" nil "out/main.fls" t 'silent)
+    (cl-letf (((symbol-function 'yes-or-no-p)
+               (lambda (_)
+                 (should (search-forward "No .bib databases" nil t))
+                 (should-not (search-forward "references.bib" nil t))
+                 t)))
+      (let* ((current-prefix-arg '(4))
+             (dir (call-interactively #'spacemacs/latex-stage-submission)))
+        (should (file-regular-p (expand-file-name "main.bbl" dir)))
+        (should-not (file-exists-p (expand-file-name "references.bib" dir)))
+        (should (file-regular-p "references.bib"))))))
+
+(ert-deftest latex-submit-rebuilds-a-recorded-manuscript-without-the-database ()
+  (skip-unless (and (executable-find "latexmk") (executable-find "pdflatex")
+                    (executable-find "bibtex")))
+  (latex-submit-test--with-paper
+    (with-temp-file master
+      (insert "\\documentclass{article}\n\\begin{document}\n"
+              "\\input{chapters/first part.tex}\n\\cite{smith}\n"
+              "\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n"))
+    (with-temp-file "references.bib"
+      (insert "@misc{smith, author={Smith, Alex}, title={A short paper}, year={2026}}\n"
+              "@misc{private, title={Private notes}}\n"))
+    (with-temp-buffer
+      (should (zerop (call-process "latexmk" nil t nil "-norc" "-pdf" "-no-shell-escape"
+                                   "-interaction=nonstopmode" "-outdir=out" "main.tex"))))
+    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+      (let ((default-directory (file-name-as-directory (spacemacs/latex-stage-submission t))))
+        (should (file-regular-p "main.bbl"))
+        (should-not (file-exists-p "references.bib"))
+        (with-temp-buffer
+          (insert-file-contents "main.bbl")
+          (should (search-forward "A short paper" nil t))
+          (goto-char (point-min))
+          (should-not (search-forward "Private notes" nil t)))
+        (with-temp-buffer
+          (should (zerop (call-process "pdflatex" nil t nil "-no-shell-escape" "-halt-on-error"
+                                       "-interaction=nonstopmode" "main.tex"))))
+        (should (file-regular-p "main.pdf"))))))
 
 (ert-deftest latex-submit-refuses-unsafe-records-and-links ()
   (latex-submit-test--with-paper
