@@ -109,6 +109,14 @@
           (should (equal master (spacemacs//latex-master-file)))
           (should-not (buffer-modified-p)))))))
 
+(ert-deftest latex-project-hints-trim-and-deduplicate-header-values ()
+  (with-temp-buffer
+    (insert "%% !Tex RoOt\t=\t My Paper.tex \t\n% !TeX root=My Paper.tex\n"
+            "% !TeX TS-PROGRAM =\tXeLaTeX  \n% !TeX program=xelatex\n"
+            "\\section{Body}\n% !TeX root = ignored.tex\n")
+    (should (equal (spacemacs//latex-project-hints)
+                   '(("My Paper.tex") "xelatex")))))
+
 (ert-deftest latex-project-hints-ignore-directives-cut-off-by-the-limit ()
   (let ((directive "% !TeX program = xelatex"))
     (latex-project-test--with-chapter
