@@ -29,11 +29,8 @@
 (add-to-list 'spacemacs-jump-handlers-latex-mode 'LaTeX-mode-hook)
 
 (defvar latex-view-with-pdf-tools (configuration-layer/layer-used-p 'pdf)
-  "Use pdf-tools for viewing latex output pdf's.
-When the pdf layer is installed, then automatically configure
-Spacemacs to view latex output pdf's with pdf-tools. For using a
-different viewer set this value to `nil' and configure the
-output-pdf viewer in `TeX-view-program-selection'.")
+  "View PDF output in PDF Tools when using the pdf layer.
+Set to nil to keep the viewer in `TeX-view-program-selection'.")
 
 (defvar latex-view-pdf-in-split-window nil
   "If non-nil then open pdf in split window.
@@ -43,9 +40,8 @@ If the window splits vertically, but is intended to split
 horizontally, consider lowering the value of `split-width-threshold'.")
 
 (defvar latex-backend (if (configuration-layer/layer-used-p 'lsp) 'lsp 'company-auctex)
-  "The backend to use for IDE features.
-Possible values are `lsp' and `company-auctex'.
-If `nil' then 'company-auctex` is the default backend unless `lsp' layer is used")
+  "Use `lsp' with the lsp layer or `company-auctex' otherwise.
+Set this explicitly to choose a different backend.")
 
 (defvar latex-build-command (if (executable-find "latexmk") "LaTeXMk" "LaTeX")
   "Name in `TeX-command-list' to run with `latex/build'.
@@ -58,7 +54,7 @@ names and readable relative TeX filenames are accepted.")
 
 (defvar latex-formatter 'auto
   "Formatter for `spacemacs/latex-format-buffer'.
-Use `lsp', `tex-fmt', `latexindent' or nil to disable formatting.
+Choose `lsp', `tex-fmt' or `latexindent'.  Set nil to disable formatting.
 The default `auto' honors a configured TexLab formatter and otherwise
 tries tex-fmt, then latexindent.  Formatting is always explicit.")
 
@@ -67,14 +63,9 @@ tries tex-fmt, then latexindent.  Formatting is always explicit.")
                                     (executable-find "xetex"))
                                'xetex
                              'default)
-  "The default TeX engine to use with `SPC m b'. It's set to `xetex' when `xetex' is found on PATH
-and either `chinese' layer or `japanese' layer is in use.
-
-Allowed values are defined in `TeX-engine-alist'. The default allowed values are:
-* `default'
-* `luatex'
-* `omega'
-* `xetex'")
+  "Default engine for AUCTeX builds, including `SPC m B b'.
+Use `xetex' when available with the chinese or japanese layer and
+`default' otherwise.  See `TeX-engine-alist' for other engines.")
 
 (defvar latex-enable-auto-fill t
   "Whether to use auto-fill-mode or not in tex files.")
@@ -103,4 +94,4 @@ especially when `magic-latex-enable-pretty-symbols' is t (the default).")
   "List of environment names in which `auto-fill-mode' will be inhibited.")
 
 (defvar latex-refresh-preview nil
-  "When non-nil, refresh the preview buffer after recompilation.")
+  "When non-nil, refresh the output document after successful AUCTeX builds.")
