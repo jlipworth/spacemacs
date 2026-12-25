@@ -40,7 +40,9 @@
   (regexp-opt (mapcar #'car spacemacs//latex-table-escapes)))
 
 (defconst spacemacs//latex-table-tokens
-  (regexp-opt (cons " & " (mapcar #'cdr spacemacs//latex-table-escapes))))
+  (concat (regexp-opt (mapcar #'cdr spacemacs//latex-table-escapes))
+          "\\|\\( & \\)\\|\\(" spacemacs//latex-table-specials "\\)")
+  "Match an escaped literal, a separator (group 1) or an unsafe token (group 2).")
 
 (defun spacemacs//latex-table-from-tsv (text raw)
   "Return a tabular environment for rectangular TEXT, escaping unless RAW."
@@ -88,14 +90,36 @@ as RAW LaTeX.  Two prefixes PREVIEW the escaped table before insertion."
       (insert table)
       (when (and region (string-match-p "[\r\n]\\'" text)) (insert "\n")))))
 
+(defvar-local spacemacs--latex-table-cache nil
+  "Last validated table's bounds, without retaining any cell text.")
+
+(defun spacemacs//latex-table-rows (width)
+  "Validate WIDTH cells per row from point and return row bounds bottom up."
+  (let ((key (list (point) (point-min) (point-max) (buffer-chars-modified-tick) width)) rows)
+    (if (equal key (car spacemacs--latex-table-cache))
+        (cdr spacemacs--latex-table-cache)
+      (while (looking-at "\\(.*\\) \\\\\\\\[ \t]*$")
+        (let ((end (match-end 1)) (cells 1))
+          (push (cons (point) end) rows)
+          (while (re-search-forward spacemacs//latex-table-tokens end t)
+            (cond ((match-beginning 2) (user-error "Unsupported table cell"))
+                  ((match-beginning 1) (setq cells (1+ cells)))))
+          (unless (= cells width) (user-error "Inconsistent column count")))
+        (forward-line))
+      (unless (looking-at-p "[ \t]*\\\\end{tabular}[ \t]*$")
+        (user-error "Expected end of simple tabular environment"))
+      (setq spacemacs--latex-table-cache (cons key rows))
+      rows)))
+
 (defun spacemacs//latex-table-edit-column (rows column spec delete)
   "Insert after COLUMN or DELETE it, updating both ROWS and SPEC.
-ROWS contains (POSITION . CELLS) in reverse order.  SPEC is the start
+ROWS contains (START . END) bounds in reverse order.  SPEC is the start
 of the tabular column specification."
   (dolist (row rows)
     (goto-char (car row))
-    (dotimes (_ column) (search-forward " & " (line-end-position)))
-    (let ((end (+ (point) (length (nth column (cdr row))))))
+    (when (> column 0) (search-forward " & " (cdr row) nil column))
+    (let ((end (save-excursion
+                 (if (search-forward " & " (cdr row) t) (match-beginning 0) (cdr row)))))
       (if delete
           (if (zerop column)
               (delete-region (point) (+ end 3))
@@ -128,24 +152,9 @@ row per line, literal text and space-delimited & separators are supported."
       (setq spec (match-beginning 1)
             width (- (match-end 1) spec))
       (forward-line)
-      ;; Validate the entire table before changing any part of it.
-      (while (looking-at "\\(.*\\) \\\\\\\\[ \t]*$")
-        (let* ((body (match-string-no-properties 1))
-               (cells (split-string body " & ")))
-          (unless (and (= (length cells) width)
-                       (not (string-match-p
-                             spacemacs//latex-table-specials
-                             (replace-regexp-in-string
-                              spacemacs//latex-table-tokens "" body t t))))
-            (user-error "Unsupported cells or inconsistent column count"))
-          (when (= (point) line)
-            (setq column (1- (length (split-string
-                                      (buffer-substring-no-properties line pos)
-                                      " & ")))))
-          (push (cons (point) cells) rows))
-        (forward-line))
-      (unless (and column (looking-at-p "[ \t]*\\\\end{tabular}[ \t]*$"))
-        (user-error "Place point on a simple tabular row"))
+      (setq rows (spacemacs//latex-table-rows width))
+      (unless (assq line rows) (user-error "Place point on a simple tabular row"))
+      (setq column (count-matches " & " line pos))
       (goto-char line)
       (atomic-change-group
         (pcase action
@@ -156,7 +165,7 @@ row per line, literal text and space-delimited & separators are supported."
                (forward-line step)
                (unless (assq (point) rows) (user-error "End of table"))
                (setq target (mod target width)))
-             (dotimes (_ target) (search-forward " & " (line-end-position)))
+             (when (> target 0) (search-forward " & " (line-end-position) nil target))
              (setq move (point))))
           ((or 'align-left 'align-center 'align-right)
            (goto-char (+ spec column))
