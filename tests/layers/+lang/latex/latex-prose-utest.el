@@ -78,6 +78,13 @@ Include words outside the selection to exercise Flyspell's boundary cases."
           (push (match-string-no-properties 0) words))))
     (nreverse words)))
 
+(defmacro latex-prose-test--with-checker (checker &rest body)
+  "Run BODY using CHECKER without requiring a spell checker executable."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'executable-find) (lambda (&rest _) t))
+             ((symbol-function 'flyspell-region) ,checker))
+     ,@body))
+
 (ert-deftest latex-prose-skips-code-math-and-keys-but-keeps-prose ()
   (with-temp-buffer
     (LaTeX-mode)
@@ -90,7 +97,7 @@ Include words outside the selection to exercise Flyspell's boundary cases."
             "\\textcite[prenote][postnote]{firstkey,secondkey} "
             "\\parencites{thirdkey}{fourthkey} "
             "\\caption{captionword} \\footnote{footnoteword}")
-    (cl-letf (((symbol-function 'flyspell-region) #'latex-prose-test--all-unknown))
+    (latex-prose-test--with-checker #'latex-prose-test--all-unknown
       (call-interactively #'spacemacs/latex-check-prose))
     ;; AUCTeX considers the minted language argument outside its code body.
     (should (equal (latex-prose-test--marks)
@@ -108,7 +115,7 @@ Include words outside the selection to exercise Flyspell's boundary cases."
     (let* ((transient-mark-mode t)
            (filter (lambda () (not (equal (car flyspell-word) "hidden"))))
            (flyspell-generic-check-word-predicate filter))
-      (cl-letf (((symbol-function 'flyspell-region) #'latex-prose-test--all-unknown))
+      (latex-prose-test--with-checker #'latex-prose-test--all-unknown
         (dotimes (_ 2)
           (call-interactively #'spacemacs/latex-check-prose)
           (should (equal (latex-prose-test--marks) '("chosen")))
@@ -119,10 +126,20 @@ Include words outside the selection to exercise Flyspell's boundary cases."
   (with-temp-buffer
     (LaTeX-mode)
     (let ((flyspell-generic-check-word-predicate #'ignore))
-      (cl-letf (((symbol-function 'flyspell-region)
-                 (lambda (&rest _) (error "Missing dictionary"))))
+      (latex-prose-test--with-checker (lambda (&rest _) (error "Missing dictionary"))
         (should-error (spacemacs/latex-check-prose (point-min) (point-max)))
         (should (eq flyspell-generic-check-word-predicate #'ignore))))))
+
+(ert-deftest latex-prose-missing-program-keeps-existing-highlights ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (insert "before")
+    (let ((ispell-program-name "missing-spelling-program")
+          (exec-path nil))
+      (overlay-put (make-overlay (point-min) (point-max)) 'flyspell-overlay t)
+      (should-error (call-interactively #'spacemacs/latex-check-prose)
+                    :type 'user-error)
+      (should (equal (latex-prose-test--marks) '("before"))))))
 
 (ert-deftest latex-prose-requires-auctex-before-invoking-the-checker ()
   (with-temp-buffer
