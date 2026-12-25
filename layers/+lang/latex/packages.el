@@ -92,8 +92,10 @@
         "-"   'TeX-recenter-output-buffer                  ;; C-c C-l
         "%"   'TeX-comment-or-uncomment-paragraph          ;; C-c %
         ";"   'comment-or-uncomment-region                 ;; C-c ; or C-c :
-        ;; TeX-command-run-all runs compile and open the viewer
-        "k"   'TeX-kill-job                                ;; C-c C-k
+        "k"   (if (and (eq mode 'latex-mode)
+                       (configuration-layer/package-used-p 'spacemacs-latex))
+                  'spacemacs/latex-stop-build
+                'TeX-kill-job)
         "l"   'TeX-recenter-output-buffer                  ;; C-c C-l
         "m"   'TeX-insert-macro                            ;; C-c C-m
         "n"   'TeX-next-error                              ;; C-c `
@@ -255,6 +257,9 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-toggle-continuous-build "spacemacs-latex-build" nil t)
+  (autoload 'spacemacs/latex-stop-build "spacemacs-latex-build" nil t)
+  (autoload 'spacemacs/latex-cancel-texlab-build "spacemacs-latex-build" nil t)
   (autoload 'spacemacs/latex-diff-revisions "spacemacs-latex-diff" nil t)
   (autoload 'spacemacs/latex-stage-submission "spacemacs-latex-submit" nil t)
   (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
@@ -273,6 +278,16 @@
       (define-key LaTeX-mode-map [remap lsp-format-buffer]
                   #'spacemacs/latex-format-buffer))
     (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
+    (spacemacs/declare-prefix-for-mode 'latex-mode "mB" "build")
+    (when (eq latex-backend 'lsp)
+      (with-eval-after-load 'lsp-latex
+        (spacemacs/declare-prefix-for-mode 'latex-mode "mL" "TexLab")
+        (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+          "Lb" #'lsp-latex-build
+          "Le" #'lsp-latex-change-environment-most-inner
+          "Lg" #'lsp-latex-show-dependency-graph
+          "Lk" #'spacemacs/latex-cancel-texlab-build
+          "Lv" #'lsp-latex-forward-search)))
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
       "iT" #'spacemacs/latex-paste-table
       "t"  #'spacemacs/latex-edit-table
@@ -288,6 +303,17 @@
       "is" #'spacemacs/latex-insert-symbol
       "Ps" #'spacemacs/latex-stage-submission
       "Pd" #'spacemacs/latex-diff-revisions
+      "Ba" #'TeX-command-run-all
+      "Bb" #'latex/build
+      "Bc" #'TeX-clean
+      "Be" #'TeX-error-overview
+      "Bk" #'spacemacs/latex-stop-build
+      "Bl" #'TeX-recenter-output-buffer
+      "Bm" #'TeX-command-master
+      "Br" #'TeX-command-run-all-region
+      "Bs" #'LaTeX-command-run-all-section
+      "Bv" #'TeX-view
+      "Bw" #'spacemacs/latex-toggle-continuous-build
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info

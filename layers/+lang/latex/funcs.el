@@ -106,12 +106,15 @@ before 14.0.5 has no native LaTeXMk command."
    (t (user-error "Unknown AUCTeX command: %s" latex-build-command))))
 
 (defun latex/build ()
-  "Save the document and build its master with AUCTeX."
+  "Save the document and build its master unless latexmk already watches it."
   (interactive)
   (let ((command (spacemacs//latex-build-command))
         (TeX-save-query nil))
     (TeX-save-document (TeX-master-file))
-    (TeX-command command #'TeX-master-file -1)))
+    (if (and (featurep 'spacemacs-latex-build)
+             (spacemacs//latex-continuous-process))
+        (message "Continuous latexmk is watching this document for changes")
+      (TeX-command command #'TeX-master-file -1))))
 
 (defun latex//autofill ()
   "Check whether the pointer is currently inside one of the
