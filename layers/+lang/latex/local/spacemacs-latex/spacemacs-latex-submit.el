@@ -27,6 +27,7 @@
 
 ;;; Code:
 
+(require 'seq)
 (require 'subr-x)
 
 (defvar TeX-output-dir)
@@ -123,14 +124,23 @@ Use only the last build's local recorder and bibliography metadata."
     (sort (delete-dups files) (lambda (a b) (string< (car a) (car b))))))
 
 ;;;###autoload
-(defun spacemacs/latex-stage-submission ()
+(defun spacemacs/latex-stage-submission (&optional compiled-bib)
   "Review recorded local inputs and copy saved files to a fresh directory.
+With prefix COMPILED-BIB, require the master's compiled bibliography
+and omit .bib databases from the copy.
 Compile with -recorder first.  Check the list for missing dependencies
 and sensitive content before confirming.  Nothing is built or uploaded."
-  (interactive)
+  (interactive "P")
   (let* ((master (spacemacs//latex-master-file))
          (root (file-name-directory master))
-         (files (spacemacs//latex-submit-manifest master))
+         (manifest (spacemacs//latex-submit-manifest master))
+         (database-p (lambda (pair) (string-suffix-p ".bib" (car pair) t)))
+         (files (if compiled-bib
+                    (progn
+                      (unless (rassoc (concat (file-name-base master) ".bbl") manifest)
+                        (user-error "No compiled bibliography recorded.  Build the paper first"))
+                      (seq-remove database-p manifest))
+                  manifest))
          (parent (read-directory-name "Stage in a new subdirectory of: " root nil t)))
     (when (file-remote-p parent) (user-error "Choose a local destination"))
     (when (save-window-excursion
@@ -139,6 +149,12 @@ and sensitive content before confirming.  Nothing is built or uploaded."
               (insert "Recorded inputs from " root "\n\n"
                       "Only saved local files are copied.  Check for omissions\n"
                       "and private content.  Linked and unsupported files are skipped.\n\n")
+              (cond
+               (compiled-bib
+                (insert "Using the compiled bibliography.  No .bib databases will be copied.\n\n"))
+               ((seq-some database-p files)
+                (insert "This includes entire .bib databases, even uncited entries and notes.\n"
+                        "Cancel and use a prefix to stage only the compiled bibliography.\n\n")))
               (pcase-dolist (`(,from . ,to) files)
                 (insert from (if (equal from to) "" (concat " -> " to)) "\n"))
               (goto-char (point-min))
