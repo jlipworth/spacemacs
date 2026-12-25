@@ -21,7 +21,7 @@
 
 ;;; Commentary:
 
-;; Review source markup only.  The latexdiff-vc wrapper can run TeX to
+;; Default to source markup.  The latexdiff-vc wrapper can run TeX to
 ;; regenerate a missing bibliography even without a PDF request.  Instead
 ;; read regular files from Git directly, bypassing checkouts and filters.
 
@@ -32,15 +32,18 @@
 
 (declare-function spacemacs//latex-master-file "spacemacs-latex-project")
 
-(defun spacemacs//latex-diff-files ()
-  "Read the regular TeX source files in the current git ls-tree -rz buffer."
-  (let ((case-fold-search t) files)
+(defun spacemacs//latex-diff-files (&optional assets)
+  "Read regular TeX sources and optionally ASSETS from git ls-tree -rz."
+  (let ((case-fold-search t)
+        (pattern (concat "\\`100[0-7]\\{3\\} blob \\([[:xdigit:]]+\\)\t\\([^\0]+\\."
+                         "\\(?:tex\\|ltx\\|bbl"
+                         (when assets "\\|sty\\|cls\\|clo\\|def\\|png\\|jpe?g\\|pdf")
+                         "\\)\\)\\'"))
+        files)
     (goto-char (point-min))
     (while (re-search-forward "\\([^\0]+\\)\0" nil t)
       (let ((record (decode-coding-string (match-string 1) 'utf-8-unix)))
-        (when (string-match
-               "\\`100[0-7]\\{3\\} blob \\([[:xdigit:]]+\\)\t\\([^\0]+\\.\\(?:tex\\|ltx\\|bbl\\)\\)\\'"
-               record)
+        (when (string-match pattern record)
           (let ((name (match-string 2 record)))
             (when (string-match-p
                    "\\`[~/]\\|[[:cntrl:]:\\\\]\\|//\\|\\(?:\\`\\|/\\)\\.\\.?/" name)
@@ -68,15 +71,35 @@ Return its path, leaving point at the next blob header."
     (goto-char (1+ end))
     path))
 
+(defun spacemacs//latex-diff-attach-pdf (file)
+  "Keep FILE in memory for explicit saving from this review buffer."
+  (let ((bytes (with-temp-buffer
+                 (set-buffer-multibyte nil)
+                 (insert-file-contents-literally file)
+                 (unless (looking-at "%PDF-") (error "Invalid review PDF"))
+                 (buffer-string))))
+    (use-local-map (copy-keymap (current-local-map)))
+    (local-set-key
+     "w" (lambda (target)
+           (interactive (list (read-file-name "Save review PDF as: " nil nil nil "review.pdf")))
+           (let ((coding-system-for-write 'no-conversion)
+                 (write-region-annotate-functions nil))
+             (write-region bytes nil target nil nil nil 'excl))))
+    ;; In a modal editing state, w can be a word motion.
+    (local-set-key (kbd "C-c C-w") (local-key-binding "w"))))
+
 ;;;###autoload
-(defun spacemacs/latex-diff-revisions (old new)
+(defun spacemacs/latex-diff-revisions (old new &optional pdf)
   "Compare Git commits OLD and NEW in a read-only latexdiff buffer.
 Use the current master path and committed .tex, .ltx and .bbl files
 under its directory.  Only compare trusted projects: --flatten reads
-files referenced by the document.  This never compiles either version.
-Killing the result buffer cancels the comparison."
+files referenced by the document.  With prefix PDF and confirmation,
+run pdfLaTeX once on the markup using NEW's local graphics and classes.
+Use the save keys shown in the result header to keep the PDF.  Killing the
+result buffer cancels the comparison or discards an unsaved PDF."
   (interactive (list (read-string "Older Git revision: " nil nil "HEAD^")
-                     (read-string "Newer Git revision: " nil nil "HEAD")))
+                     (read-string "Newer Git revision: " nil nil "HEAD")
+                     current-prefix-arg))
   (let* ((master (spacemacs//latex-master-file))
          (source (file-name-directory master))
          (main (file-name-nondirectory master)))
@@ -84,19 +107,24 @@ Killing the result buffer cancels the comparison."
     (dolist (ref (list old new))
       (when (string-match-p "\\`-\\|[[:cntrl:]]\\|\\`\\'" ref)
         (user-error "Invalid Git revision %S" ref)))
+    (when (and pdf (not (yes-or-no-p "Trust both revisions and run pdfLaTeX on their diff? ")))
+      (user-error "PDF review cancelled"))
     (let* (;; Never search the manuscript's working directory for tools.
            (exec-path (cl-loop for dir in exec-path
                                when (and dir (file-name-absolute-p dir)) collect dir))
            (git (or (executable-find "git") (user-error "Git is required")))
            (diff (or (executable-find "latexdiff") (executable-find "latexdiff-so")
                      (user-error "Install latexdiff or use M-x ediff-revision")))
+           (engine (and pdf (or (executable-find "pdflatex")
+                                (user-error "PDF review requires pdfLaTeX"))))
            (stage (make-temp-file "latex-diff-" t))
            (result (generate-new-buffer (format "*LaTeX diff: %s*" main)))
            (work (generate-new-buffer " *latex-diff-work*" t))
            (log (generate-new-buffer " *latex-diff-log*" t))
-           active timer created)
+           active timer created markup)
       (cl-labels
           ((cleanup ()
+             (remove-hook 'kill-emacs-hook #'cleanup)
              (when timer (cancel-timer timer))
              (when (and active (process-live-p active))
                (set-process-sentinel active #'ignore)
@@ -116,10 +144,18 @@ Killing the result buffer cancels the comparison."
                                   "LaTeX comparison complete, see *Messages* for warnings")
                                  (t "LaTeX comparison complete")))
                      (if failure
-                         (insert failure "\n" warnings)
-                       (insert (with-current-buffer work
-                                 (decode-coding-string (buffer-string) 'utf-8-unix)))
+                         (progn
+                           (insert failure "\n" warnings)
+                           (when markup
+                             (insert (with-current-buffer work (buffer-string)) "\n")))
+                       (when pdf
+                         (setq header-line-format
+                               (concat header-line-format " — w or C-c C-w saves PDF")))
                        (unless (equal warnings "") (message "latexdiff: %s" warnings)))
+                     (when (or markup (not failure))
+                       (insert (decode-coding-string
+                                (or markup (with-current-buffer work (buffer-string)))
+                                'utf-8-unix)))
                      (goto-char (point-min))
                      (set-buffer-modified-p nil)))
                (cleanup)))
@@ -136,10 +172,10 @@ Killing the result buffer cancels the comparison."
                  (setq timer (run-at-time 0.001 nil #'resume
                                           (lambda () (step files action done))))
                (funcall done)))
-           (run (command next &optional input)
+           (run (command next &optional input directory)
              (with-current-buffer work
                (erase-buffer)
-               (let ((default-directory (file-name-as-directory stage))
+               (let ((default-directory (file-name-as-directory (or directory stage)))
                      (process-environment (cons "GIT_NO_LAZY_FETCH=1" process-environment)))
                  (setq active
                        (make-process
@@ -162,7 +198,7 @@ Killing the result buffer cancels the comparison."
            (snapshot (revision side next)
              (run (list git "-C" source "ls-tree" "-rz" "--" (concat revision "^{commit}"))
                   (lambda ()
-                    (let ((files (spacemacs//latex-diff-files))
+                    (let ((files (spacemacs//latex-diff-files (and pdf (equal side "new"))))
                           (directory (expand-file-name side stage)))
                       (unless (rassoc main files)
                         (error "%s is missing or not a regular source in %s" main revision))
@@ -174,16 +210,40 @@ Killing the result buffer cancels the comparison."
                                      (push (spacemacs//latex-diff-write directory file) created))
                                    next))
                            (concat (mapconcat #'car files "\n") "\n"))))))
+           (complete () (step created #'delete-file #'finish))
+           (render ()
+             (let* ((directory (expand-file-name "new" stage))
+                    (out (make-temp-file (expand-file-name "review-" directory) t))
+                    (name (file-name-nondirectory out))
+                    (coding-system-for-write 'no-conversion)
+                    (write-region-annotate-functions nil)
+                    (process-environment
+                     (append '("openin_any=p" "openout_any=p" "TEXMFOUTPUT=." "TEXINPUTS")
+                             (list (concat "TEXMFHOME=" out) (concat "TEXMFVAR=" out)
+                                   (concat "TEXMFCONFIG=" out)) process-environment)))
+               (setq markup (buffer-string))
+               (write-region markup nil (expand-file-name "review.tex" out) nil 'silent nil 'excl)
+               (run (list engine "-no-shell-escape" "-no-parse-first-line" "-no-mktex=tex"
+                          "-no-mktex=tfm" "-no-mktex=pk" "-halt-on-error"
+                          "-interaction=nonstopmode" "-file-line-error"
+                          (concat "-output-directory=" name) (concat name "/review.tex"))
+                    (lambda ()
+                      (with-current-buffer result
+                        (spacemacs//latex-diff-attach-pdf (expand-file-name "review.pdf" out)))
+                      (complete))
+                    nil directory)))
            (compare ()
-             (run (list diff "--flatten" "--encoding=utf8" (concat "--label=" old)
-                        (concat "--label=" new) "--" (concat "old/" main)
-                        (concat "new/" main))
-                  (lambda () (step created #'delete-file #'finish)))))
+             (run (append (list diff "--flatten" "--encoding=utf8")
+                          (when pdf '("--type=CFONT"))
+                          (list (concat "--label=" old) (concat "--label=" new) "--"
+                                (concat "old/" main) (concat "new/" main)))
+                  (if pdf #'render #'complete))))
         (with-current-buffer work (set-buffer-multibyte nil))
         (with-current-buffer result
           (special-mode)
           (setq header-line-format "Comparing LaTeX revisions…")
-          (add-hook 'kill-buffer-hook #'cleanup nil t))
+          (add-hook 'kill-buffer-hook #'cleanup nil t)
+          (add-hook 'kill-emacs-hook #'cleanup))
         (condition-case err
             (snapshot old "old" (lambda () (snapshot new "new" #'compare)))
           (error (finish (error-message-string err))))

@@ -147,4 +147,69 @@
       (insert-file-contents "paper dir/chapter.tex")
       (should (equal (buffer-string) "dirty")))))
 
+(ert-deftest latex-diff-requires-trust-before-pdf-review ()
+  (let (asked)
+    (cl-letf (((symbol-function 'spacemacs//latex-master-file)
+               (lambda () (expand-file-name "paper.tex" temporary-file-directory)))
+              ((symbol-function 'yes-or-no-p) (lambda (_) (setq asked t) nil))
+              ((symbol-function 'executable-find) (lambda (&rest _) (ert-fail "Tool lookup"))))
+      (should-error (spacemacs/latex-diff-revisions "HEAD^" "HEAD" t) :type 'user-error)
+      (should asked))))
+
+(ert-deftest latex-diff-saves-exact-pdf-bytes-without-overwrite ()
+  (let* ((dir (make-temp-file "latex pdf " t))
+         (pdf (expand-file-name "input.pdf" dir))
+         (saved (expand-file-name "saved.pdf" dir))
+         (bytes (concat "%PDF-1.5\n" (unibyte-string 0 13 10 128 255)))
+         (coding-system-for-write 'no-conversion))
+    (unwind-protect
+        (with-temp-buffer
+          (special-mode)
+          (write-region bytes nil pdf nil 'silent)
+          (spacemacs//latex-diff-attach-pdf pdf)
+          (delete-file pdf)
+          (funcall (local-key-binding (kbd "C-c C-w")) saved)
+          (should-error (funcall (local-key-binding "w") saved) :type 'file-already-exists)
+          (with-temp-buffer
+            (set-buffer-multibyte nil)
+            (insert-file-contents-literally saved)
+            (should (equal bytes (buffer-string)))))
+      (delete-directory dir t))))
+
+(ert-deftest latex-diff-pdf-renders-committed-class-and-binary-graphic ()
+  (skip-unless (and (executable-find "pdflatex")
+                    (or (executable-find "latexdiff") (executable-find "latexdiff-so"))))
+  (latex-diff-test--with-git
+    (with-temp-file "paper dir/localpaper.cls"
+      (insert "\\ProvidesClass{localpaper}\n\\LoadClass{article}\n\\RequirePackage{graphicx}\n"
+              "\\ifnum\\pdfshellescape>0 \\errmessage{Shell escape enabled}\\fi\n"))
+    (let ((coding-system-for-write 'no-conversion))
+      (write-region
+       (base64-decode-string
+        (concat "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAA"
+                "DElEQVR4nGNQSGgAAAGkAQG5hcRHAAAAAElFTkSuQmCC"))
+       nil "paper dir/pixel.png" nil 'silent))
+    (dolist (word '("before" "after"))
+      (with-temp-file master
+        (insert "\\documentclass{localpaper}\n\\begin{document}\nThe " word " text.\n"
+                "\\includegraphics{pixel.png}\n\\end{document}\n"))
+      (run-git "add" ".")
+      (run-git "commit" "-qm" word))
+    (with-temp-file "paper dir/pixel.png" (insert "dirty"))
+    (let ((saved (expand-file-name "review.pdf" temporary-file-directory))
+          (files (directory-files "paper dir")))
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+        (setq result (spacemacs/latex-diff-revisions "HEAD^" "HEAD" t)))
+      (latex-diff-test--wait result)
+      (with-current-buffer result
+        (should (string-match-p "w saves PDF" header-line-format))
+        (should (search-forward "\\DIFadd{after" nil t))
+        (funcall (local-key-binding "w") saved))
+      (should (equal files (directory-files "paper dir")))
+      (with-temp-buffer
+        (set-buffer-multibyte nil)
+        (insert-file-contents-literally saved)
+        (should (looking-at "%PDF-"))
+        (should (search-forward "%%EOF" nil t))))))
+
 ;;; latex-diff-utest.el ends here
