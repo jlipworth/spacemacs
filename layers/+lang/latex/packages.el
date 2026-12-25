@@ -188,17 +188,20 @@
     (spacemacs/declare-prefix-for-mode 'latex-mode "mf" "fill")))
 
 (defun latex/init-cdlatex ()
-  (use-package cdlatex
-    :commands (cdlatex-tab cdlatex-math-symbol cdlatex-math-modify cdlatex-command-help)
-    :init
-    ;; Leave TAB, the math prefix and completion/snippet maps intact.
-    (autoload 'spacemacs/latex-math-tab "spacemacs-latex-math" nil t)
-    (with-eval-after-load 'latex
-      (spacemacs/set-leader-keys-for-major-mode 'latex-mode
-        "i TAB" #'spacemacs/latex-math-tab
-        "im"    #'cdlatex-math-symbol
-        "iM"    #'cdlatex-math-modify
-        "i?"    #'cdlatex-command-help))))
+  ;; Expanding use-package :commands loads help-mode even when the
+  ;; optional package is disabled.  Install only these explicit autoloads.
+  (autoload 'cdlatex-tab "cdlatex" nil t)
+  (autoload 'cdlatex-math-symbol "cdlatex" nil t)
+  (autoload 'cdlatex-math-modify "cdlatex" nil t)
+  (autoload 'cdlatex-command-help "cdlatex" nil t)
+  (autoload 'spacemacs/latex-math-tab "spacemacs-latex-math" nil t)
+  ;; Leave TAB, the math prefix and completion/snippet maps intact.
+  (with-eval-after-load 'latex
+    (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      "i TAB" #'spacemacs/latex-math-tab
+      "im"    #'cdlatex-math-symbol
+      "iM"    #'cdlatex-math-modify
+      "i?"    #'cdlatex-command-help)))
 
 (defun latex/post-init-evil-matchit ()
   (add-hook 'LaTeX-mode-hook 'evil-matchit-mode))
