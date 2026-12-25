@@ -61,9 +61,14 @@ to binding its text objects into the global Evil maps if not."
   (evil-tex-mode 1))
 
 (defun spacemacs//latex-setup-backend ()
-  "Conditionally setup latex backend."
-  (when (eq latex-backend 'lsp)
-    (require 'lsp-latex)
+  "Start LaTeX language services only for file-backed buffers."
+  (when (and (eq latex-backend 'lsp) buffer-file-name)
+    (require 'lsp-mode)
+    ;; The standard lsp-mode client loader requires lsp-latex on first
+    ;; connection.  Keep explicit registration for custom client lists.
+    (unless (and (bound-and-true-p lsp-auto-configure)
+                 (memq 'lsp-latex (bound-and-true-p lsp-client-packages)))
+      (require 'lsp-latex))
     (lsp-deferred)))
 
 (defun spacemacs//latex-setup-pdf-tools ()
