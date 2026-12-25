@@ -113,6 +113,18 @@
       (spacemacs//pdf-restore-flush)
       (should (= (pdf-view-restore-get-page) 2)))))
 
+(ert-deftest pdf-restore-shrinking-document-corrects-a-flushed-page ()
+  (pdf-test--with-view
+    (pdf-view-restore-mode 1)
+    (pdf-view-goto-page 3 t)
+    (spacemacs//pdf-restore-flush)
+    (should (= 3 (pdf-view-restore-get-page)))
+    (cl-letf (((symbol-function 'pdf-cache-number-of-pages) (lambda () 2)))
+      (spacemacs//pdf-clamp-pages-after-revert)
+      (should (timerp spacemacs--pdf-restore-timer))
+      (spacemacs//pdf-restore-flush)
+      (should (= 2 (pdf-view-restore-get-page))))))
+
 (ert-deftest pdf-restore-first-page-revert-skips-page-count-query ()
   (pdf-test--with-view
     (let ((queries 0))
