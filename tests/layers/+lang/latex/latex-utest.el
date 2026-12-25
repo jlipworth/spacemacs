@@ -98,6 +98,23 @@
         (should (eq (latex/build) 'started))
         (should (equal saved "../main"))))))
 
+(ert-deftest latex-build-resolves-shared-chapters-before-saving ()
+  (require 'spacemacs-latex-project)
+  (with-temp-buffer
+    (LaTeX-mode)
+    (setq-local buffer-file-name (expand-file-name "chapter.tex")
+                TeX-master 'shared)
+    (let ((latex-build-command "LaTeX")
+          (TeX-transient-master nil)
+          saved)
+      (cl-letf (((symbol-function 'spacemacs/latex-select-master)
+                 (lambda () (interactive) (setq-local TeX-master "../main")))
+                ((symbol-function 'TeX-save-document) (lambda (name) (setq saved name)))
+                ((symbol-function 'TeX-command) (lambda (_name fn _) (funcall fn))))
+        (should (equal (latex/build) "../main"))
+        (should (equal saved "../main"))
+        (should-not (buffer-modified-p))))))
+
 (ert-deftest latex-build-leaves-an-active-watcher-in-charge ()
   (require 'spacemacs-latex-build)
   (let ((latex-build-command "LaTeX")

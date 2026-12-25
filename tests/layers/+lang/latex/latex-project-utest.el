@@ -64,12 +64,20 @@
       (concat "% !TeX root = ../my paper.tex\n% !TeX root = chapter.tex\n"
               "% !TeX program = xelatex\n% !TeX program = lualatex\n")
     (spacemacs//latex-apply-project-hints)
-    (should (equal chapter (spacemacs//latex-master-file)))
+    (should (eq TeX-master 'shared))
+    (should-error (spacemacs//latex-master-file) :type 'user-error)
     (should (eq TeX-engine 'default))
     (spacemacs/latex-select-master master)
     (should (equal master (spacemacs//latex-master-file)))
     (spacemacs/latex-select-master chapter)
     (should (eq TeX-master t))
+    (should-not (buffer-modified-p))))
+
+(ert-deftest latex-project-missing-root-does-not-default-to-the-child ()
+  (latex-project-test--with-chapter "% !TeX root = ../does-not-exist.tex\n"
+    (spacemacs//latex-apply-project-hints)
+    (should (eq TeX-master 'shared))
+    (should-error (spacemacs//latex-master-file) :type 'user-error)
     (should-not (buffer-modified-p))))
 
 (ert-deftest latex-project-selection-and-shared-master-override-hints ()
@@ -83,6 +91,32 @@
     (spacemacs//latex-apply-project-hints)
     (should (eq TeX-master t))
     (should-not (buffer-modified-p))))
+
+(ert-deftest latex-project-unresolved-chapters-need-an-explicit-choice ()
+  (dolist (value '(shared nil dwim))
+    (latex-project-test--with-chapter "Chapter text\n"
+      (setq-local TeX-master value)
+      (let ((TeX-transient-master nil))
+        (should-error (spacemacs//latex-master-file) :type 'user-error)
+        (should (equal chapter (spacemacs//latex-master-file 'report)))
+        (should (eq TeX-master value))
+        (unless (eq value 'dwim)
+          (let ((TeX-transient-master "../my paper"))
+            (should (equal master (spacemacs//latex-master-file)))
+            (should (eq TeX-master value))))
+        (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) master)))
+          (should (equal master (spacemacs//latex-master-file 'choose)))
+          (should (equal master (spacemacs//latex-master-file)))
+          (should-not (buffer-modified-p)))))))
+
+(ert-deftest latex-project-hints-ignore-directives-cut-off-by-the-limit ()
+  (let ((directive "% !TeX program = xelatex"))
+    (latex-project-test--with-chapter
+        (concat "%" (make-string (- 4096 2 (length directive)) ?x)
+                "\n" directive " -extra\n")
+      (should-not (cdr (spacemacs//latex-project-hints)))
+      (spacemacs//latex-apply-project-hints)
+      (should (eq TeX-engine 'default)))))
 
 (ert-deftest latex-project-master-changes-release-only-the-old-reftex-association ()
   (latex-project-test--with-chapter "% !TeX root = ../my paper.tex\n"
