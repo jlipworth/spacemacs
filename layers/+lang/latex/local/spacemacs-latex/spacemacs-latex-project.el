@@ -90,23 +90,23 @@ file for a filename.  Avoid a full-buffer string or a blocking process pipe."
         (goto-char (point-min))
         (let ((limit (min (point-max) (+ (point-min) 4096)))
               (case-fold-search t) roots programs)
-          ;; A non-comment line ends the header, even in verbatim examples.
+          ;; Group 1 marks a root directive, group 2 the first line of source.
           (while (and (re-search-forward
                        (concat "^[ \t]*\\(?:%+[ \t]*!TeX[ \t]+"
-                               "\\(?:\\(root\\)\\|\\(?:TS-\\)?program\\)[ \t]*=[ \t]*"
-                               "\\(.*\\)\\|[^% \t\n]\\)")
+                               "\\(?:\\(root\\)\\|\\(?:TS-\\)?program\\)[ \t]*="
+                               "\\|\\([^% \t\n]\\)\\)")
                        limit t)
-                       (match-beginning 2)
-                       ;; A directive split by the size limit is incomplete.
-                       (eolp))
-            ;; Trimming with a trailing whitespace regexp can backtrack
-            ;; quadratically on a long run of spaces inside a filename.
-            (let* ((start (match-beginning 2))
-                   (end (save-excursion (skip-chars-backward " \t" start) (point)))
-                   (value (buffer-substring-no-properties start end)))
-              (if (match-beginning 1)
-                  (push value roots)
-                (push (downcase value) programs))))
+                      (not (match-beginning 2)))
+            (skip-chars-forward " \t" limit)
+            (let ((start (point)))
+              (skip-chars-forward "^\n" limit)
+              ;; Ignore a directive cut off at the header limit.
+              (when (eolp)
+                (skip-chars-backward " \t" start)
+                (let ((value (buffer-substring-no-properties start (point))))
+                  (if (match-beginning 1)
+                      (push value roots)
+                    (push (downcase value) programs))))))
           (cons (delete-dups (nreverse roots)) (delete-dups (nreverse programs))))))))
 
 (defun spacemacs//latex-root-hint (roots)
