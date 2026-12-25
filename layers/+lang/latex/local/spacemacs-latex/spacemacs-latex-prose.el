@@ -70,6 +70,9 @@ Use the configured local spell checker without turning on Flyspell mode."
   (unless (and (bound-and-true-p TeX-mode-p)
                (derived-mode-p 'LaTeX-mode 'latex-mode))
     (user-error "Check prose in an AUCTeX LaTeX buffer"))
+  (unless (executable-find ispell-program-name)
+    (user-error "Cannot find %s.  Install Aspell or Hunspell, or set ispell-program-name"
+                ispell-program-name))
   (let ((flyspell-generic-check-word-predicate
          (spacemacs//latex-prose-predicate
           beg end flyspell-generic-check-word-predicate)))
