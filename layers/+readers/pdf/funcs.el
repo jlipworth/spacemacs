@@ -127,14 +127,20 @@ full hint text will not show up!"
   ;; the default entry, even if its page was still valid.
   (let ((positions (mapcar (lambda (props) (assq 'page (cdr props)))
                            image-mode-winprops-alist))
-        last)
+        (default (assq 'page (cdr (assq t image-mode-winprops-alist))))
+        (last 'unknown))
     (dolist (position (cons spacemacs--pdf-restore-position positions))
       ;; Avoid contacting epdfinfo when every window is on the first page.
       (when (and (integerp (cdr position)) (> (cdr position) 1))
         ;; An encrypted document may still need to be unlocked by pdf-tools.
-        (unless last (setq last (ignore-errors (pdf-cache-number-of-pages))))
+        (when (eq last 'unknown)
+          (setq last (ignore-errors (pdf-cache-number-of-pages))))
         (when (and (integerp last) (> last 0) (> (cdr position) last))
-          (setcdr position last))))))
+          (setcdr position last)
+          ;; The idle timer may already have written the previous page.
+          (when (and (eq position default) (bound-and-true-p pdf-view-restore-mode)
+                     (not spacemacs--pdf-restore-position))
+            (spacemacs//pdf-restore-record last)))))))
 
 (defun spacemacs//pdf-restore-get-page (get-page)
   "Use the pending page or a valid page from GET-PAGE for file-backed PDFs."
@@ -160,11 +166,11 @@ full hint text will not show up!"
             (with-demoted-errors "Could not save PDF position (%S)"
               (pdf-view-restore-set-page (cdr position)))))))))
 
-(defun spacemacs//pdf-restore-record ()
-  "Remember the page now, while the window that changed pages is selected."
+(defun spacemacs//pdf-restore-record (&optional page)
+  "Remember PAGE, defaulting to the page of the window that just changed."
   (when buffer-file-name
     (setq spacemacs--pdf-restore-position
-          (cons buffer-file-name (pdf-view-current-page)))
+          (cons buffer-file-name (or page (pdf-view-current-page))))
     (unless spacemacs--pdf-restore-timer
       (setq spacemacs--pdf-restore-timer
             (run-with-idle-timer 1 nil #'spacemacs//pdf-restore-flush
