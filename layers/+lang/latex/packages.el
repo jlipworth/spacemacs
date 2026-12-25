@@ -76,7 +76,7 @@
     (add-hook 'LaTeX-mode-hook #'spacemacs//latex-setup-backend)
     (when latex-refresh-preview
       (add-hook 'TeX-after-compilation-finished-functions
-            #'TeX-revert-document-buffer))
+                #'spacemacs//latex-refresh-output))
     :config
     ;; otherwise `, p` preview commands doesn't work
     (require 'preview)
