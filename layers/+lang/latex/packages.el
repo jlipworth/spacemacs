@@ -257,6 +257,7 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-toggle-auto-preview "spacemacs-latex-preview" nil t)
   (autoload 'spacemacs/latex-toggle-continuous-build "spacemacs-latex-build" nil t)
   (autoload 'spacemacs/latex-stop-build "spacemacs-latex-build" nil t)
   (autoload 'spacemacs/latex-cancel-texlab-build "spacemacs-latex-build" nil t)
@@ -314,6 +315,7 @@
       "Bs" #'LaTeX-command-run-all-section
       "Bv" #'TeX-view
       "Bw" #'spacemacs/latex-toggle-continuous-build
+      "pa" #'spacemacs/latex-toggle-auto-preview
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
