@@ -181,15 +181,19 @@ Only known engines are mapped.  Never execute a program from a comment."
                           "file local")
                          ((local-variable-p 'TeX-master) "buffer local")
                          (t "AUCTeX default")))
+           ;; Output and viewer queries can normalize a self-referencing master.
+           (TeX-master TeX-master)
            (engine TeX-engine)
-           (viewer (cadr (assq 'output-pdf TeX-view-program-selection)))
+           (viewer (seq-some (lambda (rule)
+                               (and (TeX-view-match-predicate (car rule)) (cadr rule)))
+                             TeX-view-program-selection))
            (command (or (and (fboundp 'spacemacs//latex-build-command)
                              (ignore-errors (spacemacs//latex-build-command)))
                         (bound-and-true-p latex-build-command)
                         TeX-command-default))
            ;; Expanding a command can create directories or run custom callbacks.
            (template (cadr (assoc command TeX-command-list)))
-           (pdf (let ((TeX-master TeX-master)) (expand-file-name (TeX-master-file "pdf"))))
+           (pdf (expand-file-name (TeX-master-file "pdf")))
            (base (file-name-sans-extension pdf))
            (log (concat base ".log"))
            (sync (concat base ".synctex"))
@@ -211,12 +215,12 @@ Only known engines are mapped.  Never execute a program from a comment."
                        command (or template "Unknown command")))
         (princ (format "Output dir   %s\nPDF          %s\nLog          %s\n"
                        (file-name-directory pdf) pdf log))
-        (princ (format "SyncTeX      %s\nPDF viewer   %s\nTexLab       %s\n"
+        (princ (format "SyncTeX      %s\nViewer       %s\nTexLab       %s\n"
                        (cond ((not local) "Remote, not checked")
                              ((file-exists-p (concat sync ".gz")) (concat sync ".gz"))
                              ((file-exists-p sync) sync)
                              (t "No SyncTeX file found"))
-                       (or viewer "Custom")
+                       (or viewer "No matching viewer")
                        (if texlab "Connected" "Not connected")))
         (princ "\nTools on Emacs's PATH\n")
         (dolist (tool '("latexmk" "pdflatex" "xelatex" "lualatex" "texlab" "texcount"

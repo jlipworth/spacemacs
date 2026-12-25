@@ -165,6 +165,22 @@
       (when (get-buffer "*LaTeX project*")
         (kill-buffer "*LaTeX project*")))))
 
+(ert-deftest latex-project-viewer-follows-auctex-predicate-order ()
+  (latex-project-test--with-chapter "Chapter text\n"
+    (setq-local TeX-view-program-selection
+                '(((output-pdf engine-xetex) "XeTeX viewer")
+                  ((output-pdf prefer) "Preferred")
+                  (output-pdf "Fallback")
+                  (output-dvi "DVI viewer"))
+                TeX-view-predicate-list '((prefer t))
+                TeX-engine 'default
+                TeX-output-extension '("pdf"))
+    (should (string-search "Preferred" (latex-project-test--info)))
+    (setq-local TeX-engine 'xetex)
+    (should (string-search "XeTeX viewer" (latex-project-test--info)))
+    (setq-local TeX-output-extension '("dvi"))
+    (should (string-search "DVI viewer" (latex-project-test--info)))))
+
 (ert-deftest latex-project-check-has-no-build-side-effects ()
   (latex-project-test--with-chapter
       "% !TeX root = ../my paper.tex\n% !TeX program = lualatex\n"
