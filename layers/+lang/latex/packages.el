@@ -224,7 +224,6 @@
     (spacemacs/declare-prefix-for-mode 'latex-mode "mq"
       (cons "evil-tex toggles" evil-tex-toggle-map))))
 
-
 (defun latex/init-reftex ()
   (add-hook 'LaTeX-mode-hook 'turn-on-reftex)
   (setq reftex-plug-into-AUCTeX '(nil nil t t t)
@@ -260,25 +259,25 @@
     (autoload 'spacemacs//latex-apply-project-hints "spacemacs-latex-project")
     (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
       (add-hook hook #'spacemacs//latex-apply-project-hints)))
-  (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
-  (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
-  (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
-  (autoload 'spacemacs/latex-jump-to-item "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-toggle-auto-preview "spacemacs-latex-preview" nil t)
-  (autoload 'spacemacs/latex-toggle-continuous-build "spacemacs-latex-build" nil t)
-  (autoload 'spacemacs/latex-stop-build "spacemacs-latex-build" nil t)
   (autoload 'spacemacs/latex-cancel-texlab-build "spacemacs-latex-build" nil t)
-  (autoload 'spacemacs/latex-diff-revisions "spacemacs-latex-diff" nil t)
-  (autoload 'spacemacs/latex-stage-submission "spacemacs-latex-submit" nil t)
-  (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
-  (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
-  (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
-  (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
-  (autoload 'spacemacs/latex-paste-table "spacemacs-latex-table" nil t)
-  (autoload 'spacemacs/latex-edit-table "spacemacs-latex-table" nil t)
+  (autoload 'spacemacs/latex-stop-build "spacemacs-latex-build" nil t)
+  (autoload 'spacemacs/latex-toggle-continuous-build "spacemacs-latex-build" nil t)
+  (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-count-words "spacemacs-latex-count" nil t)
+  (autoload 'spacemacs/latex-diff-revisions "spacemacs-latex-diff" nil t)
+  (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
+  (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
+  (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
+  (autoload 'spacemacs/latex-toggle-auto-preview "spacemacs-latex-preview" nil t)
+  (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
+  (autoload 'spacemacs/latex-jump-to-item "spacemacs-latex-review" nil t)
+  (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
+  (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
+  (autoload 'spacemacs/latex-stage-submission "spacemacs-latex-submit" nil t)
+  (autoload 'spacemacs/latex-edit-table "spacemacs-latex-table" nil t)
+  (autoload 'spacemacs/latex-paste-table "spacemacs-latex-table" nil t)
+  (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (with-eval-after-load 'latex
     ;; Keep the LSP format prefix.  Its buffer command can silently do
     ;; nothing with TexLab's default LaTeX formatter.
@@ -297,20 +296,6 @@
           "Lk" #'spacemacs/latex-cancel-texlab-build
           "Lv" #'lsp-latex-forward-search)))
     (spacemacs/set-leader-keys-for-major-mode 'latex-mode
-      "iT" #'spacemacs/latex-paste-table
-      "t"  #'spacemacs/latex-edit-table
-      "if" #'spacemacs/latex-insert-figure
-      "iF" #'spacemacs/latex-figure-drop-mode
-      "Pp" #'spacemacs/latex-check-prose
-      "Po" #'spacemacs/latex-toggle-outline
-      "Pr" #'spacemacs/latex-review-references
-      "Pl" #'reftex-goto-label
-      "Pb" #'reftex-create-bibtex-file
-      "Pu" #'reftex-parse-one
-      "PU" #'reftex-parse-all
-      "is" #'spacemacs/latex-insert-symbol
-      "Ps" #'spacemacs/latex-stage-submission
-      "Pd" #'spacemacs/latex-diff-revisions
       "Ba" #'TeX-command-run-all
       "Bb" #'latex/build
       "Bc" #'TeX-clean
@@ -322,14 +307,28 @@
       "Bs" #'LaTeX-command-run-all-section
       "Bv" #'TeX-view
       "Bw" #'spacemacs/latex-toggle-continuous-build
-      "pa" #'spacemacs/latex-toggle-auto-preview
-      "Pj" #'spacemacs/latex-jump-to-item
-      "w"  #'spacemacs/latex-count-words
-      (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
+      "Pb" #'reftex-create-bibtex-file
+      "Pd" #'spacemacs/latex-diff-revisions
       "Pi" #'spacemacs/latex-project-info
+      "Pj" #'spacemacs/latex-jump-to-item
+      "Pl" #'reftex-goto-label
       "Pm" #'spacemacs/latex-select-master
+      "Po" #'spacemacs/latex-toggle-outline
+      "Pp" #'spacemacs/latex-check-prose
+      "Pr" #'spacemacs/latex-review-references
+      "Ps" #'spacemacs/latex-stage-submission
+      "Pu" #'reftex-parse-one
+      "PU" #'reftex-parse-all
+      (if (eq latex-backend 'lsp) "iC" "ic") #'spacemacs/latex-insert-citation
+      "if" #'spacemacs/latex-insert-figure
+      "iF" #'spacemacs/latex-figure-drop-mode
+      "is" #'spacemacs/latex-insert-symbol
       "it" #'spacemacs/latex-insert-template
-      (if (eq latex-backend 'lsp) "iC" "ic") #'spacemacs/latex-insert-citation)))
+      "iT" #'spacemacs/latex-paste-table
+      "pa" #'spacemacs/latex-toggle-auto-preview
+      "t"  #'spacemacs/latex-edit-table
+      "w"  #'spacemacs/latex-count-words
+      (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer)))
 
 (defun latex/post-init-smartparens ()
   (add-hook 'LaTeX-mode-hook #'spacemacs//activate-smartparens))
