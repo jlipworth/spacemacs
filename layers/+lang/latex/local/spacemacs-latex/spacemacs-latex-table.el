@@ -108,17 +108,20 @@ of the tabular column specification."
 ;;;###autoload
 (defun spacemacs/latex-edit-table (action)
   "Apply ACTION at a cell in a plain table made by `spacemacs/latex-paste-table'.
+Move between cells, change column alignment or insert and delete rows
+and columns.  Movement stops at the first and last cells of the table.
 Only rectangular tabular environments with l, c or r columns, one
 row per line, literal text and space-delimited & separators are supported."
   (interactive
    (list (intern (completing-read "Table action: "
                                   '(insert-row-below insert-column-right
-                                    delete-row delete-column)
+                                    delete-row delete-column next-cell previous-cell
+                                    align-left align-center align-right)
                                   nil t))))
-  (barf-if-buffer-read-only)
+  (unless (memq action '(next-cell previous-cell)) (barf-if-buffer-read-only))
   (let ((line (line-beginning-position)) (pos (point))
         (case-fold-search nil)
-        rows column spec width)
+        rows column spec width move)
     (save-excursion
       (unless (re-search-backward "^[ \t]*\\\\begin{tabular}{\\([lcr]+\\)}[ \t]*$" nil t)
         (user-error "No simple tabular environment found"))
@@ -146,6 +149,21 @@ row per line, literal text and space-delimited & separators are supported."
       (goto-char line)
       (atomic-change-group
         (pcase action
+          ((or 'next-cell 'previous-cell)
+           (let* ((step (if (eq action 'next-cell) 1 -1))
+                  (target (+ column step)))
+             (unless (< -1 target width)
+               (forward-line step)
+               (unless (assq (point) rows) (user-error "End of table"))
+               (setq target (mod target width)))
+             (dotimes (_ target) (search-forward " & " (line-end-position)))
+             (setq move (point))))
+          ((or 'align-left 'align-center 'align-right)
+           (goto-char (+ spec column))
+           (let ((align (pcase action ('align-left ?l) ('align-center ?c) (_ ?r))))
+             (unless (eq (char-after) align)
+               (delete-char 1)
+               (insert-char align))))
           ('insert-row-below
            (end-of-line)
            (insert "\n" (mapconcat #'identity (make-list width "") " & ") " \\\\"))
@@ -156,7 +174,8 @@ row per line, literal text and space-delimited & separators are supported."
            (when (and (eq action 'delete-column) (= width 1))
              (user-error "Cannot delete the only column"))
            (spacemacs//latex-table-edit-column rows column spec (eq action 'delete-column)))
-          (_ (user-error "Unknown table action")))))))
+          (_ (user-error "Unknown table action")))))
+    (when move (goto-char move))))
 
 (provide 'spacemacs-latex-table)
 ;;; spacemacs-latex-table.el ends here
