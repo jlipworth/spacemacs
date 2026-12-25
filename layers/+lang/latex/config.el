@@ -23,12 +23,9 @@
 
 ;; variables
 
-;; Even though AUCTeX uses TeX-latex-mode rather than latex-mode, major-mode
-;; will still be bound to 'latex-mode (since AUCTeX uses an advice to override
-;; latex-mode with TeX-latex-mode), so the keymap's name should use the
-;; lowercase form, since bind-map uses the value of major-mode...
+;; AUCTeX 14 uses LaTeX-mode.  The lowercase binding also covers earlier
+;; versions, and bind-map recognizes both through derived-mode-p.
 (spacemacs|define-jump-handlers latex-mode)
-;; ...but AUCTeX runs LaTeX-mode-hook rather than latex-mode-hook, so:
 (add-to-list 'spacemacs-jump-handlers-latex-mode 'LaTeX-mode-hook)
 
 (defvar latex-view-with-pdf-tools (configuration-layer/layer-used-p 'pdf)

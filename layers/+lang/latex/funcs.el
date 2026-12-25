@@ -60,6 +60,15 @@ to binding its text objects into the global Evil maps if not."
     (require 'evil-surround nil t))
   (evil-tex-mode 1))
 
+(defun spacemacs//latex-enable-magic ()
+  "Use AUCTeX's math syntax when activating Magic LaTeX after a style update."
+  (when (and (derived-mode-p 'latex-mode 'LaTeX-mode)
+             (not (bound-and-true-p magic-latex-buffer)))
+    ;; Magic chooses its syntax table from the syntactic face function.
+    ;; If this is unset it treats dollar signs as string delimiters.
+    (font-lock-set-defaults)
+    (magic-latex-buffer 1)))
+
 (defun spacemacs//latex-setup-backend ()
   "Start LaTeX language services only for file-backed buffers."
   (when (and (eq latex-backend 'lsp) buffer-file-name)

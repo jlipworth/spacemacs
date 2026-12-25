@@ -30,6 +30,21 @@
 (defvar lsp-auto-configure)
 (defvar lsp-client-packages)
 
+(ert-deftest latex-magic-activates-once-after-font-lock-in-latex-only ()
+  (let (calls)
+    (cl-letf (((symbol-function 'magic-latex-buffer)
+               (lambda (arg)
+                 (push (list arg font-lock-syntactic-face-function) calls)
+                 (setq-local magic-latex-buffer t))))
+      (with-temp-buffer
+        (plain-TeX-mode)
+        (spacemacs//latex-enable-magic)
+        (should-not calls)
+        (LaTeX-mode)
+        (spacemacs//latex-enable-magic)
+        (spacemacs//latex-enable-magic)
+        (should (equal calls '((1 font-latex-syntactic-face-function))))))))
+
 (ert-deftest latex-backend-defers-the-standard-client-and-skips-unnamed-buffers ()
   (with-temp-buffer
     (let ((latex-backend 'lsp)
