@@ -22,8 +22,7 @@
 (dolist (file '("config.el" "funcs.el"))
   (load (expand-file-name (concat "layers/+completion/auto-completion/" file) bench-root) nil t))
 
-;; Only the layer registry is simulated. Let lsp-deferred load the real client
-;; but fail if a visibility callback ever tries to contact the language server.
+;; Simulate the layer registry. Only the explicit server test may start TexLab.
 (defun configuration-layer/layer-used-p (layer)
   (pcase layer
     ('latex t)
@@ -41,8 +40,9 @@
   (expand-file-name "local/" bench-layer))
 (add-hook 'hack-local-variables-hook
           (lambda () (run-hooks (intern (format "%S-local-vars-hook" major-mode)))))
-(with-eval-after-load 'lsp-mode
-  (advice-add 'lsp :override (lambda (&rest _) (error "Unexpected LSP launch"))))
+(unless (equal bench-profile "texlab")
+  (with-eval-after-load 'lsp-mode
+    (advice-add 'lsp :override (lambda (&rest _) (error "Unexpected LSP launch")))))
 (defvar latex-enable-magic (equal bench-profile "magic"))
 (defvar latex-enable-folding latex-enable-magic)
 (when latex-enable-magic

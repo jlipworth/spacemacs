@@ -51,6 +51,8 @@ def copy_packages(elpa, dest, args):
                  "goto-chg", "compat"] if args.unit_only else PACKAGES)
     if args.pdf:
         packages = packages + ["pdf-tools", "pdf-view-restore", "tablist"]
+    if args.texlab:
+        packages = packages + ["flycheck"]
     for name in packages:
         candidates = sorted(p for p in elpa.glob(name + "-[0-9]*") if p.is_dir())
         if name in ("auctex-latexmk", "which-key") and not candidates:
@@ -84,7 +86,7 @@ def run(emacs, source, packages, profile, task="trial", bib_order=None):
                    BENCH_SOURCE=str(source),
                    BENCH_PACKAGES=str(packages), BENCH_PROFILE=profile)
         command = [emacs, "-Q", "--batch"]
-        scripts = ["isolated"] + (["setup"] if task in ("trial", "keys") else []) + [task]
+        scripts = ["isolated"] + (["setup"] if task in ("trial", "keys", "texlab") else []) + [task]
         for script in scripts:
             command.extend(["-l", str(HERE / "support" / (script + ".el"))])
         proc = subprocess.run(command,
@@ -122,6 +124,7 @@ def main():
     parser.add_argument("revisions", nargs="*", help="e.g. 7b979fae2 WORKTREE. Omit to test.")
     parser.add_argument("--unit-only", action="store_true", help="skip the keymap matrix")
     parser.add_argument("--pdf", action="store_true", help="also test PDF position restoration")
+    parser.add_argument("--texlab", action="store_true", help="exercise the installed TexLab server and TeX tools")
     parser.add_argument("--cdlatex", type=Path, help="optional path to cdlatex.el for tests")
     parser.add_argument("--trials", type=int, default=21)
     parser.add_argument("--elpa", type=Path, help="installed package directory to copy")
@@ -130,8 +133,14 @@ def main():
     args = parser.parse_args()
     if args.trials < 1 or len(set(args.revisions)) != len(args.revisions):
         parser.error("Use positive --trials and distinct revisions")
-    if args.revisions and (args.unit_only or args.pdf or args.cdlatex):
-        parser.error("--unit-only, --pdf and --cdlatex apply only to tests")
+    if args.revisions and (args.unit_only or args.pdf or args.cdlatex or args.texlab):
+        parser.error("--unit-only, --pdf, --cdlatex and --texlab apply only to tests")
+    if args.texlab:
+        if args.unit_only:
+            parser.error("--texlab requires integration tests")
+        for program in ("texlab", "latexmk", "pdflatex", "bibtex", "sh"):
+            if not shutil.which(program):
+                parser.error(f"--texlab requires {program}")
     if not args.elpa:
         choices = list((ROOT / "elpa").glob("*/*/auctex-[0-9]*/auctex.el"))
         if len(choices) != 1:
@@ -153,6 +162,8 @@ def main():
                 for profile in profiles:
                     for order in (None, "before", "after"):
                         run(emacs, source, packages, profile, "keys", order)
+                if args.texlab:
+                    run(emacs, source, packages, "texlab", "texlab")
             return
         sources = {rev: packages.parent / str(i) for i, rev in enumerate(args.revisions)}
         for rev, path in sources.items():
