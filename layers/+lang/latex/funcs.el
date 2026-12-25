@@ -21,6 +21,18 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
+(defun spacemacs//latex-company-command-prefix (original regexp)
+  "Limit ORIGINAL's control-word REGEXP to the current token.
+company-auctex 20200529 performs three unbounded searches in ordinary
+prose.  Only control words are single tokens.  Label and bibliography
+arguments can span lines."
+  (if (equal regexp "\\\\\\([a-zA-Z]*\\)\\=")
+      (save-restriction
+        (narrow-to-region (save-excursion (skip-chars-backward "^ \t\r\n") (point))
+                          (point-max))
+        (funcall original regexp))
+    (funcall original regexp)))
+
 (defun spacemacs//latex-setup-company ()
   "Conditionally setup company based on backend."
   ;; Only register auctex and math backends when not using lsp, avoiding eager
