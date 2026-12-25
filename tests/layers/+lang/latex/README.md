@@ -17,6 +17,7 @@ Run the following commands from the Spacemacs root.
 ```sh
 python3 tests/layers/+lang/latex/run.py --unit-only
 python3 tests/layers/+lang/latex/run.py --pdf
+python3 tests/layers/+lang/latex/run.py --texlab
 ```
 
 The first command byte-compiles the local modules with warnings treated as
@@ -33,6 +34,15 @@ missing. A complete run uses Git, a POSIX shell, latexmk, pdfLaTeX, BibTeX,
 TeXcount, latexdiff, CDLaTeX and Emacs 29 or newer for image handlers.
 The keymap tests use the actual minor-mode maps and intercept server
 startup. They do not drive an editor session or access the clipboard.
+
+Add `--texlab` to run the real server against a generated two-file paper.
+This opt-in check needs Flycheck, TexLab (tested with 5.26.0), latexmk,
+pdfLaTeX, BibTeX and a POSIX shell. It exercises the dependency graph,
+build, cancel request on an idle server, forward search, cached reference
+diagnostics and an environment rename. A temporary script captures the
+viewer arguments without opening a PDF. The test intercepts the xref
+display and the prompt for a new environment name. Run it together with
+`--pdf`, `--magic` and `--cdlatex` for all integration checks.
 
 ## Measuring changes
 
