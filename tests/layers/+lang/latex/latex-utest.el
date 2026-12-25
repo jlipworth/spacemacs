@@ -355,7 +355,13 @@
              `(progn
                 (setq load-path ',load-path
                       user-emacs-directory ,(file-name-as-directory state)
-                      native-comp-jit-compilation nil)
+                      package-user-dir (expand-file-name "elpa/" user-emacs-directory)
+                      package-quickstart-file (expand-file-name "quickstart.el" user-emacs-directory)
+                      spacemacs-cache-directory (expand-file-name ".cache/" user-emacs-directory)
+                      native-comp-jit-compilation nil
+                      native-comp-enable-subr-trampolines nil)
+                (when (fboundp 'startup-redirect-eln-cache)
+                  (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory)))
                 (require 'ert)
                 (require 'evil)
                 (require 'tex)
