@@ -78,11 +78,10 @@
       (add-hook 'TeX-after-compilation-finished-functions
                 #'spacemacs//latex-refresh-output))
     :config
-    ;; otherwise `, p` preview commands doesn't work
-    (require 'preview)
-    ;; when `latex-view-with-pdf-tools' is non-nil, configure pdf-tools for
-
-    ;; viewing output pdf's
+    ;; Recent AUCTeX loads preview from LaTeX-mode itself.  Keep the
+    ;; fallback for versions that lack the setup autoload.
+    (unless (fboundp 'LaTeX-preview-setup)
+      (require 'preview))
     (spacemacs//latex-setup-pdf-tools)
 
     ;; Key bindings for plain TeX
@@ -242,7 +241,8 @@
       (concat prefix "v")    'reftex-view-crossref)))
 
 (defun latex/post-init-ggtags ()
-  (add-hook 'latex-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
+  (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
+    (add-hook hook #'spacemacs/ggtags-mode-enable)))
 
 (defun latex/init-spacemacs-latex ()
   ;; Each workflow has a separate autoload.  Opening a document should not
@@ -342,7 +342,7 @@
     :defer t
     :spacediminish (magic-latex-buffer " ✦" " mL")
     :init
-    (add-hook 'TeX-update-style-hook 'magic-latex-buffer)
+    (add-hook 'TeX-update-style-hook #'spacemacs//latex-enable-magic)
     (setq magic-latex-enable-block-highlight t
           magic-latex-enable-suscript t
           magic-latex-enable-pretty-symbols t
