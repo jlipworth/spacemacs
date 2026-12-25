@@ -115,6 +115,77 @@
       (should (equal buffer-file-name chapter))
       (should (= (line-number-at-pos) 1)))))
 
+(ert-deftest latex-review-duplicates-in-one-file-have-distinct-destinations ()
+  (latex-review-test--with-document
+    (with-temp-file chapter
+      (insert "\\section{One}\\label{duplicate}\n"
+              "% \\label{duplicate}\n"
+              "\\section{Two}\\label{duplicate}\n"
+              "\\begin{frame}[label=duplicate]{Three}\\end{frame}\n"))
+    (reftex-access-scan-info)
+    (dolist (jump '((2 . 3) (1 . 1) (3 . 4)))
+      (switch-to-buffer (get-file-buffer master))
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt table &rest _)
+                   (should (equal (sort (all-completions "" table) #'string<)
+                                  '("duplicate  chapter.tex  #1"
+                                    "duplicate  chapter.tex  #2"
+                                    "duplicate  chapter.tex  #3")))
+                   (format "duplicate  chapter.tex  #%d" (car jump)))))
+        (spacemacs/latex-review-references t))
+      (should (equal buffer-file-name chapter))
+      (should (= (line-number-at-pos) (cdr jump)))
+      (should (looking-at "duplicate[]}]")))))
+
+(ert-deftest latex-review-jump-uses-unsaved-source-without-opening-chapters ()
+  (latex-review-test--with-document
+    (goto-char (point-max))
+    (insert "\\begin{frame}{Energy}\n\\frametitle{Trends}\n"
+            "\\captionof{table}{Prices}\n\\todo{Check units}\n% FIXME sources\n"
+            "% \\caption{Disabled}\nPlain TODO text\n\\\\caption{Escaped}\n"
+            "\\begin{verbatim}\n\\caption{Example}\n\\end{verbatim}\n")
+    (cl-letf (((symbol-function 'reftex-do-parse)
+               (lambda (&rest _) (ert-fail "Unexpected indexing")))
+              ((symbol-function 'completing-read)
+               (lambda (_prompt table &rest _)
+                 (let ((names (all-completions "" table)))
+                   (should (= (length names) 5))
+                   (should-not (get-file-buffer chapter))
+                   (cl-find-if (lambda (s) (string-suffix-p "FIXME sources" s))
+                               names)))))
+      (spacemacs/latex-jump-to-item)
+      (should (looking-at "FIXME sources"))
+      (should (buffer-modified-p)))))
+
+(ert-deftest latex-review-jump-prefers-live-chapters-to-cached-captions ()
+  (latex-review-test--with-document
+    (with-temp-file chapter
+      (insert "\\begin{figure}\n\\caption{Chart}\\label{photo}\n\\end{figure}\n"
+              "\\begin{table}\n\\caption{Totals}\\label{stats}\n\\end{table}\n"))
+    (let ((reftex-keep-temporary-buffers nil)) (reftex-access-scan-info))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (_prompt table &rest _)
+                 (should-not (get-file-buffer chapter))
+                 (should (equal (sort (all-completions "" table) #'string<)
+                                '("chapter.tex  Figure  photo  Chart"
+                                  "chapter.tex  Table  stats  Totals")))
+                 "chapter.tex  Table  stats  Totals")))
+      (spacemacs/latex-jump-to-item))
+    (should (equal buffer-file-name chapter))
+    (should (= (line-number-at-pos) 5))
+    (goto-char (point-max))
+    (insert "% TODO verify totals\n")
+    (switch-to-buffer (get-file-buffer master))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (_prompt table &rest _)
+                 (let ((names (all-completions "" table)))
+                   (should (= (length names) 3))
+                   (should (member "chapter.tex:7:3  TODO verify totals" names))
+                   "chapter.tex:7:3  TODO verify totals"))))
+      (spacemacs/latex-jump-to-item))
+    (should (equal buffer-file-name chapter))
+    (should (looking-at "TODO verify totals"))))
+
 (ert-deftest latex-review-texlab-diagnostics-are-cached-and-document-local ()
   (with-temp-buffer
     (setq buffer-file-name "/main.tex")

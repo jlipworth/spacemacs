@@ -96,12 +96,115 @@ Use l for labels, c for context, F for file boundaries and q to quit."
                   items)))))
     (nreverse items)))
 
+(defun spacemacs//latex-visit-label (entry &optional occurrence)
+  "Visit RefTeX ENTRY, resolving OCCURRENCE only in the selected file."
+  (if (not occurrence)
+      (progn
+        (require 'reftex-ref)
+        (reftex-show-label-location entry t nil 'stay t)
+        (reftex-unhighlight 0))
+    ;; RefTeX's normal jump searches relative to point.  Numbered matches
+    ;; must start at the beginning, skipping commented-out definitions.
+    ;; RefTeX's jump regexp covers custom label macros (group 3).  Its
+    ;; indexing patterns also recognize Beamer's unbraced label= (group 1).
+    (let ((regexp (concat (format reftex-find-label-regexp-format
+                                  (regexp-quote (car entry)))
+                          "\\|" (mapconcat #'identity reftex-label-regexps "\\|")))
+          (target (find-file-noselect (nth 3 entry)))
+          (case-fold-search nil) position)
+      (with-current-buffer target
+        (save-excursion
+          (save-restriction
+            (widen)
+            (goto-char (point-min))
+            (while (and (> occurrence 0) (re-search-forward regexp nil t))
+              (let ((pos (or (match-beginning 3)
+                             (and (equal (match-string-no-properties 1) (car entry))
+                                  (match-beginning 1)))))
+                (when (and pos (not (reftex-in-comment)))
+                  (setq occurrence (1- occurrence) position pos)))))))
+      (unless (zerop occurrence)
+        (user-error "Cannot locate %s, rescan the RefTeX outline" (car entry)))
+      (xref-push-marker-stack)
+      (xref-pop-to-location
+       (xref-make (car entry) (xref-make-buffer-location target position))))))
+
+(defun spacemacs//latex-open-buffer-items (file)
+  "Return source lines and locations for markup in the open buffer FILE."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (let ((case-fold-search nil) (line 1) (last (point-min))
+            (parsed (point-min)) state items)
+        (while (re-search-forward
+                (rx (or (seq "\\" (or "caption" "captionof" "frame" "frametitle"
+                                      "todo" "missingfigure") word-end)
+                        "\\begin{frame}"
+                        (group word-start (or "TODO" "FIXME") word-end)))
+                nil t)
+          (let ((pos (match-beginning 0)) (note (match-beginning 1)))
+            ;; Carry syntax state forward to skip comments and verbatim text
+            ;; without asking syntax-ppss to find a restart point at each hit.
+            (save-excursion
+              (syntax-propertize pos)
+              (setq state (parse-partial-sexp parsed pos nil nil state)
+                    parsed pos))
+            (when (and (not (nth 3 state)) (not (nth 5 state))
+                       (if note (nth 4 state) (not (nth 4 state))))
+              ;; Count each line once, even in a long deck with many frames.
+              (setq line (+ line (count-lines last (line-beginning-position)))
+                    last (line-beginning-position))
+              (push (cons (format "%s:%d:%d  %s" file line (1+ (- pos last))
+                                  (buffer-substring-no-properties
+                                   pos (min (+ pos 96) (line-end-position))))
+                          (xref-make-buffer-location (current-buffer) pos))
+                    items))))
+        items))))
+
+;;;###autoload
+(defun spacemacs/latex-jump-to-item ()
+  "Jump to captions, Beamer frames and TODOs in open document buffers.
+An existing RefTeX index also supplies labeled figures and tables in
+closed chapters.  Only the selected destination is opened."
+  (interactive)
+  (unless buffer-file-name (user-error "Save the TeX file first"))
+  (let ((open (make-hash-table :test 'equal)) items)
+    (puthash buffer-file-name (current-buffer) open)
+    (when (reftex-scanning-info-available-p)
+      (dolist (entry (symbol-value reftex-docstruct-symbol))
+        (cond
+         ((eq (car entry) 'bof)
+          (when-let* ((buffer (get-file-buffer (cadr entry))))
+            (puthash (cadr entry) buffer open)))
+         ((and (stringp (car entry)) (member (nth 1 entry) '("f" "t"))
+               (not (nth 4 entry)) (not (gethash (nth 3 entry) open)))
+          (push (cons (format "%s  %s  %s  %s" (file-relative-name (nth 3 entry))
+                              (if (equal (nth 1 entry) "f") "Figure" "Table")
+                              (car entry) (nth 2 entry))
+                      entry)
+                items)))))
+    (maphash (lambda (file buffer)
+               (let ((name (file-relative-name file)))
+                 (with-current-buffer buffer
+                   (setq items (nconc (spacemacs//latex-open-buffer-items name)
+                                      items)))))
+             open)
+    (unless items (user-error "No items found in open files or the RefTeX index"))
+    (setq items (nreverse items))
+    (when-let* ((name (completing-read "Document item: " items nil t))
+                (target (cdr (assoc name items))))
+      (if (xref-buffer-location-p target)
+          (progn (xref-push-marker-stack)
+                 (xref-pop-to-location (xref-make name target)))
+        (reftex-ensure-compiled-variables)
+        (spacemacs//latex-visit-label target)))))
+
 (defun spacemacs//latex-review-duplicate-labels ()
   "Offer duplicate labels from the current RefTeX index, grouped by file."
   ;; `reftex-find-duplicate-labels' forces a rescan and walks the whole
   ;; index once per label.  Only format candidates for actual duplicates.
-  (let ((labels (make-hash-table :test 'equal))
-        (choices (make-hash-table :test 'equal)))
+  (let ((labels (make-hash-table :test 'equal)) choices)
     (dolist (entry (symbol-value reftex-docstruct-symbol))
       ;; RefTeX also indexes commented-out labels, flagged in field five.
       (when (and (stringp (car entry)) (not (nth 4 entry)))
@@ -109,15 +212,23 @@ Use l for labels, c for context, F for file boundaries and q to quit."
     (maphash
      (lambda (label entries)
        (when (cdr entries)
-         (dolist (entry entries)
-           (puthash (format "%s  %s" label (file-relative-name (nth 3 entry)))
-                    entry choices))))
+         (let ((files (make-hash-table :test 'equal)))
+           (dolist (entry entries)
+             (push entry (gethash (nth 3 entry) files)))
+           (maphash
+            (lambda (file matches)
+              (let ((title (format "%s  %s" label (file-relative-name file))))
+                (if (cdr matches)
+                    (dotimes (i (length matches))
+                      (push (list (format "%s  #%d" title (1+ i))
+                                  (car matches) (1+ i)) choices))
+                  (push (list title (car matches)) choices))))
+            files))))
      labels)
-    (if (> (hash-table-count choices) 0)
-        (let ((name (completing-read "Duplicate label: " choices nil t)))
-          (require 'reftex-ref)
-          (reftex-show-label-location (gethash name choices) t nil 'stay t)
-          (reftex-unhighlight 0))
+    (if choices
+        (when-let* ((name (completing-read "Duplicate label: " choices nil t))
+                    (choice (assoc name choices)))
+          (apply #'spacemacs//latex-visit-label (cdr choice)))
       (message "No duplicate labels in the RefTeX index"))))
 
 ;;;###autoload
