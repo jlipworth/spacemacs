@@ -21,26 +21,32 @@
 
 ;;; Code:
 
-(require 'reftex)
+(defvar reftex-cite-key-separator)
+(defvar reftex-cite-format)
+(defvar reftex-format-cite-function)
 
-(defun spacemacs//latex-cite-argument ()
-  "Return the opening delimiter of the citation argument at point."
+(defun spacemacs//latex-key-argument (open &optional references)
+  "Return the delimiter at OPEN for citations and, with REFERENCES, labels."
   ;; Work backwards so a detached or unfinished argument still counts.
-  (when-let* ((open (nth 1 (syntax-ppss))))
+  (when open
     (save-excursion
       (goto-char open)
       (forward-comment (- (point)))
       (while (and (memq (char-before) '(?\] ?\} ?\)))
                   (ignore-error scan-error (backward-sexp) t))
         (forward-comment (- (point))))
-      (let ((case-fold-search t))
-        (when (looking-back (rx "\\"
-                                (or (seq "cite" (* alpha))
-                                    (seq (* alpha) "cite" (? (or "s" "text" "texts")))
-                                    "bibentry")
-                                (? "*"))
-                            (line-beginning-position))
-          (char-after open))))))
+      (when (eq (char-before) ?*) (backward-char))
+      (let* ((end (point))
+             (name (progn (skip-chars-backward "[:alpha:]")
+                          (downcase (buffer-substring-no-properties (point) end)))))
+        (and (eq (char-before) ?\\)
+             (or (string-prefix-p "cite" name)
+                 (equal name "bibentry")
+                 (string-match-p (rx "cite" (? (or "s" "text" "texts")) string-end) name)
+                 (and references
+                      (member name '("label" "ref" "eqref" "autoref" "pageref"
+                                     "nameref" "cref" "vref"))))
+             (char-after open))))))
 
 (defun spacemacs//latex-format-cite-key (key _format)
   "Separate KEY from adjacent keys, ignoring whitespace and comments."
@@ -58,7 +64,8 @@
 (defun spacemacs/latex-insert-citation ()
   "Insert a RefTeX citation, or just the keys in an existing citation."
   (interactive "*")
-  (pcase (spacemacs//latex-cite-argument)
+  (require 'reftex)
+  (pcase (spacemacs//latex-key-argument (nth 1 (syntax-ppss)))
     (?\[ (user-error "Move point into the citation's key list"))
     (?\{
      (when (save-excursion

@@ -26,22 +26,10 @@
 
 (require 'flyspell)
 (require 'tex)
+(require 'spacemacs-latex-cite)
 
 ;; Flyspell binds (WORD START END) while calling its word predicate.
 (defvar flyspell-word)
-
-(defun spacemacs//latex-key-argument-p (open)
-  "Return non-nil if point is in a braced reference or citation key at OPEN."
-  (and open (eq (char-after open) ?{)
-       (let ((case-fold-search t))
-         (string-match-p
-          (rx string-start
-              (or "label" "ref" "eqref" "autoref" "pageref" "nameref" "cref" "vref"
-                  "nocite" "citep" "citet" "fullcite" "footfullcite"
-                  (seq (? (or "auto" "foot" "paren" "smart" "super" "text"))
-                       "cite" (? "s")))
-              (? "*") string-end)
-          (or (TeX-current-macro) "")))))
 
 (defun spacemacs//latex-prose-predicate (beg end previous)
   "Combine PREVIOUS with AUCTeX context for words between BEG and END."
@@ -55,7 +43,8 @@
              ;; optional notes, captions and footnotes can all contain prose.
              (unless (eq open last-open)
                (setq last-open open
-                     key (spacemacs//latex-key-argument-p open)))
+                     key (and open (eq (char-after open) ?{)
+                              (spacemacs//latex-key-argument open t))))
              (not key))
            (or (not (functionp previous)) (funcall previous))))))
 

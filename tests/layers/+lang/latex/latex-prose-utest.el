@@ -145,7 +145,8 @@ Include words outside the selection to exercise Flyspell's boundary cases."
             "\\begin{verbatim}\nprogram\n\\end{verbatim}\n"
             "\\begin{lstlisting}\nlisting\n\\end{lstlisting}\n"
             "\\begin{minted}{python}\nscript\n\\end{minted}\n"
-            "\\label{labelkey} \\cref{refkey} \\cite{simplekey} "
+            "\\label{labelkey} \\cref{refkey} \\cite{simplekey} \\bibentry{entrykey} "
+            "\\bibentry % comment\n {detachedkey} \\Citeauthor*{authorkey} "
             "\\textcite[prenote][postnote]{firstkey,secondkey} "
             "\\parencites{thirdkey}{fourthkey} "
             "\\caption{captionword} \\footnote{footnoteword}")
@@ -153,7 +154,7 @@ Include words outside the selection to exercise Flyspell's boundary cases."
       (call-interactively #'spacemacs/latex-check-prose))
     ;; AUCTeX considers the minted language argument outside its code body.
     (should (equal (latex-prose-test--marks)
-                   '("normal" "python" "prenote" "postnote"
+                   '("normal" "python" "comment" "prenote" "postnote"
                      "captionword" "footnoteword")))))
 
 (ert-deftest latex-prose-respects-selection-user-predicate-and-repeated-scans ()
