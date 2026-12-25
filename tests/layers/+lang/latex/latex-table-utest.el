@@ -139,6 +139,20 @@
         (should (equal (buffer-string) (string-replace "lll" (cadr case) original)))
         (should (= start (point)))))))
 
+(ert-deftest latex-table-revalidates-after-narrowing-and-same-length-edits ()
+  (latex-table-test--with-tsv "a\tb\nc\td"
+    (spacemacs/latex-edit-table 'next-cell)
+    (save-restriction
+      (narrow-to-region (point-min) (line-beginning-position 2))
+      (should-error (spacemacs/latex-edit-table 'delete-column) :type 'user-error))
+    (save-excursion
+      (forward-line)
+      (delete-char 1)
+      (insert "%"))
+    (let ((text (buffer-string)))
+      (should-error (spacemacs/latex-edit-table 'insert-column-right) :type 'user-error)
+      (should (equal text (buffer-string))))))
+
 (ert-deftest latex-table-edit-rows-and-undo ()
   (latex-table-test--with-tsv "\tβ\t"
     (let ((original (buffer-string)))
