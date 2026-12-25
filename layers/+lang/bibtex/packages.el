@@ -33,8 +33,10 @@
     (ebib :toggle bibtex-enable-ebib-support)))
 
 (defun bibtex/post-init-auctex ()
-  (spacemacs/set-leader-keys-for-major-mode 'latex-mode
-    "ic" 'org-ref-insert-link))
+  ;; The LaTeX layer assigns "ic" according to the active backend.
+  (unless (configuration-layer/layer-used-p 'latex)
+    (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+      "ic" 'org-ref-insert-link)))
 
 (defun bibtex/init-helm-bibtex ()
   (use-package helm-bibtex

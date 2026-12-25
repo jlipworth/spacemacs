@@ -97,8 +97,9 @@ In a Bib(La)TeX file, the following key bindings are added:
 | ~SPC m l i~               | Lookup and add book by ISBN                |
 | ~SPC m l p~               | Lookup and add paper by PMID               |
 
-In addition, =org-mode=, =latex-mode= and =markdown-mode= all have the following
-key binding added:
+The BibTeX layer also adds this key to =org-mode=, =markdown-mode= and
+=latex-mode=. When the LaTeX layer is active it owns citation insertion,
+using RefTeX on ~SPC m i C~ with LSP and ~SPC m i c~ otherwise.
 
 | Key binding | Description     |
 |-------------+-----------------|
