@@ -148,14 +148,25 @@ Include words outside the selection to exercise Flyspell's boundary cases."
             "\\label{labelkey} \\cref{refkey} \\cite{simplekey} \\bibentry{entrykey} "
             "\\bibentry % comment\n {detachedkey} \\Citeauthor*{authorkey} "
             "\\textcite[prenote][postnote]{firstkey,secondkey} "
-            "\\parencites{thirdkey}{fourthkey} "
+            "\\parencites{thirdkey}{fourthkey} \\footcitetext{footkey} "
+            "\\citetext{citationprose} \\citep[optionalnote]{lastkey} {ordinaryprose} "
             "\\caption{captionword} \\footnote{footnoteword}")
     (latex-prose-test--with-checker #'latex-prose-test--all-unknown
       (call-interactively #'spacemacs/latex-check-prose))
     ;; AUCTeX considers the minted language argument outside its code body.
     (should (equal (latex-prose-test--marks)
                    '("normal" "python" "comment" "prenote" "postnote"
+                     "citationprose" "optionalnote" "ordinaryprose"
                      "captionword" "footnoteword")))))
+
+(ert-deftest latex-prose-preserves-custom-tex-command-filters ()
+  (with-temp-buffer
+    (LaTeX-mode)
+    (let* ((custom (concat flyspell-tex-command-regexp "\\|aside"))
+           (flyspell-tex-command-regexp custom))
+      (latex-prose-test--with-checker
+          (lambda (&rest _) (should (equal flyspell-tex-command-regexp custom)))
+        (spacemacs/latex-check-prose (point-min) (point-max))))))
 
 (ert-deftest latex-prose-respects-selection-user-predicate-and-repeated-scans ()
   (with-temp-buffer

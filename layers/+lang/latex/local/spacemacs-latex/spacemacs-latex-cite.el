@@ -26,27 +26,36 @@
 (defvar reftex-format-cite-function)
 
 (defun spacemacs//latex-key-argument (open &optional references)
-  "Return the delimiter at OPEN for citations and, with REFERENCES, labels."
+  "Classify the citation argument at OPEN, including labels with REFERENCES.
+Return the delimiter for a key or note, `prose' for text RefTeX would
+mistake for keys, or nil outside a recognized command."
   ;; Work backwards so a detached or unfinished argument still counts.
   (when open
     (save-excursion
       (goto-char open)
-      (forward-comment (- (point)))
-      (while (and (memq (char-before) '(?\] ?\} ?\)))
-                  (ignore-error scan-error (backward-sexp) t))
-        (forward-comment (- (point))))
-      (when (eq (char-before) ?*) (backward-char))
-      (let* ((end (point))
-             (name (progn (skip-chars-backward "[:alpha:]")
-                          (downcase (buffer-substring-no-properties (point) end)))))
-        (and (eq (char-before) ?\\)
-             (or (string-prefix-p "cite" name)
-                 (equal name "bibentry")
-                 (string-match-p (rx "cite" (? (or "s" "text" "texts")) string-end) name)
-                 (and references
-                      (member name '("label" "ref" "eqref" "autoref" "pageref"
-                                     "nameref" "cref" "vref"))))
-             (char-after open))))))
+      (let (prior-group end name)
+        (forward-comment (- (point)))
+        (while (and (memq (char-before) '(?\] ?\} ?\)))
+                    (ignore-error scan-error (backward-sexp) t))
+          (when (eq (char-after) ?{) (setq prior-group t))
+          (forward-comment (- (point))))
+        (when (eq (char-before) ?*) (backward-char))
+        (setq end (point))
+        (skip-chars-backward "[:alpha:]")
+        (when (eq (char-before) ?\\)
+          (setq name (downcase (buffer-substring-no-properties (point) end)))
+          (cond
+           ((equal name "citetext") 'prose) ; natbib
+           ((and references (not prior-group)
+                 (member name '("label" "ref" "eqref" "autoref" "pageref"
+                                "nameref" "cref" "vref")))
+            (char-after open))
+           ((or (string-prefix-p "cite" name) (equal name "bibentry")
+                (string-match-p (rx "cite" (? "text") (? "s") string-end) name))
+            (if (or (not prior-group)
+                    (string-match-p (rx (or "cites" "citetexts" "volcite") string-end) name))
+                (char-after open)
+              'prose))))))))
 
 (defun spacemacs//latex-format-cite-key (key _format)
   "Separate KEY from adjacent keys, ignoring whitespace and comments."
@@ -65,18 +74,22 @@
   "Insert a RefTeX citation, or just the keys in an existing citation."
   (interactive "*")
   (require 'reftex)
-  (pcase (spacemacs//latex-key-argument (nth 1 (syntax-ppss)))
-    (?\[ (user-error "Move point into the citation's key list"))
-    (?\{
-     (when (save-excursion
-             (backward-char)
-             (looking-at-p (rx (= 2 (not (any "{}, \t\n\r"))))))
-       (user-error "Move point to the start or end of the citation key"))
-     ;; Let RefTeX handle selection, multiple entries and its citation cache.
-     (let ((reftex-format-cite-function #'spacemacs//latex-format-cite-key)
-           (reftex-cite-format "%l"))
-       (reftex-citation nil ?\C-m)))
-    (_ (reftex-citation))))
+  (let ((open (nth 1 (syntax-ppss))))
+    (pcase (spacemacs//latex-key-argument open)
+      (?\[ (user-error "Move point into the citation's key list"))
+      (?\{
+       (when (save-excursion
+               (backward-char)
+               (looking-at-p (rx (= 2 (not (any "{}, \t\n\r"))))))
+         (user-error "Move point to the start or end of the citation key"))
+       ;; Let RefTeX handle selection, multiple entries and its citation cache.
+       (let ((reftex-format-cite-function #'spacemacs//latex-format-cite-key)
+             (reftex-cite-format "%l"))
+         (reftex-citation nil ?\C-m)))
+      ('prose
+       ;; Keep RefTeX from reinterpreting the surrounding macro as a key list.
+       (save-restriction (narrow-to-region open (point-max)) (reftex-citation)))
+      (_ (reftex-citation)))))
 
 (provide 'spacemacs-latex-cite)
 ;;; spacemacs-latex-cite.el ends here
