@@ -21,6 +21,8 @@
 
 ;;; Code:
 
+(require 'spacemacs-latex-project)
+
 (defvar latex-formatter)
 (defvar lsp-latex-latex-formatter)
 (declare-function lsp-format-buffer "lsp-mode")
@@ -91,10 +93,7 @@ Use a file so a slow tool cannot block Emacs reading a large input pipe."
     (user-error "LaTeX formatting is already running"))
   (let* ((source (current-buffer))
          (tick (buffer-chars-modified-tick))
-         (coding-system-for-write 'utf-8-unix)
-         (input (make-temp-file "latex-format-" nil ".tex"
-                                (buffer-substring-no-properties
-                                 (point-min) (point-max))))
+         (input (spacemacs//latex-snapshot "latex-format-"))
          (output (generate-new-buffer " *latex-format*" t))
          (errors (generate-new-buffer " *latex-format-errors*" t))
          (discard-input (lambda () (ignore-errors (delete-file input))))

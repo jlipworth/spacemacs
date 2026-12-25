@@ -24,31 +24,10 @@
 
 ;;; Code:
 
-(require 'subr-x)
-
-(declare-function spacemacs//latex-master-file "spacemacs-latex-project" (&optional unresolved))
+(require 'spacemacs-latex-project)
 
 (defvar-local spacemacs--latex-count-process nil
   "TeXcount job owning this results buffer.")
-
-(defun spacemacs//latex-count-snapshot (file scope master)
-  "Write a private TeXcount input FILE for SCOPE or a literal MASTER.
-Sending a large region down a pipe can block Emacs until TeXcount reads it.
-Write directly from the buffer to avoid copying the text into a Lisp string."
-  (let ((coding-system-for-write (if master 'no-conversion 'utf-8-unix))
-        (write-region-annotate-functions nil)
-        (write-region-post-annotation-function nil)
-        (buffer-file-format nil))
-    (cond
-     (master (with-temp-buffer
-               (set-buffer-multibyte nil)
-               (insert-file-contents-literally master)
-               (write-region nil nil file nil 'silent)))
-     ((eq scope 'region)
-      (write-region (region-beginning) (region-end) file nil 'silent))
-     (t (save-restriction
-          (widen)
-          (write-region nil nil file nil 'silent))))))
 
 (defun spacemacs//latex-count-check (process deadline)
   "Stop runaway TeXcount PROCESS at DEADLINE or excessive memory use.
@@ -161,33 +140,31 @@ Repeat to replace a pending count or kill its results buffer to stop it."
            (name (and master (file-name-nondirectory master)))
            (input (and name (not (string-match-p "[][?*{}\"\\\\]" name))
                        (concat "./" name)))
-           (snapshot (unless input (make-temp-file "spacemacs-texcount-" nil ".tex")))
-           output process)
+           (snapshot (unless input
+                       (spacemacs//latex-snapshot "spacemacs-texcount-" (or master scope))))
+           process)
       (unwind-protect
-          (progn
-            (when snapshot
-              (spacemacs//latex-count-snapshot snapshot scope master))
-            (setq output (spacemacs//latex-count-buffer source scope)
-                  process (make-process
-                           :name "TeXcount" :buffer output :noquery t
-                           :connection-type 'pipe :coding 'utf-8-unix
-                           :command `(,texcount "-nc" ,@args ,(or input snapshot))
-                           :sentinel #'spacemacs//latex-count-finish))
-            (with-current-buffer output
-              (setq spacemacs--latex-count-process process)))
+          (setq process (make-process
+                         :name "TeXcount" :noquery t
+                         :buffer (spacemacs//latex-count-buffer source scope)
+                         :connection-type 'pipe :coding 'utf-8-unix
+                         :command `(,texcount "-nc" ,@args ,(or input snapshot))
+                         :sentinel #'spacemacs//latex-count-finish))
         (when (and snapshot (not process))
           (delete-file snapshot)))
-      (process-put process 'snapshot snapshot)
+      (with-current-buffer (process-buffer process)
+        (setq spacemacs--latex-count-process process))
       ;; Process sentinels need not run when Emacs exits.
       (when snapshot
         (let ((cleanup (lambda () (ignore-errors (delete-file snapshot)))))
+          (process-put process 'snapshot snapshot)
           (process-put process 'cleanup cleanup)
           (add-hook 'kill-emacs-hook cleanup)))
       (process-put process 'scope scope)
       (process-put process 'timeout
                    (run-at-time 1 1 #'spacemacs//latex-count-check
                                 process (+ (float-time) 60)))
-      (display-buffer output)
+      (display-buffer (process-buffer process))
       process)))
 
 (provide 'spacemacs-latex-count)

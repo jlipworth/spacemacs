@@ -98,13 +98,24 @@
        printf 'diagnostic' >&2
        printf 'café: '
        /bin/cat \"$2\""
+    (insert " π")
     (narrow-to-region 1 5)
-    (latex-format-test--wait (spacemacs/latex-format-buffer))
+    (let ((write-region-annotate-functions
+           (list (lambda (&rest _) (ert-fail "Ran source annotations")))))
+      (latex-format-test--wait (spacemacs/latex-format-buffer)))
     (should (buffer-narrowed-p))
     (widen)
-    (should (equal (buffer-string) "café: original"))
+    (should (equal (buffer-string) "café: original π"))
     (undo-only 1)
-    (should (equal (buffer-string) "original"))))
+    (should (equal (buffer-string) "original π"))))
+
+(ert-deftest latex-format-removes-private-input-on-write-error ()
+  (latex-format-test--with-tool "exit 0"
+    (cl-letf (((symbol-function 'write-region)
+               (lambda (&rest _) (signal 'file-error '("Write failed")))))
+      (should-error (spacemacs/latex-format-buffer) :type 'file-error))
+    (should-not (directory-files default-directory nil "^latex-format-"))
+    (should-not spacemacs--latex-format-process)))
 
 (ert-deftest latex-format-latexindent-keeps-logs-out-of-project ()
   (latex-format-test--with-tool
