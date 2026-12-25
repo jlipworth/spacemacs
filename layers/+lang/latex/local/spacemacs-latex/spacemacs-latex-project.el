@@ -53,6 +53,28 @@ stop before processing a shared chapter as a standalone document."
     (let ((TeX-master TeX-master))
       (expand-file-name (TeX-master-file t)))))
 
+(defun spacemacs//latex-snapshot (prefix &optional source)
+  "Write a private .tex file with PREFIX and return its name for cleanup.
+Copy the full buffer, the active region for SOURCE `region', or a literal
+file for a filename.  Avoid a full-buffer string or a blocking process pipe."
+  (let ((file (make-temp-file prefix nil ".tex"))
+        (coding-system-for-write (if (stringp source) 'no-conversion 'utf-8-unix))
+        (write-region-annotate-functions nil)
+        (write-region-post-annotation-function nil)
+        (buffer-file-format nil))
+    (condition-case err
+        (prog1 file
+          (cond
+           ((stringp source)
+            (with-temp-buffer
+              (set-buffer-multibyte nil)
+              (insert-file-contents-literally source)
+              (write-region nil nil file nil 'silent)))
+           ((eq source 'region)
+            (write-region (region-beginning) (region-end) file nil 'silent))
+           (t (save-restriction (widen) (write-region nil nil file nil 'silent)))))
+      ((error quit) (delete-file file) (signal (car err) (cdr err))))))
+
 (defun spacemacs//latex-project-hints ()
   "Return (ROOTS . PROGRAMS) from the first 4096 characters of the header."
   (save-match-data
