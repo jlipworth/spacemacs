@@ -242,6 +242,8 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
+  (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
   (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
   (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
   (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
@@ -261,6 +263,12 @@
       "if" #'spacemacs/latex-insert-figure
       "iF" #'spacemacs/latex-figure-drop-mode
       "Pp" #'spacemacs/latex-check-prose
+      "Po" #'spacemacs/latex-toggle-outline
+      "Pr" #'spacemacs/latex-review-references
+      "Pl" #'reftex-goto-label
+      "Pb" #'reftex-create-bibtex-file
+      "Pu" #'reftex-parse-one
+      "PU" #'reftex-parse-all
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
