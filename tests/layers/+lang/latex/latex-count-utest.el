@@ -144,6 +144,23 @@
           (should (string-prefix-p "1 word in text" (latex-count-test--output job)))
           (should (buffer-modified-p)))))))
 
+(ert-deftest latex-count-removes-private-input-on-exit-or-mode-change ()
+  (skip-unless (file-executable-p "/bin/sh"))
+  (latex-count-test--with-paper
+    (let ((tool (expand-file-name "texcount" dir))
+          (exec-path (cons dir exec-path))
+          (kill-emacs-hook nil))
+      (with-temp-file tool (insert "#!/bin/sh\nread -r line\n"))
+      (set-file-modes tool #o700)
+      (let* ((job (spacemacs/latex-count-words 'file))
+             (snapshot (process-get job 'snapshot)))
+        (should (file-exists-p snapshot))
+        (run-hooks 'kill-emacs-hook)
+        (should-not (file-exists-p snapshot))
+        (with-current-buffer (process-buffer job) (fundamental-mode))
+        (should-not (process-live-p job))
+        (should-not kill-emacs-hook)))))
+
 (ert-deftest latex-count-replaces-only-its-pending-job-and-keeps-stderr ()
   (skip-unless (file-executable-p "/bin/sh"))
   (latex-count-test--with-paper

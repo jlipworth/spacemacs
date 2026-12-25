@@ -161,6 +161,19 @@
     (should-not spacemacs--latex-format-process)
     (should (equal (buffer-string) "original"))))
 
+(ert-deftest latex-format-removes-private-input-on-exit-or-mode-change ()
+  (latex-format-test--with-tool "read -r line"
+    (let* ((kill-emacs-hook nil)
+           (process (spacemacs/latex-format-buffer))
+           (input (car (last (process-command process)))))
+      (should (file-exists-p input))
+      (run-hooks 'kill-emacs-hook)
+      (should-not (file-exists-p input))
+      (fundamental-mode)
+      (latex-format-test--wait process)
+      (should-not (process-live-p process))
+      (should-not kill-emacs-hook))))
+
 (ert-deftest latex-format-killing-buffer-stops-formatter ()
   (latex-format-test--with-tool "read -r line"
     ;; `with-temp-buffer' inhibits kill-buffer-hook.

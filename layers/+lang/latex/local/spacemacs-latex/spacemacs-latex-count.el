@@ -77,6 +77,7 @@ resident set size in KiB when this platform reports it."
       (special-mode)
       (buffer-disable-undo)
       (add-hook 'kill-buffer-hook #'spacemacs//latex-count-cancel nil t)
+      (add-hook 'change-major-mode-hook #'spacemacs//latex-count-cancel nil t)
       (setq default-directory directory)
       (let ((inhibit-read-only t))
         (erase-buffer)
@@ -109,8 +110,9 @@ resident set size in KiB when this platform reports it."
   (unless (process-live-p process)
     (when-let ((timer (process-get process 'timeout)))
       (cancel-timer timer))
-    (when-let ((snapshot (process-get process 'snapshot)))
-      (ignore-errors (delete-file snapshot)))
+    (when-let ((cleanup (process-get process 'cleanup)))
+      (remove-hook 'kill-emacs-hook cleanup)
+      (funcall cleanup))
     (when (buffer-live-p (process-buffer process))
       (with-current-buffer (process-buffer process)
         (when (eq process spacemacs--latex-count-process)
@@ -176,6 +178,11 @@ Repeat to replace a pending count or kill its results buffer to stop it."
         (when (and snapshot (not process))
           (delete-file snapshot)))
       (process-put process 'snapshot snapshot)
+      ;; Process sentinels need not run when Emacs exits.
+      (when snapshot
+        (let ((cleanup (lambda () (ignore-errors (delete-file snapshot)))))
+          (process-put process 'cleanup cleanup)
+          (add-hook 'kill-emacs-hook cleanup)))
       (process-put process 'scope scope)
       (process-put process 'timeout
                    (run-at-time 1 1 #'spacemacs//latex-count-check
