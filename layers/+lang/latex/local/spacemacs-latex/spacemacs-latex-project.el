@@ -93,22 +93,18 @@ file for a filename.  Avoid a full-buffer string or a blocking process pipe."
           ;; A non-comment line ends the header, even in verbatim examples.
           (while (and (re-search-forward
                        (concat "^[ \t]*\\(?:%+[ \t]*!TeX[ \t]+"
-                               "\\(root\\|\\(?:TS-\\)?program\\)[ \t]*="
-                               "\\(.*\\)$\\|[^% \t\n]\\)")
+                               "\\(?:\\(root\\)\\|\\(?:TS-\\)?program\\)[ \t]*=[ \t]*"
+                               "\\(.*\\)\\|[^% \t\n]\\)")
                        limit t)
-                       (match-beginning 1)
+                       (match-beginning 2)
                        ;; A directive split by the size limit is incomplete.
                        (eolp))
             ;; Trimming with a trailing whitespace regexp can backtrack
             ;; quadratically on a long run of spaces inside a filename.
-            (let* ((key (downcase (match-string-no-properties 1)))
-                   (start (save-excursion
-                            (goto-char (match-beginning 2))
-                            (skip-chars-forward " \t")
-                            (point)))
+            (let* ((start (match-beginning 2))
                    (end (save-excursion (skip-chars-backward " \t" start) (point)))
                    (value (buffer-substring-no-properties start end)))
-              (if (equal key "root")
+              (if (match-beginning 1)
                   (push value roots)
                 (push (downcase value) programs))))
           (cons (delete-dups (nreverse roots)) (delete-dups (nreverse programs))))))))
