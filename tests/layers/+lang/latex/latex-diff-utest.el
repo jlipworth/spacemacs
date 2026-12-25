@@ -156,6 +156,33 @@
       (should-error (spacemacs/latex-diff-revisions "HEAD^" "HEAD" t) :type 'user-error)
       (should asked))))
 
+(ert-deftest latex-diff-failed-pdf-setup-keeps-one-copy-of-the-markup ()
+  (skip-unless (or (executable-find "latexdiff") (executable-find "latexdiff-so")))
+  (latex-diff-test--with-git
+    (dolist (word '("before" "after"))
+      (with-temp-file master
+        (insert "\\documentclass{article}\n\\begin{document}\nCafé " word ".\n\\end{document}\n"))
+      (run-git "add" ".")
+      (run-git "commit" "-qm" word))
+    (let ((find (symbol-function 'executable-find))
+          (temp (symbol-function 'make-temp-file)))
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t))
+                ((symbol-function 'executable-find)
+                 (lambda (name &rest args)
+                   (if (equal name "pdflatex") git (apply find name args))))
+                ((symbol-function 'make-temp-file)
+                 (lambda (prefix &rest args)
+                   (if (string-suffix-p "/review-" prefix)
+                       (error "Cannot create PDF directory")
+                     (apply temp prefix args)))))
+        (setq result (spacemacs/latex-diff-revisions "HEAD^" "HEAD" t))
+        (latex-diff-test--wait result)))
+    (with-current-buffer result
+      (should (string-match-p "failed" header-line-format))
+      (should (search-forward "Cannot create PDF directory" nil t))
+      (should (= 1 (count-matches (regexp-quote "\\DIFadd{after"))))
+      (should (search-forward "Café" nil t)))))
+
 (ert-deftest latex-diff-saves-exact-pdf-bytes-without-overwrite ()
   (let* ((dir (make-temp-file "latex pdf " t))
          (pdf (expand-file-name "input.pdf" dir))

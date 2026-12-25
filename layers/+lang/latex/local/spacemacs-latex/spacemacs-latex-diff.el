@@ -88,6 +88,47 @@ Return its path, leaving point at the next blob header."
     ;; In a modal editing state, w can be a word motion.
     (local-set-key (kbd "C-c C-w") (local-key-binding "w"))))
 
+(defun spacemacs//latex-diff-render (markup engine directory run done)
+  "Render MARKUP with ENGINE under DIRECTORY.
+Use the comparison's process runner RUN and pass the PDF path to DONE."
+  (let* ((out (make-temp-file (expand-file-name "review-" directory) t))
+         (name (file-name-nondirectory out))
+         (coding-system-for-write 'no-conversion)
+         (write-region-annotate-functions nil)
+         (process-environment
+          (append (list "openin_any=p" "openout_any=p" "TEXMFOUTPUT=." "TEXINPUTS"
+                        (concat "TEXMFHOME=" out) (concat "TEXMFVAR=" out)
+                        (concat "TEXMFCONFIG=" out)) process-environment)))
+    (write-region markup nil (expand-file-name "review.tex" out) nil 'silent nil 'excl)
+    (funcall run
+             (list engine "-no-shell-escape" "-no-parse-first-line" "-no-mktex=tex"
+                   "-no-mktex=tfm" "-no-mktex=pk" "-halt-on-error"
+                   "-interaction=nonstopmode" "-file-line-error"
+                   (concat "-output-directory=" name) (concat name "/review.tex"))
+             (lambda () (funcall done (expand-file-name "review.pdf" out)))
+             nil directory)))
+
+(defun spacemacs//latex-diff-report (work log markup failure)
+  "Show WORK and LOG in the result buffer, preserving MARKUP on PDF FAILURE."
+  (let ((inhibit-read-only t)
+        (warnings (> (buffer-size log) 0)))
+    (setq header-line-format
+          (if failure "LaTeX comparison failed"
+            (concat "LaTeX comparison complete"
+                    (when warnings ", see *Messages* for warnings")
+                    (when markup " — w or C-c C-w saves PDF"))))
+    (if failure
+        (progn
+          (insert failure "\n")
+          (insert-buffer-substring log)
+          (when markup (insert-buffer-substring work) (insert "\n")))
+      (when warnings (message "latexdiff: %s" (with-current-buffer log (buffer-string)))))
+    (when (or markup (not failure))
+      (insert (decode-coding-string (or markup (with-current-buffer work (buffer-string)))
+                                    'utf-8-unix)))
+    (goto-char (point-min))
+    (set-buffer-modified-p nil)))
+
 ;;;###autoload
 (defun spacemacs/latex-diff-revisions (old new &optional pdf)
   "Compare Git commits OLD and NEW in a read-only latexdiff buffer.
@@ -136,28 +177,7 @@ result buffer cancels the comparison or discards an unsaved PDF."
              (unwind-protect
                  (with-current-buffer result
                    (remove-hook 'kill-buffer-hook #'cleanup t)
-                   (let ((inhibit-read-only t)
-                         (warnings (with-current-buffer log (buffer-string))))
-                     (setq header-line-format
-                           (cond (failure "LaTeX comparison failed")
-                                 ((not (equal warnings ""))
-                                  "LaTeX comparison complete, see *Messages* for warnings")
-                                 (t "LaTeX comparison complete")))
-                     (if failure
-                         (progn
-                           (insert failure "\n" warnings)
-                           (when markup
-                             (insert (with-current-buffer work (buffer-string)) "\n")))
-                       (when pdf
-                         (setq header-line-format
-                               (concat header-line-format " — w or C-c C-w saves PDF")))
-                       (unless (equal warnings "") (message "latexdiff: %s" warnings)))
-                     (when (or markup (not failure))
-                       (insert (decode-coding-string
-                                (or markup (with-current-buffer work (buffer-string)))
-                                'utf-8-unix)))
-                     (goto-char (point-min))
-                     (set-buffer-modified-p nil)))
+                   (spacemacs//latex-diff-report work log markup failure))
                (cleanup)))
            (resume (next)
              (condition-case err
@@ -173,28 +193,26 @@ result buffer cancels the comparison or discards an unsaved PDF."
                                           (lambda () (step files action done))))
                (funcall done)))
            (run (command next &optional input directory)
-             (with-current-buffer work
-               (erase-buffer)
-               (let ((default-directory (file-name-as-directory (or directory stage)))
-                     (process-environment (cons "GIT_NO_LAZY_FETCH=1" process-environment)))
-                 (setq active
-                       (make-process
-                        :name "latex-diff" :noquery t :connection-type 'pipe
-                        :coding 'binary :buffer work :stderr log :command command
-                        :sentinel
-                        (lambda (process _)
-                          (when (and (eq process active)
-                                     (memq (process-status process) '(exit signal)))
-                            (if (and (eq (process-status process) 'exit)
-                                     (zerop (process-exit-status process)))
-                                (resume next)
-                              (finish (format "%s failed (%s)" (car command)
-                                              (process-exit-status process)))))))))
-               (when-let* ((stderr (get-buffer-process log)))
-                 (set-process-sentinel stderr #'ignore))
-               (when input
-                 (process-send-string active input)
-                 (process-send-eof active))))
+             (erase-buffer)
+             (let ((default-directory (file-name-as-directory (or directory stage)))
+                   (process-environment (cons "GIT_NO_LAZY_FETCH=1" process-environment)))
+               (setq active
+                     (make-process
+                      :name "latex-diff" :noquery t :connection-type 'pipe
+                      :coding 'binary :buffer work :stderr log :command command
+                      :sentinel
+                      (lambda (process _)
+                        (when (and (eq process active) (not (process-live-p process)))
+                          (if (and (eq (process-status process) 'exit)
+                                   (zerop (process-exit-status process)))
+                              (resume next)
+                            (finish (format "%s failed (%s)" (car command)
+                                            (process-exit-status process)))))))))
+             (when-let* ((stderr (get-buffer-process log)))
+               (set-process-sentinel stderr #'ignore))
+             (when input
+               (process-send-string active input)
+               (process-send-eof active)))
            (snapshot (revision side next)
              (run (list git "-C" source "ls-tree" "-rz" "--" (concat revision "^{commit}"))
                   (lambda ()
@@ -212,26 +230,14 @@ result buffer cancels the comparison or discards an unsaved PDF."
                            (concat (mapconcat #'car files "\n") "\n"))))))
            (complete () (step created #'delete-file #'finish))
            (render ()
-             (let* ((directory (expand-file-name "new" stage))
-                    (out (make-temp-file (expand-file-name "review-" directory) t))
-                    (name (file-name-nondirectory out))
-                    (coding-system-for-write 'no-conversion)
-                    (write-region-annotate-functions nil)
-                    (process-environment
-                     (append '("openin_any=p" "openout_any=p" "TEXMFOUTPUT=." "TEXINPUTS")
-                             (list (concat "TEXMFHOME=" out) (concat "TEXMFVAR=" out)
-                                   (concat "TEXMFCONFIG=" out)) process-environment)))
-               (setq markup (buffer-string))
-               (write-region markup nil (expand-file-name "review.tex" out) nil 'silent nil 'excl)
-               (run (list engine "-no-shell-escape" "-no-parse-first-line" "-no-mktex=tex"
-                          "-no-mktex=tfm" "-no-mktex=pk" "-halt-on-error"
-                          "-interaction=nonstopmode" "-file-line-error"
-                          (concat "-output-directory=" name) (concat name "/review.tex"))
-                    (lambda ()
-                      (with-current-buffer result
-                        (spacemacs//latex-diff-attach-pdf (expand-file-name "review.pdf" out)))
-                      (complete))
-                    nil directory)))
+             ;; From here on WORK contains only compiler diagnostics.
+             (setq markup (buffer-string))
+             (erase-buffer)
+             (spacemacs//latex-diff-render
+              markup engine (expand-file-name "new" stage) #'run
+              (lambda (file)
+                (with-current-buffer result (spacemacs//latex-diff-attach-pdf file))
+                (complete))))
            (compare ()
              (run (append (list diff "--flatten" "--encoding=utf8")
                           (when pdf '("--type=CFONT"))
@@ -244,9 +250,7 @@ result buffer cancels the comparison or discards an unsaved PDF."
           (setq header-line-format "Comparing LaTeX revisions…")
           (add-hook 'kill-buffer-hook #'cleanup nil t)
           (add-hook 'kill-emacs-hook #'cleanup))
-        (condition-case err
-            (snapshot old "old" (lambda () (snapshot new "new" #'compare)))
-          (error (finish (error-message-string err))))
+        (resume (lambda () (snapshot old "old" (lambda () (snapshot new "new" #'compare)))))
         (display-buffer result)
         result))))
 
