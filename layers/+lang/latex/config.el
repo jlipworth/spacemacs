@@ -59,6 +59,12 @@ Prefer AUCTeX's built-in LaTeXMk command when available.")
 Explicit file and directory locals take precedence.  Only known engine
 names and readable relative TeX filenames are accepted.")
 
+(defvar latex-formatter 'auto
+  "Formatter for `spacemacs/latex-format-buffer'.
+Use `lsp', `tex-fmt', `latexindent' or nil to disable formatting.
+The default `auto' honors a configured TexLab formatter and otherwise
+tries tex-fmt, then latexindent.  Formatting is always explicit.")
+
 (defvar latex-build-engine (if (and (or (configuration-layer/layer-used-p 'chinese)
                                         (configuration-layer/layer-used-p 'japanese))
                                     (executable-find "xetex"))
