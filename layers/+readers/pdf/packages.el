@@ -43,6 +43,10 @@
     (spacemacs//pdf-tools-setup-transient-state)
     (pdf-loader-install)
     :config
+    (add-hook 'pdf-view-mode-hook
+              (lambda ()
+                (add-hook 'after-revert-hook
+                          #'spacemacs//pdf-clamp-pages-after-revert nil t)))
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "ma" "annotations")
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "mf" "fit")
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "ms" "slice/search")
@@ -174,4 +178,8 @@ or when resizing windows using the window transient state."
     :after pdf-tools
     :defer t
     :init
-    (add-hook 'pdf-view-mode-hook 'pdf-view-restore-mode)))
+    (add-hook 'pdf-view-mode-hook 'pdf-view-restore-mode)
+    :config
+    (advice-add 'pdf-view-restore-get-page :around #'spacemacs//pdf-restore-get-page)
+    (add-hook 'pdf-view-restore-mode-hook #'spacemacs//pdf-restore-setup)
+    (add-hook 'kill-emacs-hook #'spacemacs//pdf-restore-flush-all)))

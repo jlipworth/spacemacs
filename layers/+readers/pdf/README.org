@@ -102,9 +102,13 @@ Tips:
 - You'll probably want to use =pdf-view-set-slice-from-bounding-box= (bound to
   ~SPC m s b~) This command trims the blank parts of the
   lateral margins, making the useful portion larger.
-- The layer uses the package [[https://github.com/007kevin/pdf-view-restore][pdf-view-restore]] to store and restore last-visited
+- The layer uses [[https://github.com/007kevin/pdf-view-restore][pdf-view-restore]] to remember the last visited page. While you
+  turn pages, Emacs keeps the latest position in memory. It saves the position
+  after one second of idle time, when you close the buffer or disable the mode,
+  and on normal exit. If a rebuilt PDF has fewer pages, windows past the end
+  move to the new last page. Reopening a PDF ignores an invalid saved page.
 
-pages. By default the information is stored in the directory of the viewed
+By default the information is stored in the directory of the viewed
 document (so it can get lost if you use e.g. [[https://calibre-ebook.com/][Calibre]] / [[https://github.com/chenyanming/calibredb.el][calibredb.el]] for your
 document management). If you would like the information to get stored in a
 different location then [[https://github.com/chenyanming/calibredb.el][set the variable]] =pdf-view-restore-filename= to the path

@@ -114,3 +114,79 @@ full hint text will not show up!"
     ("n" pdf-view-midnight-minor-mode)
     ;; Other
     ("q" nil :exit t)))
+
+(defvar-local spacemacs--pdf-restore-position nil
+  "Pending (FILE . PAGE) for the last window that changed pages.")
+
+(defvar-local spacemacs--pdf-restore-timer nil
+  "One-shot idle timer for saving the current PDF position.")
+
+(defun spacemacs//pdf-clamp-pages-after-revert ()
+  "Keep each window on a valid page before pdf-tools redisplays a rebuilt PDF."
+  ;; Update only stale entries.  image-mode-window-put would also overwrite
+  ;; the default entry, even if its page was still valid.
+  (let ((positions (mapcar (lambda (props) (assq 'page (cdr props)))
+                           image-mode-winprops-alist))
+        last)
+    (dolist (position (cons spacemacs--pdf-restore-position positions))
+      ;; Avoid contacting epdfinfo when every window is on the first page.
+      (when (and (integerp (cdr position)) (> (cdr position) 1))
+        ;; An encrypted document may still need to be unlocked by pdf-tools.
+        (unless last (setq last (ignore-errors (pdf-cache-number-of-pages))))
+        (when (and (integerp last) (> last 0) (> (cdr position) last))
+          (setcdr position last))))))
+
+(defun spacemacs//pdf-restore-get-page (get-page)
+  "Use the pending page or a valid page from GET-PAGE for file-backed PDFs."
+  (if (and pdf-view-restore-mode (derived-mode-p 'pdf-view-mode))
+      (when buffer-file-name
+        (let ((page (if (equal buffer-file-name (car spacemacs--pdf-restore-position))
+                        (cdr spacemacs--pdf-restore-position)
+                      (funcall get-page))))
+          (and (integerp page) (<= 1 page (pdf-cache-number-of-pages)) page)))
+    (funcall get-page)))
+
+(defun spacemacs//pdf-restore-flush (&optional buffer)
+  "Save the pending position in BUFFER, defaulting to the current buffer."
+  (setq buffer (or buffer (current-buffer)))
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (when spacemacs--pdf-restore-timer
+        (cancel-timer spacemacs--pdf-restore-timer)
+        (let ((position spacemacs--pdf-restore-position))
+          (setq spacemacs--pdf-restore-timer nil
+                spacemacs--pdf-restore-position nil)
+          (when (equal (car position) buffer-file-name)
+            (with-demoted-errors "Could not save PDF position (%S)"
+              (pdf-view-restore-set-page (cdr position)))))))))
+
+(defun spacemacs//pdf-restore-record ()
+  "Remember the page now, while the window that changed pages is selected."
+  (when buffer-file-name
+    (setq spacemacs--pdf-restore-position
+          (cons buffer-file-name (pdf-view-current-page)))
+    (unless spacemacs--pdf-restore-timer
+      (setq spacemacs--pdf-restore-timer
+            (run-with-idle-timer 1 nil #'spacemacs//pdf-restore-flush
+                                 (current-buffer))))))
+
+(defun spacemacs//pdf-restore-setup ()
+  "Replace the package's synchronous page writes and flush on teardown."
+  ;; The package also leaves its buffer-local hook installed on disable.
+  (remove-hook 'pdf-view-after-change-page-hook #'pdf-view-restore-save t)
+  (if pdf-view-restore-mode
+      (add-hook 'pdf-view-after-change-page-hook
+                #'spacemacs//pdf-restore-record nil t)
+    (remove-hook 'pdf-view-after-change-page-hook #'spacemacs//pdf-restore-record t)
+    (spacemacs//pdf-restore-flush))
+  (dolist (hook '(kill-buffer-hook change-major-mode-hook
+                  after-set-visited-file-name-hook))
+    (if pdf-view-restore-mode
+        (add-hook hook #'spacemacs//pdf-restore-flush nil t)
+      (remove-hook hook #'spacemacs//pdf-restore-flush t))))
+
+(defun spacemacs//pdf-restore-flush-all ()
+  "Persist pending PDF positions during normal Emacs shutdown."
+  (dolist (buffer (buffer-list))
+    (when (buffer-local-value 'spacemacs--pdf-restore-position buffer)
+      (spacemacs//pdf-restore-flush buffer))))
