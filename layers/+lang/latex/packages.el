@@ -255,6 +255,7 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-stage-submission "spacemacs-latex-submit" nil t)
   (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
   (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
   (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
@@ -284,6 +285,7 @@
       "Pu" #'reftex-parse-one
       "PU" #'reftex-parse-all
       "is" #'spacemacs/latex-insert-symbol
+      "Ps" #'spacemacs/latex-stage-submission
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
