@@ -25,17 +25,12 @@
 ;;; Code:
 
 (require 'subr-x)
+(require 'tex)
 
 (declare-function spacemacs//latex-master-file "spacemacs-latex-project" (&optional unresolved))
-(declare-function TeX-command-expand "ext:tex" (command &optional list))
-(declare-function TeX-process-buffer "ext:tex" (name))
-(declare-function TeX-process-environment "ext:tex" ())
-(declare-function TeX-kill-job "ext:tex" ())
 (declare-function lsp-workspaces "ext:lsp-mode" ())
 (declare-function lsp-can-execute-command? "ext:lsp-mode" (command-name))
 (declare-function lsp-latex-cancel-build "ext:lsp-latex" ())
-(defvar TeX-engine)
-(defvar TeX-output-dir)
 
 (defvar spacemacs--latex-builds nil
   "Alist of master file truenames and their live latexmk watchers.")
@@ -56,8 +51,7 @@
    ((eq TeX-engine 'xetex) '("-xelatex"))
    ((not (memq TeX-engine '(default luatex)))
     (user-error "Unsupported continuous build engine: %s" TeX-engine))
-   ((or (and (boundp 'TeX-PDF-mode) (not TeX-PDF-mode))
-        (bound-and-true-p TeX-PDF-from-DVI))
+   ((or (not TeX-PDF-mode) (bound-and-true-p TeX-PDF-from-DVI))
     (let ((flags (TeX-command-expand "%(latexmk-out)")))
       (when (equal flags "%(latexmk-out)")
         (user-error "Update AUCTeX for continuous DVI builds"))
@@ -105,9 +99,8 @@
             (and (bound-and-true-p lsp-mode)
                  (bound-and-true-p lsp-latex-build-on-save)))
     (user-error "Disable the existing automatic build before starting latexmk"))
-  (when (and (fboundp 'TeX-process-buffer)
-             (let ((buf (TeX-process-buffer (file-name-sans-extension master))))
-               (and buf (get-buffer-process buf))))
+  (when-let* ((buf (TeX-process-buffer (file-name-sans-extension master)))
+              ((get-buffer-process buf)))
     (user-error "Finish the AUCTeX job before starting a continuous build"))
   (let* ((owner (current-buffer))
          (default-directory (file-name-directory master))
