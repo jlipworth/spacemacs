@@ -24,8 +24,6 @@
 (defconst latex-packages
   '(
     auctex
-    (auctex-latexmk :location (recipe :fetcher github :repo "smile13241324/auctex-latexmk")
-                    :toggle (string= "LatexMk" latex-build-command))
     company
     math-symbol-lists
     (company-math :requires company math-symbol-lists)
@@ -60,8 +58,7 @@
   (use-package tex
     :defer t
     :init
-    (setq TeX-command-default latex-build-command
-          TeX-engine latex-build-engine
+    (setq TeX-engine latex-build-engine
           TeX-auto-save t
           TeX-parse-self t
           LaTeX-syntactic-comments t
@@ -189,16 +186,6 @@
     (spacemacs/declare-prefix-for-mode 'latex-mode "mi" "insert")
     (spacemacs/declare-prefix-for-mode 'latex-mode "mp" "preview")
     (spacemacs/declare-prefix-for-mode 'latex-mode "mf" "fill")))
-
-(defun latex/pre-init-auctex-latexmk ()
-  (spacemacs|use-package-add-hook tex
-    :post-config
-    (auctex-latexmk-setup)))
-
-(defun latex/init-auctex-latexmk ()
-  (use-package auctex-latexmk
-    :defer t
-    :init (setq auctex-latexmk-inherit-TeX-PDF-mode t)))
 
 (defun latex/post-init-evil-matchit ()
   (add-hook 'LaTeX-mode-hook 'evil-matchit-mode))

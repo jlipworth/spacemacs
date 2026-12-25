@@ -50,8 +50,9 @@ horizontally, consider lowering the value of `split-width-threshold'.")
 Possible values are `lsp' and `company-auctex'.
 If `nil' then 'company-auctex` is the default backend unless `lsp' layer is used")
 
-(defvar latex-build-command (if (executable-find "latexmk") "LatexMk" "LaTeX")
-  "The default command to use with `SPC m b'")
+(defvar latex-build-command (if (executable-find "latexmk") "LaTeXMk" "LaTeX")
+  "Name in `TeX-command-list' to run with `latex/build'.
+Prefer AUCTeX's built-in LaTeXMk command when available.")
 
 (defvar latex-build-engine (if (and (or (configuration-layer/layer-used-p 'chinese)
                                         (configuration-layer/layer-used-p 'japanese))

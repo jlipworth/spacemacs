@@ -77,20 +77,25 @@ to binding its text objects into the global Evil maps if not."
                   '(nil . ((inhibit-same-window . t))))))
       (spacemacs-buffer/warning "Latex Layer: latex-view-with-pdf-tools is non-nil but pdf layer is not installed, this setting will have no effect."))))
 
-(defun latex/build ()
-  (interactive)
-  (let ((TeX-save-query nil))
-    (TeX-save-document (TeX-master-file)))
-  (TeX-command latex-build-command 'TeX-master-file -1))
-;; (setq build-proc (TeX-command latex-build-command 'TeX-master-file -1))
-;; ;; Sometimes, TeX-command returns nil causing an error in set-process-sentinel
-;; (when build-proc
-;;   (set-process-sentinel build-proc 'latex//build-sentinel))))
+(defun spacemacs//latex-build-command ()
+  "Resolve `latex-build-command' against AUCTeX's case-sensitive command list.
+Honor custom commands, including the old adapter's spelling.  AUCTeX
+before 14.0.5 has no native LaTeXMk command."
+  (cond
+   ((assoc latex-build-command TeX-command-list) latex-build-command)
+   ((member latex-build-command '("LatexMk" "LaTeXMk"))
+    (cond ((assoc "LaTeXMk" TeX-command-list) "LaTeXMk")
+          ((assoc "LatexMk" TeX-command-list) "LatexMk")
+          (t "LaTeX")))
+   (t (user-error "Unknown AUCTeX command: %s" latex-build-command))))
 
-(defun latex//build-sentinel (process event)
-  (if (string= event "finished\n")
-      (TeX-view)
-    (message "Errors! Check with C-`")))
+(defun latex/build ()
+  "Save the document and build its master with AUCTeX."
+  (interactive)
+  (let ((command (spacemacs//latex-build-command))
+        (TeX-save-query nil))
+    (TeX-save-document (TeX-master-file))
+    (TeX-command command #'TeX-master-file -1)))
 
 (defun latex//autofill ()
   "Check whether the pointer is currently inside one of the
