@@ -39,6 +39,25 @@
       (should-error (spacemacs/latex-insert-symbol) :type 'user-error)
       (should (equal "x" (buffer-string))))))
 
+(ert-deftest latex-math-tab-navigates-at-narrowed-buffer-boundaries ()
+  (skip-unless (require 'cdlatex nil t))
+  (dolist (case '(("{}" 1 2) ("a]" 1 2) ("ab)" 2 3) ("}" 0 1)
+                  ("a\n" 0 1) (" " 0 1) ("abc  " 3 5)))
+    (with-temp-buffer
+      (LaTeX-mode)
+      (insert "prefix" (car case) "suffix")
+      (narrow-to-region 7 (- (point-max) 6))
+      (goto-char (+ (point-min) (nth 1 case)))
+      (spacemacs/latex-math-tab)
+      (should (equal (buffer-string) (car case)))
+      (should (= (- (point) (point-min)) (nth 2 case))))))
+
+(ert-deftest latex-math-tab-propagates-unrelated-errors ()
+  (with-temp-buffer
+    (cl-letf (((symbol-function 'cdlatex-tab)
+               (lambda () (signal 'search-failed '("command")))))
+      (should-error (spacemacs/latex-math-tab) :type 'search-failed))))
+
 (ert-deftest latex-math-cdlatex-commands-work-without-minor-mode ()
   (skip-unless (require 'cdlatex nil t))
   (with-temp-buffer
@@ -48,12 +67,12 @@
           (prefix (key-binding (kbd "`"))))
       (insert "$fr$")
       (backward-char)
-      (call-interactively 'cdlatex-tab)
+      (call-interactively 'spacemacs/latex-math-tab)
       (cl-letf (((symbol-function 'sit-for) #'ignore))
         (let ((unread-command-events '(?a ?~)))
           (call-interactively 'cdlatex-math-symbol)
           (call-interactively 'cdlatex-math-modify)))
-      (call-interactively 'cdlatex-tab)
+      (call-interactively 'spacemacs/latex-math-tab)
       (insert "b")
       (should (equal (buffer-string) "$\\frac{\\tilde{\\alpha}}{b}$"))
       (should-not (bound-and-true-p cdlatex-mode))
