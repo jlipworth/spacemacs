@@ -77,6 +77,22 @@ to binding its text objects into the global Evil maps if not."
                   '(nil . ((inhibit-same-window . t))))))
       (spacemacs-buffer/warning "Latex Layer: latex-view-with-pdf-tools is non-nil but pdf layer is not installed, this setting will have no effect."))))
 
+(defun spacemacs//latex-refresh-output (file)
+  "Refresh FILE only when the compiler produced usable output.
+AUCTeX can run the finished hook even when latexmk exits unsuccessfully.
+In the sentinel, the exited process has already disappeared from
+`get-buffer-process' but is still in `compilation-in-progress'."
+  (let ((job (seq-find (lambda (process)
+                         (and (processp process)
+                              (eq (process-buffer process) (current-buffer))))
+                       (bound-and-true-p compilation-in-progress))))
+    (if (and (or (null job)
+                 (and (eq (process-status job) 'exit)
+                      (zerop (process-exit-status job))))
+             (file-readable-p file))
+        (TeX-revert-document-buffer file)
+      (message "LaTeX build failed or output missing. Preview may be stale: %s" file))))
+
 (defun spacemacs//latex-build-command ()
   "Resolve `latex-build-command' against AUCTeX's case-sensitive command list.
 Honor custom commands, including the old adapter's spelling.  AUCTeX
