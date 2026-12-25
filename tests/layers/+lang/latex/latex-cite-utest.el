@@ -24,10 +24,9 @@
 
 (ert-deftest latex-cite-respects-reftex-format-outside-key-list ()
   (let ((reftex-cite-format "\\autocite{%l}"))
-    (should (equal (latex-cite-test--insert "\\emph{see |}")
-                   "\\emph{see \\autocite{alpha}}"))
-    (should (equal (latex-cite-test--insert "\\cite{a} |")
-                   "\\cite{a} \\autocite{alpha}"))))
+    (dolist (sample '("\\emph{see |}" "\\cite{a} |" "\\citetext{see |}" "\\cite{a} {see |}"))
+      (should (equal (latex-cite-test--insert sample)
+                     (string-replace "|" "\\autocite{alpha}" sample))))))
 
 (ert-deftest latex-cite-inserts-bare-keys-without-duplicate-commas ()
   (let ((case-fold-search nil)
@@ -44,6 +43,8 @@
                       ("\\parencite [see] {|}" . "\\parencite [see] {alpha}")
                       ("\\parencite [see] {|" . "\\parencite [see] {alpha")
                       ("\\parencites{a}[p. 3]{|}" . "\\parencites{a}[p. 3]{alpha}")
+                      ("\\footcitetexts{a}{|}" . "\\footcitetexts{a}{alpha}")
+                      ("\\volcite{1}{|}" . "\\volcite{1}{alpha}")
                       ("\\bibentry{|}" . "\\bibentry{alpha}")))
       (should (equal (latex-cite-test--insert (car sample)) (cdr sample))))))
 

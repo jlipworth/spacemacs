@@ -44,7 +44,7 @@
              (unless (eq open last-open)
                (setq last-open open
                      key (and open (eq (char-after open) ?{)
-                              (spacemacs//latex-key-argument open t))))
+                              (eq (spacemacs//latex-key-argument open t) ?{))))
              (not key))
            (or (not (functionp previous)) (funcall previous))))))
 
@@ -62,7 +62,14 @@ Use the configured local spell checker without turning on Flyspell mode."
   (unless (executable-find ispell-program-name)
     (user-error "Cannot find %s.  Install Aspell or Hunspell, or set ispell-program-name"
                 ispell-program-name))
-  (let ((flyspell-generic-check-word-predicate
+  ;; Leave key detection to the predicate.  Flyspell's broad cite rule also
+  ;; suppresses natbib's \citetext prose and optional citation notes.
+  (let ((flyspell-tex-command-regexp
+         (if (equal flyspell-tex-command-regexp
+                    (custom--standard-value 'flyspell-tex-command-regexp))
+             (string-replace "cite[a-z*]*\\|" "" flyspell-tex-command-regexp)
+           flyspell-tex-command-regexp))
+        (flyspell-generic-check-word-predicate
          (spacemacs//latex-prose-predicate
           beg end flyspell-generic-check-word-predicate)))
     ;; The small-region path leaves stale marks on words now skipped.
