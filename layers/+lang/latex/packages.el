@@ -192,9 +192,10 @@
     :commands (cdlatex-tab cdlatex-math-symbol cdlatex-math-modify cdlatex-command-help)
     :init
     ;; Leave TAB, the math prefix and completion/snippet maps intact.
+    (autoload 'spacemacs/latex-math-tab "spacemacs-latex-math" nil t)
     (with-eval-after-load 'latex
       (spacemacs/set-leader-keys-for-major-mode 'latex-mode
-        "i TAB" #'cdlatex-tab
+        "i TAB" #'spacemacs/latex-math-tab
         "im"    #'cdlatex-math-symbol
         "iM"    #'cdlatex-math-modify
         "i?"    #'cdlatex-command-help))))

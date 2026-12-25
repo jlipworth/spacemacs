@@ -19,6 +19,34 @@
 (require 'cl-lib)
 (require 'latex)
 
+(declare-function cdlatex-tab "ext:cdlatex" ())
+
+;;;###autoload
+(defun spacemacs/latex-math-tab ()
+  "Expand a CDLaTeX abbreviation or advance to its next field.
+Handle edge-of-buffer navigation errors in CDLaTeX 4.18e.  Leave
+ordinary TAB and any other uses of CDLaTeX alone."
+  (interactive)
+  (let ((start (point))
+        (tick (buffer-chars-modified-tick)))
+    (condition-case err
+        (cdlatex-tab)
+      ((beginning-of-buffer args-out-of-range search-failed)
+       (cond
+        ((/= tick (buffer-chars-modified-tick)) (signal (car err) (cdr err)))
+        ;; Lookbehind for a one-character subscript at a closing bracket.
+        ((and (eq (car err) 'beginning-of-buffer) (bobp)
+              (< (- start (point-min)) 3) (memq (char-after start) '(?\} ?\] ?\))))
+         (goto-char (1+ start)))
+        ;; Lookbehind for a double backslash at the first line ending.
+        ((and (eq (car err) 'args-out-of-range) (eq (nth 1 err) (current-buffer))
+              (equal (cddr err) (list (- (point) 2) (point)))
+              (< (- (point) (point-min)) 2) (eolp)) nil)
+        ((and (equal err '(search-failed "[^ ]"))
+              (save-excursion (skip-chars-forward " ") (eobp)))
+         (goto-char (point-max)))
+        (t (signal (car err) (cdr err))))))))
+
 (defvar math-symbol-list-basic)
 (defvar math-symbol-list-packages)
 (defvar spacemacs--latex-math-symbol-cache nil)
