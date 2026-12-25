@@ -1,0 +1,28 @@
+{
+  "id": "company-reftex-citation-whitespace",
+  "kind": "pr",
+  "targetRepo": "TheBB/company-reftex",
+  "targetBase": "master",
+  "title": "Preserve whitespace when completing citation keys",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [
+    "company-reftex-perf-improvements"
+  ],
+  "source": {
+    "repo": "jlipworth/company-reftex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Preserve whitespace when completing citation keys"
+    ],
+    "shas": [
+      "1046574"
+    ],
+    "localPath": "~/Projects/company-reftex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Preserve spaces and newlines after commas and opening braces. The patch also applies cleanly to the head of the earlier performance series. Run test/company-reftex-test.el."
+}

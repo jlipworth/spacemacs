@@ -1,0 +1,26 @@
+{
+  "id": "cdlatex-tab-buffer-boundaries",
+  "kind": "pr",
+  "targetRepo": "cdominik/cdlatex",
+  "targetBase": "master",
+  "title": "Keep cdlatex-tab within the accessible buffer",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/cdlatex",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Keep cdlatex-tab within the accessible buffer"
+    ],
+    "shas": [
+      "e2b8311"
+    ],
+    "localPath": "~/Projects/cdlatex",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Covers narrowed buffers, short first lines, trailing spaces and script simplification. Run tests/cdlatex-tests.el."
+}

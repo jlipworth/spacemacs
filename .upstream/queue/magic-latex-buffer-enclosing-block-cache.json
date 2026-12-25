@@ -1,0 +1,28 @@
+{
+  "id": "magic-latex-buffer-enclosing-block-cache",
+  "kind": "pr",
+  "targetRepo": "zk-phi/magic-latex-buffer",
+  "targetBase": "master",
+  "title": "Reuse unchanged enclosing block endpoints during redisplay",
+  "status": "needs-work",
+  "priority": "P2",
+  "dependsOn": [
+    "magic-latex-buffer-skip-blocks-and-auctex"
+  ],
+  "source": {
+    "repo": "jlipworth/magic-latex-buffer",
+    "branch": "origin/spacemacs-pin",
+    "subjects": [
+      "Reuse unchanged enclosing block endpoints during redisplay"
+    ],
+    "shas": [
+      "f07bb00"
+    ],
+    "localPath": "~/Projects/magic-latex-buffer",
+    "baseRef": "upstream/master"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#58",
+  "notes": "Hold for owner review. Do not submit without an explicit go-ahead. Requires the iterative scanner. Recheck edits, syntax, face-only changes and narrowing with make test. Unchanged redisplay in a long declaration took 4.1 ms instead of 13.3 ms in 255 samples per version. Edited text still triggers a full scan."
+}
