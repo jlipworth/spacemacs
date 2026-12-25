@@ -24,6 +24,7 @@
 (defconst latex-packages
   '(
     auctex
+    (cdlatex :toggle latex-enable-cdlatex)
     company
     math-symbol-lists
     (company-math :requires company math-symbol-lists)
@@ -185,6 +186,18 @@
     (spacemacs/declare-prefix-for-mode 'latex-mode "mp" "preview")
     (spacemacs/declare-prefix-for-mode 'latex-mode "mf" "fill")))
 
+(defun latex/init-cdlatex ()
+  (use-package cdlatex
+    :commands (cdlatex-tab cdlatex-math-symbol cdlatex-math-modify cdlatex-command-help)
+    :init
+    ;; Leave TAB, the math prefix and completion/snippet maps intact.
+    (with-eval-after-load 'latex
+      (spacemacs/set-leader-keys-for-major-mode 'latex-mode
+        "i TAB" #'cdlatex-tab
+        "im"    #'cdlatex-math-symbol
+        "iM"    #'cdlatex-math-modify
+        "i?"    #'cdlatex-command-help))))
+
 (defun latex/post-init-evil-matchit ()
   (add-hook 'LaTeX-mode-hook 'evil-matchit-mode))
 
@@ -242,6 +255,7 @@
   (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
   (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
+  (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
   (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
   (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
   (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
@@ -269,6 +283,7 @@
       "Pb" #'reftex-create-bibtex-file
       "Pu" #'reftex-parse-one
       "PU" #'reftex-parse-all
+      "is" #'spacemacs/latex-insert-symbol
       "w"  #'spacemacs/latex-count-words
       (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer
       "Pi" #'spacemacs/latex-project-info
