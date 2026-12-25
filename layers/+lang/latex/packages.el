@@ -134,12 +134,10 @@
         (spacemacs/set-leader-keys-for-major-mode mode
           "a"   'TeX-command-run-all                         ;; C-c C-a
           "b"   'latex/build))
-      (when dotspacemacs-major-mode-emacs-leader-key
-        (spacemacs/set-leader-keys-for-major-mode mode
-          dotspacemacs-major-mode-emacs-leader-key 'TeX-command-master))
-      (when dotspacemacs-major-mode-leader-key
-        (spacemacs/set-leader-keys-for-major-mode mode
-          dotspacemacs-major-mode-leader-key 'TeX-command-master))
+      (dolist (leader (list dotspacemacs-major-mode-emacs-leader-key
+                            dotspacemacs-major-mode-leader-key))
+        (when leader
+          (spacemacs/set-leader-keys-for-major-mode mode leader 'TeX-command-master)))
       (when latex-enable-folding
         (spacemacs/set-leader-keys-for-major-mode mode
           ;; the following commands are mostly not autoloaded, but that's fine
@@ -181,7 +179,6 @@
       "ps"  'preview-section
       "pS"  'preview-clearout-section
       "xB"  'latex/font-medium
-      "xr"  'latex/font-clear
       "xfa" 'latex/font-calligraphic
       "xfn" 'latex/font-normal
       "xfu" 'latex/font-upright)
@@ -205,10 +202,8 @@
 (defun latex/init-cdlatex ()
   ;; Expanding use-package :commands loads help-mode even when the
   ;; optional package is disabled.  Install only these explicit autoloads.
-  (autoload 'cdlatex-tab "cdlatex" nil t)
-  (autoload 'cdlatex-math-symbol "cdlatex" nil t)
-  (autoload 'cdlatex-math-modify "cdlatex" nil t)
-  (autoload 'cdlatex-command-help "cdlatex" nil t)
+  (dolist (command '(cdlatex-tab cdlatex-math-symbol cdlatex-math-modify cdlatex-command-help))
+    (autoload command "cdlatex" nil t))
   (autoload 'spacemacs/latex-math-tab "spacemacs-latex-math" nil t)
   ;; Leave TAB, the math prefix and completion/snippet maps intact.
   (with-eval-after-load 'latex
@@ -267,44 +262,46 @@
   (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
     (add-hook hook #'spacemacs/ggtags-mode-enable)))
 
+(defconst latex--local-commands
+  '(("Bk" spacemacs/latex-stop-build "spacemacs-latex-build")
+    ("Bw" spacemacs/latex-toggle-continuous-build "spacemacs-latex-build")
+    ("Pd" spacemacs/latex-diff-revisions "spacemacs-latex-diff")
+    ("Pi" spacemacs/latex-project-info "spacemacs-latex-project")
+    ("Pj" spacemacs/latex-jump-to-item "spacemacs-latex-review")
+    ("Pm" spacemacs/latex-select-master "spacemacs-latex-project")
+    ("Po" spacemacs/latex-toggle-outline "spacemacs-latex-review")
+    ("Pp" spacemacs/latex-check-prose "spacemacs-latex-prose")
+    ("Pr" spacemacs/latex-review-references "spacemacs-latex-review")
+    ("Ps" spacemacs/latex-stage-submission "spacemacs-latex-submit")
+    ("ic" spacemacs/latex-insert-citation "spacemacs-latex-cite" "iC")
+    ("if" spacemacs/latex-insert-figure "spacemacs-latex-figure")
+    ("iF" spacemacs/latex-figure-drop-mode "spacemacs-latex-figure")
+    ("is" spacemacs/latex-insert-symbol "spacemacs-latex-math")
+    ("it" spacemacs/latex-insert-template "spacemacs-latex-template")
+    ("iT" spacemacs/latex-paste-table "spacemacs-latex-table")
+    ("pa" spacemacs/latex-toggle-auto-preview "spacemacs-latex-preview")
+    ("t" spacemacs/latex-edit-table "spacemacs-latex-table")
+    ("w" spacemacs/latex-count-words "spacemacs-latex-count")
+    ("=" spacemacs/latex-format-buffer "spacemacs-latex-format" "=="))
+  "Local LaTeX commands as (KEY COMMAND LIBRARY [LSP-KEY]).")
+
 (defun latex/init-spacemacs-latex ()
-  ;; Each workflow has a separate autoload.  Opening a document should not
-  ;; load a formatter, scan the project, or start a background process.
+  ;; Keep commands available before the first document opens.
+  (dolist (entry latex--local-commands)
+    (autoload (cadr entry) (nth 2 entry) nil t))
   (autoload 'spacemacs//latex-master-file "spacemacs-latex-project")
-  (autoload 'spacemacs/latex-project-info "spacemacs-latex-project" nil t)
-  (autoload 'spacemacs/latex-select-master "spacemacs-latex-project" nil t)
+  (autoload 'spacemacs/latex-cancel-texlab-build "spacemacs-latex-build" nil t)
   (when latex-enable-project-hints
     (autoload 'spacemacs//latex-apply-project-hints "spacemacs-latex-project")
     (dolist (hook '(LaTeX-mode-local-vars-hook latex-mode-local-vars-hook))
       (add-hook hook #'spacemacs//latex-apply-project-hints)))
-  (autoload 'spacemacs/latex-cancel-texlab-build "spacemacs-latex-build" nil t)
-  (autoload 'spacemacs/latex-stop-build "spacemacs-latex-build" nil t)
-  (autoload 'spacemacs/latex-toggle-continuous-build "spacemacs-latex-build" nil t)
-  (autoload 'spacemacs/latex-insert-citation "spacemacs-latex-cite" nil t)
-  (autoload 'spacemacs/latex-count-words "spacemacs-latex-count" nil t)
-  (autoload 'spacemacs/latex-diff-revisions "spacemacs-latex-diff" nil t)
-  (autoload 'spacemacs/latex-figure-drop-mode "spacemacs-latex-figure" nil t)
-  (autoload 'spacemacs/latex-insert-figure "spacemacs-latex-figure" nil t)
-  (autoload 'spacemacs/latex-format-buffer "spacemacs-latex-format" nil t)
-  (autoload 'spacemacs/latex-insert-symbol "spacemacs-latex-math" nil t)
-  (autoload 'spacemacs/latex-toggle-auto-preview "spacemacs-latex-preview" nil t)
-  (autoload 'spacemacs/latex-check-prose "spacemacs-latex-prose" nil t)
-  (autoload 'spacemacs/latex-jump-to-item "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-review-references "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-toggle-outline "spacemacs-latex-review" nil t)
-  (autoload 'spacemacs/latex-stage-submission "spacemacs-latex-submit" nil t)
-  (autoload 'spacemacs/latex-edit-table "spacemacs-latex-table" nil t)
-  (autoload 'spacemacs/latex-paste-table "spacemacs-latex-table" nil t)
-  (autoload 'spacemacs/latex-insert-template "spacemacs-latex-template" nil t)
   (with-eval-after-load 'latex
-    ;; Keep the LSP format prefix.  Its buffer command can silently do
-    ;; nothing with TexLab's default LaTeX formatter.
-    (when (eq latex-backend 'lsp)
-      (define-key LaTeX-mode-map [remap lsp-format-buffer]
-                  #'spacemacs/latex-format-buffer))
     (spacemacs/declare-prefix-for-mode 'latex-mode "mP" "project")
     (spacemacs/declare-prefix-for-mode 'latex-mode "mB" "build")
     (when (eq latex-backend 'lsp)
+      ;; TexLab's default formatter can silently return no edits.
+      (define-key LaTeX-mode-map [remap lsp-format-buffer]
+                  #'spacemacs/latex-format-buffer)
       (with-eval-after-load 'lsp-latex
         (spacemacs/declare-prefix-for-mode 'latex-mode "mL" "TexLab")
         (spacemacs/set-leader-keys-for-major-mode 'latex-mode
@@ -313,40 +310,23 @@
           "Lg" #'lsp-latex-show-dependency-graph
           "Lk" #'spacemacs/latex-cancel-texlab-build
           "Lv" #'lsp-latex-forward-search)))
-    (spacemacs/set-leader-keys-for-major-mode 'latex-mode
-      "Ba" #'TeX-command-run-all
-      "Bb" #'latex/build
-      "Bc" #'TeX-clean
-      "Be" #'TeX-error-overview
-      "Bk" #'spacemacs/latex-stop-build
-      "Bl" #'TeX-recenter-output-buffer
-      "Bm" #'TeX-command-master
-      "Br" #'TeX-command-run-all-region
-      "Bs" #'LaTeX-command-run-all-section
-      "Bv" #'TeX-view
-      "Bw" #'spacemacs/latex-toggle-continuous-build
-      "Pb" #'reftex-create-bibtex-file
-      "Pd" #'spacemacs/latex-diff-revisions
-      "Pi" #'spacemacs/latex-project-info
-      "Pj" #'spacemacs/latex-jump-to-item
-      "Pl" #'reftex-goto-label
-      "Pm" #'spacemacs/latex-select-master
-      "Po" #'spacemacs/latex-toggle-outline
-      "Pp" #'spacemacs/latex-check-prose
-      "Pr" #'spacemacs/latex-review-references
-      "Ps" #'spacemacs/latex-stage-submission
-      "Pu" #'reftex-parse-one
-      "PU" #'reftex-parse-all
-      (if (eq latex-backend 'lsp) "iC" "ic") #'spacemacs/latex-insert-citation
-      "if" #'spacemacs/latex-insert-figure
-      "iF" #'spacemacs/latex-figure-drop-mode
-      "is" #'spacemacs/latex-insert-symbol
-      "it" #'spacemacs/latex-insert-template
-      "iT" #'spacemacs/latex-paste-table
-      "pa" #'spacemacs/latex-toggle-auto-preview
-      "t"  #'spacemacs/latex-edit-table
-      "w"  #'spacemacs/latex-count-words
-      (if (eq latex-backend 'lsp) "==" "=") #'spacemacs/latex-format-buffer)))
+    (apply #'spacemacs/set-leader-keys-for-major-mode 'latex-mode
+           "Ba" #'TeX-command-run-all
+           "Bb" #'latex/build
+           "Bc" #'TeX-clean
+           "Be" #'TeX-error-overview
+           "Bl" #'TeX-recenter-output-buffer
+           "Bm" #'TeX-command-master
+           "Br" #'TeX-command-run-all-region
+           "Bs" #'LaTeX-command-run-all-section
+           "Bv" #'TeX-view
+           "Pb" #'reftex-create-bibtex-file
+           "Pl" #'reftex-goto-label
+           "Pu" #'reftex-parse-one
+           "PU" #'reftex-parse-all
+           (cl-loop for (key command _ lsp-key) in latex--local-commands
+                    collect (if (and lsp-key (eq latex-backend 'lsp)) lsp-key key)
+                    collect command))))
 
 (defun latex/post-init-smartparens ()
   (add-hook 'LaTeX-mode-hook #'spacemacs//activate-smartparens))

@@ -8,6 +8,11 @@
   (load (expand-file-name "layers/+lang/bibtex/packages.el" bench-root) nil t))
 (bench-setup)
 
+;; M-x must find local commands before the first LaTeX file is opened.
+(dolist (entry latex--local-commands)
+  (let ((command (cadr entry)))
+    (cl-assert (and (commandp command) (autoloadp (symbol-function command))))))
+
 (defun bench-key (key expected)
   (let ((actual (key-binding (kbd (concat "SPC m " key)))))
     (unless (and (eq actual expected) (commandp actual))
@@ -55,7 +60,7 @@
                 ("i f" spacemacs/latex-insert-figure) ("i t" spacemacs/latex-insert-template)
                 ("i F" spacemacs/latex-figure-drop-mode) ("i i" LaTeX-insert-item)
                 ("q e" evil-tex-toggle-env) ("p p" preview-at-point)
-                ("t" spacemacs/latex-edit-table)))
+                ("t" spacemacs/latex-edit-table) ("x r" latex/font-clear)))
   (apply #'bench-key pair))
 (if (eq latex-backend 'lsp)
     (progn
