@@ -137,6 +137,22 @@
       (should (= (line-number-at-pos) (cdr jump)))
       (should (looking-at "duplicate[]}]")))))
 
+(ert-deftest latex-review-groups-occurrences-by-both-label-and-file ()
+  (let ((reftex-docstruct-symbol (make-symbol "document"))
+        (default-directory temporary-file-directory)
+        (one (expand-file-name "one.tex" temporary-file-directory))
+        (two (expand-file-name "two.tex" temporary-file-directory)))
+    (set reftex-docstruct-symbol
+         `(("x" "s" "" ,one) ("y" "s" "" ,one) ("x" "s" "" ,two)
+           ("x" "s" "" ,one) ("y" "s" "" ,two) ("y" "s" "" ,two t)))
+    (let ((completing-read-function
+           (lambda (_ table &rest _)
+             (should (equal (sort (all-completions "" table) #'string<)
+                            '("x  one.tex  #1" "x  one.tex  #2" "x  two.tex"
+                              "y  one.tex" "y  two.tex")))
+             "")))
+      (spacemacs//latex-review-duplicate-labels))))
+
 (ert-deftest latex-review-jump-uses-unsaved-source-without-opening-chapters ()
   (latex-review-test--with-document
     (goto-char (point-max))
