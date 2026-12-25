@@ -136,34 +136,56 @@ before 14.0.5 has no native LaTeXMk command."
         (message "Continuous latexmk is watching this document for changes")
       (TeX-command command #'TeX-master-file -1))))
 
+(defvar LaTeX-current-environment)
+
+(defun latex//autofill-environment ()
+  "Return the innermost complete environment, nil, or `no-fill'.
+Stop at the first excluded environment, including enclosing ones."
+  (cond
+   ((null latex-nofill-env) nil)
+   ((member "document" latex-nofill-env) 'no-fill)
+   (t
+    (save-excursion
+      (let ((env-re (concat TeX-grop (LaTeX-environment-name-regexp) TeX-grcl))
+            (line (line-beginning-position))
+            (first t) inner env)
+        (while (and (not (eq inner 'no-fill))
+                    (not (equal env "document"))
+                    (LaTeX-backward-up-environment 1))
+          (save-excursion
+            (setq env (when (re-search-forward env-re nil t)
+                        (match-string-no-properties 1)))
+            (when (and first (<= (point) line))
+              (setq inner env))
+            (setq first nil)
+            (when (member env latex-nofill-env)
+              (setq inner 'no-fill))))
+        inner)))))
+
 (defun latex//autofill ()
-  "Check whether the pointer is currently inside one of the
-environments described in `latex-nofill-env' and if so, inhibits
-the automatic filling of the current paragraph."
+  "Fill overflowing lines outside `latex-nofill-env' environments."
   (let ((justify (current-justification))
         (fc (current-fill-column)))
     (unless (or (not justify)
                 (null fc)
                 (and (eq justify 'left)
                      (<= (current-column) fc)))
-      (let ((do-auto-fill t)
-            (done nil))
-        (save-excursion
-          (let ((env-re (concat TeX-grop (LaTeX-environment-name-regexp) TeX-grcl)))
-            (while (and do-auto-fill (not done)
-                        (LaTeX-backward-up-environment 1))
-              (let ((env (save-excursion
-                           (when (re-search-forward env-re nil t)
-                             (match-string-no-properties 1)))))
-                (when (member env latex-nofill-env)
-                  (setq do-auto-fill nil))
-                (when (string= env "document")
-                  (setq done t))))))
-        (unless (or (not do-auto-fill) done)
-          (when (member "document" latex-nofill-env)
-            (setq do-auto-fill nil)))
-        (when do-auto-fill
-          (do-auto-fill))))))
+      (let ((env (latex//autofill-environment)))
+        (unless (eq env 'no-fill)
+          ;; AUCTeX consults this binding in `LaTeX-indent-calculate'.
+          ;; Reuse the scan only if breaking the line cannot change the
+          ;; enclosing environment or move the break into a comment.
+          (let ((LaTeX-current-environment
+                 (or (bound-and-true-p LaTeX-current-environment)
+                     (and env (memq major-mode '(LaTeX-mode latex-mode))
+                          (not fill-prefix)
+                          (equal TeX-esc "\\") (equal comment-start "%")
+                          (save-excursion
+                            (beginning-of-line)
+                            (unless (re-search-forward "%\\|\\\\\\(?:begin\\|end\\)"
+                                                       (line-end-position) t)
+                              env))))))
+            (do-auto-fill)))))))
 
 (defun latex/auto-fill-mode (&optional arg)
   "Toggle auto-fill-mode using the custom auto-fill function."
