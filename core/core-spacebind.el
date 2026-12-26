@@ -29,9 +29,9 @@ Otherwise binding happens at the next event loop.")
 
 ;;;; Binding stacks
 (defvar spacebind--bs-minor-mode-replacements '()
-  "Binding stack for `spacemacs/add-key-based-replacements-for-minor-mode'.")
+  "Binding stack for `spacemacs/declare-prefix-for-minor-mode' key labels.")
 (defvar spacebind--bs-major-mode-replacements '()
-  "Binding stack for `which-key-add-major-mode-key-based-replacements'.")
+  "Binding stack for `spacemacs/declare-prefix-for-mode' key labels.")
 (defvar spacebind--bs-declare-prefix '()
   "Binding stack for `spacemacs/declare-prefix'.")
 (defvar spacebind--bs-declare-prefix-for-mode '()
@@ -54,26 +54,6 @@ Otherwise binding happens at the next event loop.")
   "Binds keys and prefixes popping the binding stacks."
   (unwind-protect
       (progn
-        ;; `spacemacs/add-key-based-replacements-for-minor-mode'
-        (dolist (args spacebind--bs-minor-mode-replacements)
-          (let ((mode (car args))
-                (keys (string-join (append `(,(spacemacs/leader-key))
-                                           (cadr args))
-                                   " "))
-                (label (caddr args)))
-            (spacemacs/add-key-based-replacements-for-minor-mode
-             mode keys label)))
-
-        ;; `which-key-add-major-mode-key-based-replacements'
-        (dolist (args spacebind--bs-major-mode-replacements)
-          (let ((mode (car args))
-                (keys (string-join (append `(,(spacemacs/leader-key))
-                                           `(,(spacemacs/major-mode-prefix))
-                                           (cadr args))
-                                   " "))
-                (label (caddr args)))
-            (which-key-add-major-mode-key-based-replacements mode keys label)))
-
         ;; `spacemacs/declare-prefix'
         (dolist (args spacebind--bs-declare-prefix)
           (let ((prefix (string-join (car args) " "))
@@ -106,6 +86,21 @@ Otherwise binding happens at the next event loop.")
                 (keys (string-join (cadr args) " "))
                 (fn-sym (caddr args)))
             (spacemacs/set-leader-keys-for-minor-mode mode keys fn-sym)))
+
+        ;; Labels of mode specific keys.  They are stored in the keymap of the
+        ;; mode together with the command, so the keys must be bound first.
+        (dolist (args spacebind--bs-minor-mode-replacements)
+          (let ((mode (car args))
+                (keys (string-join (cadr args) " "))
+                (label (caddr args)))
+            (spacemacs/declare-prefix-for-minor-mode mode keys label)))
+        (dolist (args spacebind--bs-major-mode-replacements)
+          (let ((mode (car args))
+                (keys (string-join (cons (spacemacs/major-mode-prefix)
+                                         (cadr args))
+                                   " "))
+                (label (caddr args)))
+            (spacemacs/declare-prefix-for-mode mode keys label)))
 
         ;; `which-key-add-key-based-replacements'
         (dolist (args spacebind--bs-global-replacements)
@@ -150,17 +145,6 @@ NOTE: `dotspacemacs-major-mode-leader-key' isn't the same."
   (if (stringp (cadr mode-binding-form))
       (cons (car mode-binding-form) (cddr mode-binding-form))
     mode-binding-form))
-
-(defun spacemacs/add-key-based-replacements-for-minor-mode
-    (mode key-sequence replacement &rest more)
-  "Proxy for `which-key-add-key-based-replacements'
-MODE currently ignored.
-FIXME: We should disable replacements when the mode is disabled.
-The function `which-key-add-major-mode-key-based-replacements' might give
-a clue how to do this.
-Also there is discussion about the feature:
-https://github.com/justbur/emacs-which-key/issues/212"
-  (apply #'which-key-add-key-based-replacements key-sequence replacement more))
 
 (defun spacemacs/add-which-key-fn-key-seq-override
     (fn-name key-rep label)
