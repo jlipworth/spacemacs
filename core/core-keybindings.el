@@ -23,9 +23,6 @@
 
 (require 'core-funcs)
 
-(defvar spacemacs/prefix-titles nil
-  "alist for mapping command prefixes to long names.")
-
 (defvar spacemacs-default-map (make-sparse-keymap)
   "Base keymap for all spacemacs leader key commands.")
 

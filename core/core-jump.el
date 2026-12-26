@@ -42,8 +42,7 @@ Handler in this list is called first so only dynamic handlers like
 
 This defines a variable `spacemacs-jump-handlers-MODE' to which
 handlers can be added. MODE must be a major mode."
-  (let ((mode-hook (intern (format "%S-hook" mode)))
-        (handlers-list (intern (format "spacemacs-jump-handlers-%S" mode))))
+  (let ((handlers-list (intern (format "spacemacs-jump-handlers-%S" mode))))
     `(progn
        (defvar ,handlers-list ',handlers
          ,(format (concat "List of mode-specific jump handlers for %S. "
