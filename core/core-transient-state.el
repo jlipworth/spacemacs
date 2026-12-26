@@ -308,9 +308,6 @@ Available PROPS:
     Evaluate SEXP when leaving the transient state.
 `:doc STRING or SEXP'
     A docstring supported by `defhydra'.
-`:additional-docs cons cells (VARIABLE . STRING)'
-    Additional docstrings to format and store in the corresponding VARIABLE.
-    This can be used to dynamically change the docstring.
 `:title STRING'
     Provide a title in the header of the transient state
 `:columns INTEGER'
@@ -369,7 +366,6 @@ used."
          (hint (plist-get props :hint))
          (hint-doc-p (plist-get props :hint-is-doc))
          (dyn-hint (plist-get props :dynamic-hint))
-         (additional-docs (spacemacs/mplist-get-values props :additional-docs))
          (foreign-keys (plist-get props :foreign-keys))
          (bindkeys (spacemacs//create-key-binding-form props body-func)))
     `(progn
