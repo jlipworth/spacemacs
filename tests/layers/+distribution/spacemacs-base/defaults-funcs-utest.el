@@ -209,6 +209,26 @@
                                         (vconcat "\C-v" "j\"ayjj0ll" paste))
                      "ab\nab\n  a    x\n  a    x\n")))))
 
+;; `yank-pop' deletes a rectangle of the wrong size after an Evil block that was
+;; not indented.
+(ert-deftest test-yank-pop-after-a-block-keeps-other-text ()
+  (let (kill-ring kill-ring-yank-pointer)
+    (with-temp-buffer
+      (insert "a\n")
+      (kill-new "t")
+      (evil-yank-rectangle 1 2)
+      (erase-buffer)
+      (emacs-lisp-mode)
+      (evil-local-mode 1)
+      (evil-emacs-state)
+      (insert "  foo\n  bar\n  baz\n")
+      (goto-char 3)
+      (let (last-command)
+        (yank)
+        (setq last-command 'yank)
+        (yank-pop))
+      (should (equal (buffer-string) "tfoo\n  bar\n  baz\n")))))
+
 (ert-deftest test-paste-reads-its-source-once ()
   (let* (kill-ring kill-ring-yank-pointer
          (reads 0)
