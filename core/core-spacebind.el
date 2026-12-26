@@ -36,6 +36,8 @@ Otherwise binding happens at the next event loop.")
   "Binding stack for `spacemacs/declare-prefix'.")
 (defvar spacebind--bs-declare-prefix-for-mode '()
   "Binding stack for `spacemacs/declare-prefix-for-mode'.")
+(defvar spacebind--bs-declare-prefix-for-minor-mode '()
+  "Binding stack for `spacemacs/declare-prefix-for-minor-mode'.")
 (defvar spacebind--bs-leader-keys '()
   "Binding stack for `spacemacs/set-leader-keys'.")
 (defvar spacebind--bs-leader-keys-for-major-mode '()
@@ -66,6 +68,13 @@ Otherwise binding happens at the next event loop.")
                 (prefix (string-join (cadr args) " "))
                 (label (caddr args)))
             (spacemacs/declare-prefix-for-mode mode prefix label)))
+
+        ;; `spacemacs/declare-prefix-for-minor-mode'
+        (dolist (args spacebind--bs-declare-prefix-for-minor-mode)
+          (let ((mode (car args))
+                (prefix (string-join (cadr args) " "))
+                (label (caddr args)))
+            (spacemacs/declare-prefix-for-minor-mode mode prefix label)))
 
         ;; `spacemacs/set-leader-keys'
         (dolist (args spacebind--bs-leader-keys)
@@ -123,6 +132,7 @@ Otherwise binding happens at the next event loop.")
           spacebind--bs-leader-keys-for-major-mode nil
           spacebind--bs-leader-keys nil
           spacebind--bs-declare-prefix-for-mode nil
+          spacebind--bs-declare-prefix-for-minor-mode nil
           spacebind--bs-declare-prefix nil
           spacebind--bs-major-mode-replacements nil
           spacebind--bs-minor-mode-replacements nil
@@ -159,6 +169,7 @@ BSTACK - plist of generated key-binding stacks of the shape:
  :major-mode-replacements <STACK>
  :declare-prefix <STACK>
  :declare-prefix-for-mode <STACK>
+ :declare-prefix-for-minor-mode <STACK>
  :set-leader-keys <STACK>
  :set-leader-keys-for-major-mode <STACK>
  :set-leader-keys-for-minor-mode <STACK>
@@ -367,7 +378,7 @@ The forms will be concatenated and substituted by `spacebind' macro."
      (lambda (key-prefix label)
        (spacemacs//spacebind-stack-push
         state
-        :declare-prefix-for-mode `(,mode ,key-prefix ,label))))))
+        :declare-prefix-for-minor-mode `(,mode ,key-prefix ,label))))))
 
 (defmacro spacemacs|spacebind (&rest bindings)
   "Bind keys and their prefixes declared via BINDINGS tree like structure.
@@ -454,6 +465,8 @@ NOTE: You can override key labels and displayed key sequences with :label <TEXT>
            spacebind--bs-declare-prefix)
           (:declare-prefix-for-mode
            spacebind--bs-declare-prefix-for-mode)
+          (:declare-prefix-for-minor-mode
+           spacebind--bs-declare-prefix-for-minor-mode)
           (:set-leader-keys
            spacebind--bs-leader-keys)
           (:set-leader-keys-for-major-mode

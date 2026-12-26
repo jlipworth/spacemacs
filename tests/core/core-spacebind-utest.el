@@ -51,6 +51,7 @@ The return value is a plist of the shape:
  :major-mode-replacements <STACK>
  :declare-prefix <STACK>
  :declare-prefix-for-mode <STACK>
+ :declare-prefix-for-minor-mode <STACK>
  :set-leader-keys <STACK>
  :set-leader-keys-for-major-mode <STACK>
  :set-leader-keys-for-minor-mode <STACK>
@@ -73,6 +74,8 @@ NOTE: `spacebind--eager-bind' set to true."
                                     spacebind--bs-declare-prefix
                                     :declare-prefix-for-mode
                                     spacebind--bs-declare-prefix-for-mode
+                                    :declare-prefix-for-minor-mode
+                                    spacebind--bs-declare-prefix-for-minor-mode
                                     :set-leader-keys
                                     spacebind--bs-leader-keys
                                     :set-leader-keys-for-major-mode
@@ -88,6 +91,7 @@ NOTE: `spacebind--eager-bind' set to true."
                          spacebind--bs-leader-keys-for-major-mode nil
                          spacebind--bs-leader-keys nil
                          spacebind--bs-declare-prefix-for-mode nil
+                         spacebind--bs-declare-prefix-for-minor-mode nil
                          spacebind--bs-declare-prefix nil
                          spacebind--bs-major-mode-replacements nil
                          spacebind--bs-minor-mode-replacements nil
@@ -118,6 +122,7 @@ NOTE: `spacebind--eager-bind' set to true. "
               (spacebind--bs-major-mode-replacements '())
               (spacebind--bs-declare-prefix '())
               (spacebind--bs-declare-prefix-for-mode '())
+              (spacebind--bs-declare-prefix-for-minor-mode '())
               (spacebind--bs-leader-keys '())
               (spacebind--bs-leader-keys-for-major-mode '())
               (spacebind--bs-leader-keys-for-minor-mode '())
@@ -133,6 +138,7 @@ NOTE: `spacebind--eager-bind' set to true. "
                                 spacebind--bs-major-mode-replacements
                                 spacebind--bs-declare-prefix
                                 spacebind--bs-declare-prefix-for-mode
+                                spacebind--bs-declare-prefix-for-minor-mode
                                 spacebind--bs-leader-keys
                                 spacebind--bs-leader-keys-for-major-mode
                                 spacebind--bs-leader-keys-for-minor-mode
@@ -157,6 +163,7 @@ NOTE: `spacebind--eager-bind' set to true. "
                   ((py-mode ("c" "c") "execute file"))
                   :declare-prefix-for-mode
                   ((py-mode ("m" "c") "compile/execute"))
+                  :declare-prefix-for-minor-mode nil
                   :set-leader-keys-for-major-mode
                   ((py-mode ("c" "c") spacemacs/python-execute-file))
                   :minor-mode-replacements nil
@@ -181,8 +188,9 @@ NOTE: `spacebind--eager-bind' set to true. "
                   ((foo-mode ("a" "b") "call baz-fn"))
                   :set-leader-keys-for-minor-mode
                   ((foo-mode ("a" "b") baz-fn))
-                  :declare-prefix-for-mode
+                  :declare-prefix-for-minor-mode
                   ((foo-mode ("a") "section under a key"))
+                  :declare-prefix-for-mode nil
                   :major-mode-replacements nil
                   :declare-prefix nil
                   :set-leader-keys nil
@@ -210,6 +218,7 @@ NOTE: `spacebind--eager-bind' set to true. "
                   :minor-mode-replacements nil
                   :major-mode-replacements nil
                   :declare-prefix-for-mode nil
+                  :declare-prefix-for-minor-mode nil
                   :set-leader-keys-for-major-mode nil
                   :set-leader-keys-for-minor-mode nil))
                (eq nil)
@@ -456,14 +465,15 @@ NOTE: `spacebind--eager-bind' set to true. "
         (py-mode ("C-p" "TAB") "execute file"))
        :declare-prefix
        ((("C-v") "section under a key"))
-       :declare-prefix-for-mode
+       :declare-prefix-for-minor-mode
        ((some-another-minor-mode ("a" "b" "c") "sub sub section under c key")
         (some-another-minor-mode ("a" "b") "sub section under b key")
         (some-another-minor-mode ("a") "section under a key")
         (some-minor-mode ("a" "c" "d") "sub sub section under d key")
         (some-minor-mode ("a" "c") "sub section under c key")
-        (some-minor-mode ("a") "section under a key")
-        (py-mode ("m" "s") "REPL") (py-mode ("m" "r") "refactor")
+        (some-minor-mode ("a") "section under a key"))
+       :declare-prefix-for-mode
+       ((py-mode ("m" "s") "REPL") (py-mode ("m" "r") "refactor")
         (py-mode ("m" "d") "debug") (py-mode ("m" "C-p") "compile/execute"))
        :set-leader-keys
        ((("C-v" "b") bar-fn))
@@ -585,3 +595,21 @@ NOTE: `spacebind--eager-bind' set to true. "
        (should (equal (list (cons "d" (caddr expected)))
                       (which-key--get-keymap-bindings
                        (lookup-key map (kbd "g")))))))))
+
+(ert-deftest test-spacebind-minor-mode-prefix-starting-with-m ()
+  "Such a prefix is not the one of the major mode leader key."
+  (let ((spacebind--eager-bind t)
+        declared)
+    (cl-letf (((symbol-function 'spacemacs/declare-prefix-for-mode)
+               (lambda (&rest args) (push (cons 'major args) declared)))
+              ((symbol-function 'spacemacs/declare-prefix-for-minor-mode)
+               (lambda (&rest args) (push (cons 'minor args) declared)))
+              ((symbol-function 'spacemacs/set-leader-keys-for-minor-mode)
+               #'ignore))
+      (eval '(spacemacs|spacebind
+              :minor
+              (foo-mode ("m" "section" ("b" baz-fn "call baz-fn"))))
+            t)
+      (spacebind//process-bind-stack))
+    (should (member '(minor foo-mode "m" "section") declared))
+    (should-not (assq 'major declared))))
