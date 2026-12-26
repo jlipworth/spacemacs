@@ -562,3 +562,26 @@ NOTE: `spacebind--eager-bind' set to true. "
      (should-not (get map :minor-modes))
      (should (eq 'ignore (lookup-key (symbol-value map) (kbd "e b"))))
      (should (eq 'ignore (lookup-key (symbol-value map) (kbd "m b")))))))
+
+(ert-deftest test-spacebind-mode-labels-stay-in-the-mode-map ()
+  "Labels of mode specific keys must not apply outside of the mode."
+  (test-spacebind|with-leader-keys
+   (spacemacs|spacebind
+    :major
+    (test-spacebind-label-major-mode
+     ("g" "goto"
+      ("d" forward-char "major label")))
+    :minor
+    (test-spacebind-label-minor-mode
+     ("g" "goto"
+      ("d" backward-char "minor label"))))
+   (should-not which-key-replacement-alist)
+   (dolist (expected '((spacemacs-test-spacebind-label-major-mode-map
+                        forward-char "major label")
+                       (spacemacs-test-spacebind-label-minor-mode-map
+                        backward-char "minor label")))
+     (let ((map (symbol-value (car expected))))
+       (should (eq (cadr expected) (lookup-key map (kbd "g d"))))
+       (should (equal (list (cons "d" (caddr expected)))
+                      (which-key--get-keymap-bindings
+                       (lookup-key map (kbd "g")))))))))
