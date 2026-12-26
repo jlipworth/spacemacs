@@ -20,5 +20,5 @@
   "upstreamIssues": [],
   "pr": null,
   "tracking": "jlipworth/spacemacs#61",
-  "notes": "Upstream-ready on the local-only branch upstream-pr-ob-mermaid-executor-20261223 (one commit on c2b804e0b: reworded message, CHANGELOG.develop, no test because upstream has no org test file). Reproduced with upstream's org/init-ob-mermaid: mermaid-mode's executor wins when it loads after ob-mermaid; fixed in both load orders. Rebase onto develop and re-verify before submitting."
+  "notes": "Upstream-ready on the fork branch upstream-pr-ob-mermaid-executor-20261223 (one commit on c2b804e0b: reworded message, CHANGELOG.develop, no test because upstream has no org test file). Reproduced with upstream's org/init-ob-mermaid: mermaid-mode's executor wins when it loads after ob-mermaid; fixed in both load orders. Rebase onto develop and re-verify before submitting."
 }
