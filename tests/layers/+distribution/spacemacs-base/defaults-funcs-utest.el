@@ -20,6 +20,24 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 (require 'cl-lib)
+(require 'tramp)
+
+(defun test-sudo-edit--target (file)
+  "Return the name `spacemacs/sudo-edit' visits for FILE."
+  (let (target)
+    (cl-letf (((symbol-function 'find-file)
+               (lambda (name &rest _) (setq target name))))
+      (let ((buffer-file-name file))
+        (spacemacs/sudo-edit)))
+    target))
+
+(ert-deftest test-sudo-edit-remote-file-as-root ()
+  (should (equal (test-sudo-edit--target "/ssh:me@host:/etc/hosts")
+                 "/ssh:me@host|sudo:root@host:/etc/hosts"))
+  (should (equal (test-sudo-edit--target "/ssh:host:/etc/hosts")
+                 "/ssh:host|sudo:root@host:/etc/hosts"))
+  (should (equal (test-sudo-edit--target "/etc/hosts")
+                 "/sudo:root@localhost:/etc/hosts")))
 
 (ert-deftest test-kill-other-buffers-keeps-layout-list-intact ()
   (let* ((buffers (mapcar #'generate-new-buffer '("a" "b" "c")))
