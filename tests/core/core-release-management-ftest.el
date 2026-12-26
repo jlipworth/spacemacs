@@ -23,14 +23,40 @@
 (require 'core-spacemacs)
 
 ;; ---------------------------------------------------------------------------
-;; spacemacs//git-has-remote
+;; spacemacs//git
 ;; ---------------------------------------------------------------------------
 
-(ert-deftest test-git-has-remote--command-is-working ()
-  (should (numberp (spacemacs//git-has-remote "origin"))))
-
-(ert-deftest test-git-has-remote--input-is-not-a-remote ()
-  (should (equal (spacemacs//git-has-remote "clearly-not-a-R3M0T3!") nil)))
+(ert-deftest test-git--repository-state ()
+  (let* ((root (make-temp-file "spacemacs-git" t))
+         (spacemacs-start-directory (file-name-as-directory root))
+         (buffers (buffer-list)))
+    (unwind-protect
+        (progn
+          ;; not a repository yet
+          (should-not (spacemacs//git-get-current-branch))
+          (should-not (spacemacs/git-get-current-branch-rev))
+          (should-not (spacemacs//git-working-directory-dirty))
+          (spacemacs//git "init" "-q" "-b" "main")
+          (spacemacs//git "-c" "user.name=test" "-c" "user.email=test@localhost"
+                          "-c" "commit.gpgsign=false"
+                          "commit" "-q" "--allow-empty" "-m" "test")
+          (spacemacs//git "tag" "v0.1.2")
+          (should (equal "main" (spacemacs//git-get-current-branch)))
+          (should (string-match-p "\\`[0-9a-f]+\\'"
+                                  (spacemacs/git-get-current-branch-rev)))
+          (should-not (spacemacs//git-working-directory-dirty))
+          (write-region "" nil (expand-file-name "new" root) nil 'silent)
+          (should (equal "?? new" (spacemacs//git-working-directory-dirty)))
+          (should (eq t (spacemacs//git-add-remote "self" root)))
+          (should-not (spacemacs//git-add-remote "self" root))
+          (should (eq t (spacemacs//git-fetch-tags "self" "main")))
+          (should (equal "v0.1.2" (spacemacs//git-latest-tag "self" "main")))
+          (should (eq t (spacemacs//git-hard-reset-to-tag "v0.1.2")))
+          (should (eq t (spacemacs//git-remove-remote "self")))
+          (should-not (spacemacs//git-latest-tag "self" "main"))
+          ;; no process buffer is left behind
+          (should (equal buffers (buffer-list))))
+      (delete-directory root t))))
 
 ;; ---------------------------------------------------------------------------
 ;; spacemacs//git-fetch-tags
