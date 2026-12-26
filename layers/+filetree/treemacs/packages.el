@@ -138,5 +138,4 @@
 
 (defun treemacs/init-treemacs-magit ()
   (use-package treemacs-magit
-    :after treemacs magit
-    :defer t))
+    :after treemacs magit))
