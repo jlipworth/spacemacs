@@ -189,6 +189,15 @@
                   (spacemacs/set-leader-keys
                     dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching)))
               -10)
+    ;; Load Helm once Emacs is idle, so that the first Helm command does not
+    ;; have to.  Not in a daemon: Helm picks `helm-input-idle-delay' for the
+    ;; type of the current frame when it is loaded.
+    (unless (or noninteractive (daemonp))
+      (spacemacs/defer-until-after-user-config
+       (lambda ()
+         (run-with-idle-timer 2 nil (lambda ()
+                                      (let ((inhibit-message t))
+                                        (require 'helm)))))))
     ;; avoid duplicates in `helm-M-x' history.
     (setq history-delete-duplicates t)
     ;; bind for helm-themes
