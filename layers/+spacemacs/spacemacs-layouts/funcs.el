@@ -1008,20 +1008,27 @@ Accepts a list of VARIABLE, DEFAULT-VALUE pairs.
   (cl-loop for (symbol default-value) on vars by 'cddr
            do (add-to-list 'spacemacs--layout-local-variables (cons symbol default-value))))
 
-(defun spacemacs//load-layout-local-vars (persp-name &rest _)
-  "Load the layout-local values of variables for PERSP-NAME."
-  (let ((layout-local-vars (-filter 'boundp
-                                    (-map 'car
-                                          spacemacs--layout-local-variables))))
-    ;; save the current layout
-    (puthash (spacemacs//current-layout-name)
-             (--map (cons it (symbol-value it))
-                    layout-local-vars)
-             spacemacs--layout-local-map)
-    ;; load the default values into the new layout
-    (--each layout-local-vars
-      (set it (alist-get it spacemacs--layout-local-variables)))
-    ;; override with the previously bound values for the new layout
-    (--when-let (gethash persp-name spacemacs--layout-local-map)
-      (-each it
-        (-lambda ((var . val)) (set var val))))))
+(defun spacemacs//load-layout-local-vars (persp-name frame-or-window)
+  "Load the layout-local values of variables for PERSP-NAME.
+Do nothing unless FRAME-OR-WINDOW is the selected frame, whose layout the
+values belong to.
+
+See the hook `persp-before-switch-functions'."
+  (when (eq frame-or-window (selected-frame))
+    (let ((layout-local-vars (-filter 'boundp
+                                      (-map 'car
+                                            spacemacs--layout-local-variables))))
+      ;; save the current layout
+      (puthash (spacemacs//current-layout-name)
+               (--map (cons it (symbol-value it))
+                      layout-local-vars)
+               spacemacs--layout-local-map)
+      ;; load the default values into the new layout
+      (--each layout-local-vars
+        (set it (alist-get it spacemacs--layout-local-variables)))
+      ;; override with the previously bound values for the new layout, unless
+      ;; they belong to a killed layout with the same name
+      (--when-let (and (persp-with-name-exists-p persp-name)
+                       (gethash persp-name spacemacs--layout-local-map))
+        (-each it
+          (-lambda ((var . val)) (set var val)))))))

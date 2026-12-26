@@ -253,7 +253,8 @@
     (advice-add 'persp-load-state-from-file
                 :before 'spacemacs//layout-wait-for-modeline)
     (when layouts-enable-local-variables
-      (advice-add 'persp-switch :before #'spacemacs//load-layout-local-vars))
+      (add-hook 'persp-before-switch-functions
+                #'spacemacs//load-layout-local-vars))
     (spacemacs/declare-prefix "b" "persp-buffers")
     (spacemacs/set-leader-keys
       "ba"   'persp-add-buffer
