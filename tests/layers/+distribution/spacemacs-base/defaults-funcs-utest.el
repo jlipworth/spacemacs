@@ -80,6 +80,10 @@
       (let ((recentf-mode t)) (funcall save))
       (should (= saves 1)))))
 
+(ert-deftest test-yes-or-no-p-stays-primitive ()
+  (should (subrp (symbol-function 'yes-or-no-p)))
+  (should use-short-answers))
+
 (ert-deftest test-bug-reference-settings-reused-per-directory ()
   (let ((spacemacs--bug-reference-vc-settings (make-hash-table :test 'equal))
         (lookups 0))
