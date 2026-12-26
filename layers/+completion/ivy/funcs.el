@@ -479,21 +479,29 @@ Closing doesn't kill buffers inside the layout while killing layouts does."
     (with-persp-buffer-list ()
                             (call-interactively 'ivy-switch-buffer))))
 
+(defun spacemacs/ivy-persp-close-action (name)
+  "Close the layout NAME without killing its buffers."
+  (spacemacs//kill-layouts (list name) t))
+
+(defun spacemacs/ivy-persp-kill-action (name)
+  "Kill the layout NAME with its buffers."
+  (spacemacs//kill-layouts (list name)))
+
 (defun spacemacs/ivy-spacemacs-layout-close-other ()
   "Kills layouts without killing the buffers"
   (interactive)
   (ivy-read (format "Close layout [current %s]: "
                     (spacemacs//current-layout-name))
-            (persp-names)
-            :action 'persp-kill-without-buffers))
+            (remove persp-nil-name (persp-names))
+            :action 'spacemacs/ivy-persp-close-action))
 
 (defun spacemacs/ivy-spacemacs-layout-kill-other ()
   "Kills layouts with all their buffers"
   (interactive)
   (ivy-read (format "Kill layout [current %s]: "
                     (spacemacs//current-layout-name))
-            (persp-names)
-            :action 'persp-kill))
+            (remove persp-nil-name (persp-names))
+            :action 'spacemacs/ivy-persp-kill-action))
 
 (defun spacemacs/ivy-xref-open-in-other-window (candidate)
   "Open candidate in other window."

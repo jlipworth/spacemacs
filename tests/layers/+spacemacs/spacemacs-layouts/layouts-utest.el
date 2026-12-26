@@ -11,8 +11,11 @@
 (defvar dotspacemacs-auto-resume-layouts nil)
 (defvar dotspacemacs-auto-generate-layout-names nil)
 (defvar spacemacs-force-resume-layouts nil)
-(defvar spacemacs-cache-directory (file-name-as-directory (make-temp-file "layouts-" t)))
-(add-hook 'kill-emacs-hook (lambda () (delete-directory spacemacs-cache-directory t)))
+(defvar spacemacs-cache-directory)
+(let ((dir (file-name-as-directory (make-temp-file "layouts-" t))))
+  (setq spacemacs-cache-directory dir)
+  ;; Only ever delete DIR, not the current value of the variable.
+  (add-hook 'kill-emacs-hook (lambda () (delete-directory dir t))))
 
 ;; Only the parts of `spacemacs-layouts/init-persp-mode' that need the core.
 (defmacro spacemacs|transient-state-format-hint (&rest _))
@@ -168,9 +171,12 @@
                (lambda (layer) (eq layer 'ivy))))
       (spacemacs/layouts-ts-close-other)
       (spacemacs/layouts-ts-kill-other))
-    ;; Neither Helm nor Ivy: persp-mode asks for the layouts.
+    ;; Neither Helm nor Ivy: the default layout is not offered.
     (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'ignore)
-              ((symbol-function 'persp-read-persp) (lambda (&rest _) '("A"))))
+              ((symbol-function 'completing-read)
+               (lambda (_prompt names &rest _)
+                 (should (equal names '("A")))
+                 "A")))
       (layouts-test-with-layouts
         (persp-switch "A")
         (let ((buffer (car (layouts-test-add-buffers "a"))))
@@ -202,3 +208,19 @@
           (funcall action "~/project/"))
         (should ran)
         (should-not (persp-with-name-exists-p "~/project/"))))))
+
+(ert-deftest spacemacs-layouts-ivy-actions-spare-the-default-layout ()
+  (load (expand-file-name "../../../../layers/+completion/ivy/funcs.el"
+                          (file-name-directory (symbol-file 'layouts-test-var)))
+        nil t)
+  (layouts-test-with-layouts
+    (let ((free (get-buffer-create "free")))
+      (persp-switch "A")
+      (persp-switch persp-nil-name)
+      (dolist (action '(spacemacs/ivy-persp-close-action
+                        spacemacs/ivy-persp-kill-action))
+        (funcall action persp-nil-name)
+        (should (buffer-live-p free)))
+      (spacemacs/ivy-persp-close-action "A")
+      (should-not (persp-with-name-exists-p "A"))
+      (kill-buffer free))))

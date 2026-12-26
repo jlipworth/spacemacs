@@ -360,8 +360,8 @@
 
   (ivy-set-actions
    'spacemacs/ivy-spacemacs-layouts
-   '(("c" persp-kill-without-buffers "Close layout(s)")
-     ("k" persp-kill  "Kill layout(s)")
+   '(("c" spacemacs/ivy-persp-close-action "Close layout(s)")
+     ("k" spacemacs/ivy-persp-kill-action "Kill layout(s)")
      ("n" persp-copy "Copy Current Layout")
      ("p" spacemacs//create-persp-with-current-project-buffers
       "Create Project Layout")))

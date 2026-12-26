@@ -248,6 +248,10 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
         (message "The %s layout contains all buffers and cannot be closed" name)
       (persp-kill name keep-buffers nil))))
 
+(defun spacemacs//read-layout (prompt)
+  "Read the name of a layout other than the default one with PROMPT."
+  (completing-read prompt (remove persp-nil-name (persp-names)) nil t))
+
 (defun spacemacs/layouts-ts-close ()
   "Close the current layout without killing its buffers."
   (interactive)
@@ -259,7 +263,7 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
          (spacemacs/helm-persp-close))
         ((configuration-layer/layer-used-p 'ivy)
          (spacemacs/ivy-spacemacs-layout-close-other))
-        (t (call-interactively 'persp-kill-without-buffers)))
+        (t (spacemacs//kill-layouts (list (spacemacs//read-layout "Close layout: ")) t)))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/layouts-ts-kill ()
@@ -273,7 +277,7 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
          (spacemacs/helm-persp-kill))
         ((configuration-layer/layer-used-p 'ivy)
          (spacemacs/ivy-spacemacs-layout-kill-other))
-        (t (call-interactively 'persp-kill)))
+        (t (spacemacs//kill-layouts (list (spacemacs//read-layout "Kill layout: ")))))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/move-element-left (element list)
