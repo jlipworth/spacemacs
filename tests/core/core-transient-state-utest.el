@@ -148,3 +148,42 @@
         (remhash 'retry-utest spacemacs--transient-state-hint-hooks)
         (remhash 'retry-utest spacemacs--transient-state-initialized)
         (remhash 'retry-utest spacemacs--transient-state-stubs)))))
+
+(ert-deftest test-transient-state--advice-survives-lazy-compilation ()
+  "Advice on a transient state runs exactly once per call and is kept."
+  (let ((body 'spacemacs/advice-utest-transient-state/body)
+        (count 0)
+        (advice nil))
+    (setq advice (lambda (&rest _) (setq count (1+ count))))
+    (cl-letf (((symbol-function 'spacemacs/defer-until-after-user-config)
+               #'funcall)
+              (define (lambda ()
+                        (eval '(spacemacs|define-transient-state advice-utest
+                                 :bindings ("q" nil :exit t))
+                              t))))
+      (dlet ((dotspacemacs-show-transient-state-title t)
+             (dotspacemacs-show-transient-state-color-guide t))
+        (unwind-protect
+            (progn
+              (funcall define)
+              (advice-add body :before advice)
+              ;; First call, through the stub.
+              (funcall body)
+              (should (= 1 count))
+              (should (eq t (gethash 'advice-utest
+                                     spacemacs--transient-state-initialized)))
+              ;; Second call, compiled.
+              (funcall body)
+              (should (= 2 count))
+              ;; Redefinition, as when reloading the configuration.
+              (funcall define)
+              (should (advice-member-p advice body))
+              (funcall body)
+              (should (= 3 count)))
+          (when (fboundp 'hydra-keyboard-quit) (hydra-keyboard-quit))
+          (advice-remove body advice)
+          (dolist (table (list spacemacs--transient-state-initializers
+                               spacemacs--transient-state-hint-hooks
+                               spacemacs--transient-state-initialized
+                               spacemacs--transient-state-stubs))
+            (remhash 'advice-utest table)))))))

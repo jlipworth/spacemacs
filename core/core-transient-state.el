@@ -103,6 +103,14 @@ may hold the keys to be removed. The variable may be unbound."
       (setq str (concat str "-and-exit")))
     (intern str)))
 
+(defun spacemacs//transient-state-fset (sym def)
+  "Set the function definition of SYM to DEF, keeping any advice on SYM."
+  (funcall (or (get sym 'defalias-fset-function) #'fset) sym def))
+
+(defun spacemacs//transient-state-unadvised (sym)
+  "Return the function definition of SYM without any advice."
+  (advice--cd*r (symbol-function sym)))
+
 (defun spacemacs//transient-state-ensure-initialized (name)
   "Compile transient state NAME with `defhydra' if not already compiled."
   (unless (gethash name spacemacs--transient-state-initialized)
@@ -116,7 +124,8 @@ may hold the keys to be removed. The variable may be unbound."
               (require 'hydra)
               (funcall init-fn)
               (let ((body-stub (cdr (assq body-func stubs))))
-                (when (and body-stub (eq (symbol-function body-func) body-stub))
+                (when (and body-stub (eq (spacemacs//transient-state-unadvised body-func)
+                                       body-stub))
                   (error "Transient state %S failed to compile `%S'"
                          name body-func)))
               (dolist (entry (reverse (gethash name spacemacs--transient-state-hint-hooks)))
@@ -127,7 +136,7 @@ may hold the keys to be removed. The variable may be unbound."
                 (puthash name t spacemacs--transient-state-initialized)
                 (remhash name spacemacs--transient-state-initializers))
             (dolist (pair stubs)
-              (fset (car pair) (cdr pair)))
+              (spacemacs//transient-state-fset (car pair) (cdr pair)))
             (remhash name spacemacs--transient-state-initialized)))))))
 
 (defun spacemacs//transient-state-install-stubs (name func body-func bindings)
@@ -141,7 +150,8 @@ may hold the keys to be removed. The variable may be unbound."
     (dolist (old prev-stubs)
       (unless (memq (car old) syms)
         (when (and (fboundp (car old))
-                   (eq (symbol-function (car old)) (cdr old)))
+                   (eq (spacemacs//transient-state-unadvised (car old))
+                       (cdr old)))
           (fmakunbound (car old)))))
     (dolist (sym syms)
       (let* ((target sym)
@@ -151,13 +161,16 @@ may hold the keys to be removed. The variable may be unbound."
                 "Lazy-load and invoke transient state command."
                 (interactive)
                 (spacemacs//transient-state-ensure-initialized name)
-                (when (eq (symbol-function target) stub)
-                  (error "Transient state %S did not define command %S"
-                         name target))
-                (if (called-interactively-p 'any)
-                    (call-interactively target)
-                  (apply target args))))
-        (fset target stub)
+                ;; Advice on TARGET is already running around this stub, so
+                ;; continue with the unadvised command.
+                (let ((command (spacemacs//transient-state-unadvised target)))
+                  (when (eq command stub)
+                    (error "Transient state %S did not define command %S"
+                           name target))
+                  (if (called-interactively-p 'any)
+                      (call-interactively command)
+                    (apply command args)))))
+        (spacemacs//transient-state-fset target stub)
         (push (cons target stub) new-stubs)))
     (puthash name (nreverse new-stubs) spacemacs--transient-state-stubs)))
 
