@@ -104,6 +104,14 @@
         (should-not (format-in "/none/"))
         (should (> lookups 0))))))
 
+(ert-deftest test-builtin-command-bindings-exist ()
+  (require 'image-mode)
+  (let ((map (symbol-value (intern "spacemacs-image-mode-map"))))
+    (dolist (key '("t0" "tr"))
+      (should (commandp (lookup-key map key)))))
+  (dolist (key '("aYsm" "ttu" "ttv"))
+    (should (commandp (lookup-key spacemacs-default-map key)))))
+
 (ert-deftest test-evil-shift-width-follows-major-mode ()
   (dolist (case '((dockerfile-mode . dockerfile-indent-offset)
                   (nginx-mode . nginx-indent-level)

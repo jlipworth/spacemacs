@@ -207,7 +207,7 @@
     ("x" epa-export-keys "Export keys...")
     ("s"  "sign"
      ("f" epa-sign-file "Sign file...")
-     ("m" epa-sign-mail "Sign mail...")
+     ("m" epa-mail-sign "Sign mail...")
      ("r" epa-sign-region "Sign region..."))
     ("v"  "verify"
      ("f" epa-verify-file "Verify file...")
@@ -609,6 +609,9 @@ respond to this toggle."
   "qQ" 'spacemacs/kill-emacs
   "qf" 'spacemacs/frame-killer)
 ;; timeclock ------------------------------------------------------------------
+;; timeclock.el only autoloads some of its commands
+(autoload 'timeclock-update-mode-line "timeclock" nil t)
+(autoload 'timeclock-visit-timelog "timeclock" nil t)
 (spacemacs/set-leader-keys
   "ttc" 'timeclock-change
   "tte" 'timeclock-workday-elapsed-string
