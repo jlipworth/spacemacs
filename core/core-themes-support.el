@@ -435,7 +435,7 @@ THEME."
            ;; no fallback theme was specified, so we log explicit warning
            (spacemacs-buffer/warning
             "An error occurred while applying the theme \"%s\", error was: %s"
-            theme-name spacemacs--fallback-theme err)
+            theme-name (error-message-string err))
          ;; apply the fallback-theme
          (spacemacs//load-theme-internal fallback-theme disable)
          ;; pop up fallback theme to the top of the list
