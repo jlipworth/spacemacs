@@ -878,6 +878,26 @@
                    (configuration-layer//resolve-package-archives input)))))
 
 ;; ---------------------------------------------------------------------------
+;; configuration-layer//limit-native-comp-jobs
+;; ---------------------------------------------------------------------------
+
+(defvar native-comp-async-jobs-number)
+(ert-deftest test-limit-native-comp-jobs ()
+  (cl-flet ((jobs (value cpus)
+              (let ((native-comp-async-jobs-number value))
+                (cl-letf (((symbol-function 'native-comp-available-p) 'always)
+                          ((symbol-function 'num-processors)
+                           (lambda (&rest _) cpus)))
+                  (configuration-layer//limit-native-comp-jobs))
+                native-comp-async-jobs-number)))
+    (should (equal 4 (jobs 0 30)))
+    ;; Emacs would not use more than 4 jobs itself
+    (should (equal 0 (jobs 0 8)))
+    ;; set by the user
+    (should (equal 12 (jobs 12 30)))
+    (should (equal 2 (jobs 2 30)))))
+
+;; ---------------------------------------------------------------------------
 ;; configuration-layer/retrieve-package-archives
 ;; ---------------------------------------------------------------------------
 
