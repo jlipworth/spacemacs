@@ -1145,6 +1145,16 @@
                                  :dir spacemacs-start-directory)
                      (configuration-layer/make-layer layer-specs layer 'used))))))
 
+(ert-deftest test-make-layer--make-used-layer-by-name-keeps-properties ()
+  (let ((layer (cfgl-layer :name 'layer :dir spacemacs-start-directory
+                           :disabled-for '(layer2)
+                           :enabled-for '(layer3)
+                           :variables '(foo bar))))
+    (configuration-layer/make-layer 'layer layer 'used)
+    (should (equal '(layer2) (oref layer disabled-for)))
+    (should (equal '(layer3) (oref layer enabled-for)))
+    (should (equal '(foo bar) (oref layer variables)))))
+
 (ert-deftest test-make-layer--make-not-used-layer-cannot-override-additional-properties ()
   (let ((layer (cfgl-layer :name 'layer
                            :disabled-for '(pkg10)
@@ -1258,6 +1268,26 @@
           (msg &rest args)
           ((:record-cls 'mocker-stub-record :output nil :occur 2))))
       (configuration-layer/declare-shadow-relation 'layer-shadow-1 'layer-shadow-2))))
+
+;; ---------------------------------------------------------------------------
+;; configuration-layer/declare-layer
+;; ---------------------------------------------------------------------------
+
+(defvar test-declare-layer--var)
+(ert-deftest test-declare-layer--only-used-layers-set-their-variables ()
+  (let ((configuration-layer--indexed-layers (make-hash-table))
+        (configuration-layer--used-layers nil)
+        (spec '(layer :variables test-declare-layer--var 'dotfile)))
+    (setq-default test-declare-layer--var 'default)
+    (helper--add-layers
+     (list (cfgl-layer :name 'layer :dir spacemacs-start-directory)))
+    (let ((configuration-layer--declared-layers-usedp t))
+      (configuration-layer/declare-layer spec 'skip-deps))
+    (should (eq 'dotfile test-declare-layer--var))
+    (setq-default test-declare-layer--var 'runtime)
+    ;; as `configuration-layer/make-all-packages' does
+    (configuration-layer/declare-layer 'layer 'skip-deps)
+    (should (eq 'runtime test-declare-layer--var))))
 
 ;; ---------------------------------------------------------------------------
 ;; configuration-layer//declare-used-layers
