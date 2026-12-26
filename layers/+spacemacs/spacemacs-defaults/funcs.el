@@ -1554,10 +1554,12 @@ With negative N, comment out original line and use the absolute value."
     (save-restriction
       (let* ((region-active (or (region-active-p) (evil-visual-state-p)))
              (beg (if region-active (region-beginning) (point-min)))
-             (end (if region-active (region-end) (point-max))))
+             ;; A marker, since each deletion moves the end of the region.
+             (end (copy-marker (if region-active (region-end) (point-max)))))
         (goto-char beg)
         (while (re-search-forward "^\\(.*\n\\)\\1+" end t)
-          (replace-match "\\1"))))))
+          (replace-match "\\1"))
+        (set-marker end nil)))))
 
 (defun spacemacs/sort-lines (&optional reverse)
   "Sort lines in a region or the current buffer.

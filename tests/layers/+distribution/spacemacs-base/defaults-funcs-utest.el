@@ -23,6 +23,21 @@
 (require 'cl-lib)
 (require 'tramp)
 
+(ert-deftest test-uniquify-lines-stays-in-region ()
+  (with-temp-buffer
+    (insert "a\na\na\na\n")
+    (let ((end (point)))
+      (insert "b\nb\n")
+      (cl-letf (((symbol-function 'region-active-p) (lambda () t))
+                ((symbol-function 'region-beginning) #'point-min)
+                ((symbol-function 'region-end) (lambda () end)))
+        (spacemacs/uniquify-lines)))
+    (should (equal (buffer-string) "a\nb\nb\n"))
+    (cl-letf (((symbol-function 'region-active-p) #'ignore)
+              ((symbol-function 'evil-visual-state-p) #'ignore))
+      (spacemacs/uniquify-lines))
+    (should (equal (buffer-string) "a\nb\n"))))
+
 (defun test-sudo-edit--target (file)
   "Return the name `spacemacs/sudo-edit' visits for FILE."
   (let (target)
