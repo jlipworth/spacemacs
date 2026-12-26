@@ -116,8 +116,8 @@ property of the transient state would not execute it early enough.)"
     ;; `evil-ex-search-unbounded-word-forward', i. e. move to
     ;; the next or previous symbol.
     (user-error "No symbol found at point"))
-  (unless (bound-and-true-p auto-highlight-symbol-mode)
-    (setq-local spacemacs//ahs-was-disabled t))
+  (setq-local spacemacs//ahs-was-disabled
+              (not (bound-and-true-p auto-highlight-symbol-mode)))
   (auto-highlight-symbol-mode)
   (ahs-highlight-now))
 

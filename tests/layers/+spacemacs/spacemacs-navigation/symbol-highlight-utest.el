@@ -29,3 +29,20 @@
         (spacemacs//integrate-evil-search t)
         (should (= 2 (count-matches isearch-string (point-min) (point-max))))
         (should (equal (list isearch-string) evil-ex-search-pattern))))))
+
+(ert-deftest spacemacs-navigation-symbol-highlight-restores-the-mode ()
+  "Leaving the transient state only disables the mode it has enabled."
+  (cl-letf (((symbol-function 'auto-highlight-symbol-mode)
+             (lambda (&optional arg)
+               (setq-local auto-highlight-symbol-mode (not (eql arg -1)))))
+            ((symbol-function 'ahs-highlight-now) #'ignore))
+    (dolist (enabled '(t nil))
+      (with-temp-buffer
+        (insert "foo")
+        (setq-local auto-highlight-symbol-mode enabled)
+        (dotimes (_ 2)
+          (spacemacs//ahs-setup)
+          (should auto-highlight-symbol-mode)
+          (setq spacemacs//ahs-ts-exit-window (selected-window))
+          (spacemacs//disable-symbol-highlight-after-ahs-ts-exit)
+          (should (eq enabled auto-highlight-symbol-mode)))))))
