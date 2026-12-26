@@ -27,6 +27,7 @@ If the imenu-list buffer is displayed in any window, focus it, otherwise create 
 Note that all the windows in every frame searched, even invisible ones, not
 only those in the selected frame."
   (interactive)
+  (require 'imenu-list)
   (if (get-buffer-window imenu-list-buffer-name t)
       (imenu-list-show)
     (imenu-list-smart-toggle)))
