@@ -86,13 +86,14 @@ unchanged; 48 regression checks passed.  Non-autoloaded internal commands
 would not appear in M-x until activation.  Existing issue:
 [[https://github.com/jlipworth/spacemacs/issues/13][#13 multiple-cursors]].  Not a demonstrated interaction improvement.
 
-** Loaded-feature guard for load hints — inactive in tested configuration
+** Load hints — active, measured
 
-=core/core-spacemacs.el=, =require@LOAD-HINTS=: avoid hint lookup/file probes
-when =(featurep feature)= already holds.  Synthetic repeated-require tests
-show a large relative improvement, but load hints are disabled in the tested
-configuration.  No user startup saving demonstrated.  Test loaded/unloaded,
-explicit filename, stale hint, duplicate library precedence, and noerror.
+=core/core-spacemacs.el=, =spacemacs//require-load-hints=: look up a library in
+a table derived from =load-path=, each directory of which is read once.  Batch
+startup median, N=11: 1038 ms without hints, 780 ms with them.  Skip loaded
+features first.  Test precedence of later activated packages, let-bound and
+shortened =load-path=, stale hints, =load-prefer-newer= and noerror.  See
+[[https://github.com/jlipworth/spacemacs/issues/64][#64]].
 
 ** Discovery and cleanup algorithms — hypotheses, not measured user wins
 
