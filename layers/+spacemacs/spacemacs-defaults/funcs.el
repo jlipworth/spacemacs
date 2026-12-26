@@ -1398,12 +1398,12 @@ the right."
         (while (and
                 (string-match-p complete-regexp (thing-at-point 'line))
                 (= 0 (forward-line -1)))
-          (setq start (point-at-bol))))
+          (setq start (line-beginning-position))))
       (save-excursion
         (while (and
                 (string-match-p complete-regexp (thing-at-point 'line))
                 (= 0 (forward-line 1)))
-          (setq end (point-at-eol)))))
+          (setq end (line-end-position)))))
 
     (align-regexp start end complete-regexp group 1 t)))
 
