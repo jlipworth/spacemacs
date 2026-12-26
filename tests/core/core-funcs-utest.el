@@ -160,3 +160,33 @@
               (should (eq predicate (frame-parameter nil 'buffer-predicate))))))
       (set-frame-parameter nil 'buffer-predicate original)
       (mapc #'kill-buffer (list local foreign current)))))
+
+;; ---------------------------------------------------------------------------
+;; spacemacs/recompile-elpa
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-recompile-elpa--force-only-deletes-in-target-directory ()
+  "Forced recompilation must not delete `.elc' files outside its directory."
+  (let* ((user-emacs-directory
+          (file-name-as-directory (make-temp-file "recompile-elpa" t)))
+         (package-user-dir (expand-file-name "elpa/" user-emacs-directory))
+         (target (expand-file-name "elpa/foo/" user-emacs-directory))
+         (others (mapcar (lambda (f) (expand-file-name f user-emacs-directory))
+                         '("core/a.elc" "elpa/bar/b.elc")))
+         recompiled)
+    (unwind-protect
+        (cl-letf (((symbol-function 'byte-recompile-directory)
+                   (lambda (dir &rest _) (setq recompiled dir))))
+          (dolist (file (cons (expand-file-name "foo.elc" target) others))
+            (make-directory (file-name-directory file) t)
+            (write-region "" nil file nil 'silent))
+          (spacemacs/recompile-elpa t target)
+          (should (equal target recompiled))
+          (should-not (file-exists-p (expand-file-name "foo.elc" target)))
+          (should (cl-every #'file-exists-p others))
+          ;; Without DIR, only the package directory is cleaned.
+          (spacemacs/recompile-elpa t)
+          (should (equal package-user-dir recompiled))
+          (should (file-exists-p (car others)))
+          (should-not (file-exists-p (cadr others))))
+      (delete-directory user-emacs-directory t))))
