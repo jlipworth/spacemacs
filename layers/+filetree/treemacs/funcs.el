@@ -30,7 +30,13 @@
           (name (projectile-project-name)))
       (unless (treemacs-current-workspace)
         (treemacs--find-workspace))
-      (treemacs-do-add-project-to-workspace path name)
+      (pcase (treemacs-do-add-project-to-workspace path name)
+        ;; Project names must be unique within a workspace.
+        (`(duplicate-name ,_)
+         (treemacs-do-add-project-to-workspace path (abbreviate-file-name path)))
+        (`(includes-project ,project)
+         (message "%s was not added, treemacs already shows %s inside it"
+                  name (treemacs-project->path project))))
       (treemacs-select-window))))
 
 (defun spacemacs/treemacs-setup-width-lock ()
