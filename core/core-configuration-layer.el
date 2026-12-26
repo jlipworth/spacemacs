@@ -1784,27 +1784,34 @@ RNAME is the name symbol of another existing layer."
                            (concat "Support for %s requires installation of "
                                    "layer %s, do you want to install it?")
                            mode layer-name))))
-    (when (dotspacemacs/add-layer layer-name)
-      (let (spacemacs-sync-packages)
-        (configuration-layer/load)))
-    (let* ((layer (configuration-layer/get-layer layer-name))
+    (let* ((old-pkgs configuration-layer--used-packages)
+           (layer (progn
+                    (when (dotspacemacs/add-layer layer-name)
+                      (let (spacemacs-sync-packages)
+                        (configuration-layer/load)))
+                    (configuration-layer/get-layer layer-name)))
+           (layer-pkgs (cfgl-layer-get-packages layer))
            ;; packages listed by the layer that have not been configured yet,
            ;; they can be owned by another lazily installed layer
            (lazy-pkgs (cl-remove-if-not #'configuration-layer/package-lazy-install-p
-                                        (cfgl-layer-get-packages layer))))
+                                        layer-pkgs))
+           ;; packages to install among those of the layer and of the layers it
+           ;; depends on, but not what else is missing in this session
+           (missing-pkgs (configuration-layer//get-to-install-packages
+                          (cl-remove-if (lambda (pkg-name)
+                                          (and (memq pkg-name old-pkgs)
+                                               (not (memq pkg-name layer-pkgs))))
+                                        configuration-layer--used-packages))))
       (oset layer lazy-install nil)
       (dolist (pkg-name lazy-pkgs)
         (oset (configuration-layer/get-package pkg-name) lazy-install nil))
       (let ((last-buffer (current-buffer))
-            ;; These packages, and the missing ones of all layers that became
-            ;; used, i.e. this layer and those it depends on.
             (packages (configuration-layer//filter-distant-packages
                        configuration-layer--used-packages t
                        (lambda (pkg)
                          (and (not (oref pkg lazy-install))
                               (or (memq (oref pkg name) lazy-pkgs)
-                                  (not (package-installed-p
-                                        (oref pkg name)))))))))
+                                  (memq (oref pkg name) missing-pkgs)))))))
         (spacemacs-buffer/goto-buffer)
         (goto-char (point-max))
         (configuration-layer//install-packages packages)
