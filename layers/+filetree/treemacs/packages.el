@@ -27,7 +27,10 @@
     golden-ratio
     treemacs
     (treemacs-evil :toggle (memq dotspacemacs-editing-style '(vim hybrid)))
-    (treemacs-icons-dired :toggle treemacs-use-icons-dired)
+    ;; dirvish draws its own icons
+    (treemacs-icons-dired
+     :toggle (and treemacs-use-icons-dired
+                  (not (eq (bound-and-true-p ranger-override-dired) 'dirvish))))
     (treemacs-all-the-icons :toggle treemacs-use-all-the-icons-theme)
     (treemacs-magit :requires magit)
     (treemacs-persp :requires persp-mode)
