@@ -258,7 +258,8 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
   (cond ((configuration-layer/layer-used-p 'helm)
          (spacemacs/helm-persp-close))
         ((configuration-layer/layer-used-p 'ivy)
-         (spacemacs/ivy-spacemacs-layout-close-other)))
+         (spacemacs/ivy-spacemacs-layout-close-other))
+        (t (call-interactively 'persp-kill-without-buffers)))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/layouts-ts-kill ()
@@ -268,7 +269,11 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
 
 (defun spacemacs/layouts-ts-kill-other ()
   (interactive)
-  (call-interactively 'spacemacs/helm-persp-kill)
+  (cond ((configuration-layer/layer-used-p 'helm)
+         (spacemacs/helm-persp-kill))
+        ((configuration-layer/layer-used-p 'ivy)
+         (spacemacs/ivy-spacemacs-layout-kill-other))
+        (t (call-interactively 'persp-kill)))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/move-element-left (element list)
@@ -526,8 +531,8 @@ perspectives does."
   (helm
    :buffer "*Helm Kill Perspectives with all their buffers*"
    :sources (helm-build-in-buffer-source
-                (s-concat "Current Perspective: "
-                          (spacemacs//current-layout-name))
+                (concat "Current Perspective: "
+                        (spacemacs//current-layout-name))
               :data (persp-names)
               :fuzzy-match t
               :action

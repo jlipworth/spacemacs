@@ -21,10 +21,11 @@
 (defalias 'spacemacs/defer-until-after-user-config #'ignore)
 (defalias 'spacemacs/declare-prefix #'ignore)
 (defalias 'spacemacs/set-leader-keys #'ignore)
-(defalias 'spacemacs/mplist-get-values #'ignore)
 
-(let ((layer (expand-file-name "../../../../layers/+spacemacs/spacemacs-layouts/"
-                               (file-name-directory (or load-file-name buffer-file-name)))))
+(let* ((root (expand-file-name "../../../../"
+                               (file-name-directory (or load-file-name buffer-file-name))))
+       (layer (expand-file-name "layers/+spacemacs/spacemacs-layouts/" root)))
+  (load (expand-file-name "core/core-funcs.el" root) nil t)
   (dolist (file '("config.el" "funcs.el" "packages.el"))
     (load (expand-file-name file layer) nil t)))
 (spacemacs-layouts/init-persp-mode)
@@ -155,3 +156,31 @@
       (should-not (buffer-live-p b))
       (should (buffer-live-p shared))
       (mapc #'kill-buffer (list a shared)))))
+
+(ert-deftest spacemacs-layouts-close-and-kill-other-without-helm ()
+  (cl-letf (((symbol-function 'spacemacs/layouts-transient-state/body) #'ignore)
+            ((symbol-function 'spacemacs/ivy-spacemacs-layout-close-other)
+             (lambda () (interactive) 'close))
+            ((symbol-function 'spacemacs/ivy-spacemacs-layout-kill-other)
+             (lambda () (interactive) 'kill)))
+    ;; Ivy
+    (cl-letf (((symbol-function 'configuration-layer/layer-used-p)
+               (lambda (layer) (eq layer 'ivy))))
+      (spacemacs/layouts-ts-close-other)
+      (spacemacs/layouts-ts-kill-other))
+    ;; Neither Helm nor Ivy: persp-mode asks for the layouts.
+    (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'ignore)
+              ((symbol-function 'persp-read-persp) (lambda (&rest _) '("A"))))
+      (layouts-test-with-layouts
+        (persp-switch "A")
+        (let ((buffer (car (layouts-test-add-buffers "a"))))
+          (persp-switch persp-nil-name)
+          (spacemacs/layouts-ts-close-other)
+          (should-not (persp-with-name-exists-p "A"))
+          (should (buffer-live-p buffer))
+          (persp-switch "A")
+          (persp-add-buffer buffer (get-current-persp) nil nil)
+          (persp-switch persp-nil-name)
+          (spacemacs/layouts-ts-kill-other)
+          (should-not (persp-with-name-exists-p "A"))
+          (should-not (buffer-live-p buffer)))))))
