@@ -335,7 +335,12 @@
     :defer t
     :init
     (setq Info-fontify-angle-bracketed-flag nil)
-    (with-eval-after-load "info" (require 'info+))))
+    ;; `info' is loaded at startup, by the activation of packages with a manual.
+    (define-advice Info-mode (:around (&rest _) spacemacs//load-info+)
+      "Load `info+', which redefines `Info-mode', for the first Info buffer."
+      (advice-remove 'Info-mode 'Info-mode@spacemacs//load-info+)
+      (require 'info+)
+      (Info-mode))))
 
 (defun spacemacs-navigation/init-open-junk-file ()
   (use-package open-junk-file
