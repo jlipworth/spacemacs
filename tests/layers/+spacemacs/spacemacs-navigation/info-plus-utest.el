@@ -2,6 +2,7 @@
 
 ;; Run in a fresh isolated batch Emacs: emacs -Q --batch -l ert -l FILE
 ;; -f ert-run-tests-batch-and-exit
+(require 'cl-lib)
 (require 'ert)
 (require 'use-package)
 (require 'info)
@@ -13,7 +14,9 @@
 (ert-deftest spacemacs-navigation-info+-loads-with-first-info-buffer ()
   "`info+' is loaded, and its `Info-mode' used, by the first Info buffer."
   (let* ((dir (make-temp-file "info-plus-" t))
-         (load-path (cons dir load-path)))
+         (load-path (cons dir load-path))
+         (advice-calls 0)
+         (count (lambda (&rest _) (cl-incf advice-calls))))
     (unwind-protect
         (progn
           (with-temp-file (expand-file-name "info+.el" dir)
@@ -24,9 +27,13 @@
                     "(provide 'info+)\n"))
           (spacemacs-navigation/init-info+)
           (should-not (featurep 'info+))
+          ;; an advice of the user runs once, also for the first buffer
+          (advice-add 'Info-mode :before count '((name . info-plus-test)))
           (with-temp-buffer (Info-mode))
+          (should (= 1 advice-calls))
           (should (featurep 'info+))
           (should (= 1 (symbol-value 'info-plus-test-calls)))
           (with-temp-buffer (Info-mode))
           (should (= 2 (symbol-value 'info-plus-test-calls))))
+      (advice-remove 'Info-mode 'info-plus-test)
       (delete-directory dir t))))
