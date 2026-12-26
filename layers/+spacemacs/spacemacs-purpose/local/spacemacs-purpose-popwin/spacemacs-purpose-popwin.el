@@ -156,15 +156,18 @@ This function should be hooked to `purpose-display-buffer-functions'."
   "Close most recent popup window.
 This command can be used repeatedly to close all popup windows."
   (interactive)
-  (let ((searching t))
-    (while (and pupo--windows searching)
-      (when (window-live-p (car pupo--windows))
-        (pupo//safe-delete-window (car pupo--windows))
-        (setq searching nil))
-      (pop pupo--windows))
+  ;; forget popup windows that were closed by other means
+  (setq pupo--windows (cl-delete-if-not #'window-live-p pupo--windows))
+  (let ((window (pop pupo--windows)))
     (unless pupo--windows
       ;; no more popup windows, revert \\[C-g] to `keyboard-quit'
-      (global-set-key [remap keyboard-quit] nil))))
+      (global-set-key [remap keyboard-quit] nil))
+    (cond (window (pupo//safe-delete-window window))
+          ;; nothing to close, don't swallow \\[C-g]
+          ((eq this-original-command 'keyboard-quit)
+           ;; Evil leaves visual state depending on `this-command'
+           (setq this-command 'keyboard-quit)
+           (keyboard-quit)))))
 
 (defun pupo/close-all-windows ()
   "Close all popup windows."
