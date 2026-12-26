@@ -31,4 +31,15 @@
                  "helm-dir-do" '("rg" "ag") nil)
                 'spacemacs/helm-dir-do-ag))))
 
+(ert-deftest spacemacs-helm-lazy-commands-keep-the-prefix-argument ()
+  (let (received)
+    (cl-letf (((symbol-function 'spacemacs/set-leader-keys) #'ignore)
+              ((symbol-function 'helm-funcs-test-command)
+               (lambda (arg) (interactive "P") (push arg received))))
+      (eval '(spacemacs||set-helm-key "o" helm-funcs-test-command) t)
+      (let ((prefix-arg '(4)))
+        (command-execute 'lazy-helm/helm-funcs-test-command))
+      (command-execute 'lazy-helm/helm-funcs-test-command)
+      (should (equal received '(nil (4)))))))
+
 ;;; helm-funcs-utest.el ends here

@@ -541,7 +541,9 @@ Ensure that helm is required before calling FUNC."
                   (symbol-name actual-func))
          (interactive)
          (require 'helm)
-         (command-execute ',actual-func))
+         ;; `command-execute' resets `current-prefix-arg' to `prefix-arg'.
+         (let ((prefix-arg current-prefix-arg))
+           (command-execute ',actual-func)))
        (spacemacs/set-leader-keys ,keys ',func-param))))
  ;; Find files tweaks
 
