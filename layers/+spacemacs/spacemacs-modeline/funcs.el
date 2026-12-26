@@ -96,14 +96,15 @@ This function is suitable for being added as :around advice to
     (spaceline-compile)))
 
 (defun spacemacs//restore-buffers-powerline ()
-  "Restore the powerline in the buffers.
-Excluding which-key."
+  "Restore the powerline in the buffers showing a startup mode-line.
+Buffers with their own mode-line, or with a hidden one, are left alone."
   (if (spacemacs//enable-spaceline-p)
       (progn
         (dolist (buffer (buffer-list))
-          (unless (string-match-p "\\*which-key\\*" (buffer-name buffer))
-            (with-current-buffer buffer
-              (setq-local mode-line-format (default-value 'mode-line-format)))))
+          (with-current-buffer buffer
+            (when (or (equal (buffer-name) spacemacs-buffer-name)
+                      (equal mode-line-format spacemacs--default-mode-line))
+              (kill-local-variable 'mode-line-format))))
         (powerline-reset)
         (powerline-set-selected-window)
         (force-mode-line-update t))
