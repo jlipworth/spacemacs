@@ -450,8 +450,21 @@ This function still sets `package-selected-package' in memory so that
   (when (or value after-init-time)
     (setq package-selected-packages value)))
 
+(defvar native-comp-async-jobs-number)
+
+(defun configuration-layer//limit-native-comp-jobs ()
+  "Limit background native compilation to 4 jobs by default.
+Emacs uses half of the CPUs.  After an update that is enough on machines with
+many cores to slow down the startup that triggers the compilation.  A nonzero
+value set by the user is kept."
+  (when (and (native-comp-available-p)
+             (memq (bound-and-true-p native-comp-async-jobs-number) '(nil 0))
+             (> (num-processors) 8))
+    (setq native-comp-async-jobs-number 4)))
+
 (defun configuration-layer/initialize ()
   "Initialize `package.el'."
+  (configuration-layer//limit-native-comp-jobs)
   (unless dotspacemacs-use-spacelpa
     (configuration-layer//stable-elpa-disable-repository))
   (setq configuration-layer--refresh-package-timeout dotspacemacs-elpa-timeout)
