@@ -602,31 +602,32 @@ position."
 
 ;;; Run Process
 
-(defun quelpa--exit-recursive-edit-debounce (waiting-p)
+(defun quelpa--exit-recursive-edit-debounce (get-depth)
   "Exit the recursive edit, but defer when it's not safe to do so.
-Do nothing once WAITING-P returns nil: the recursive edit is not ours."
-  (when (funcall waiting-p)
-    (if (minibufferp)
-        (run-at-time 0.1 nil #'quelpa--exit-recursive-edit-debounce waiting-p)
+GET-DEPTH returns the `recursion-depth' of the recursive edit to exit, or nil
+if it has ended.  Defer also while the user is in a deeper one."
+  (when-let* ((depth (funcall get-depth)))
+    (if (or (minibufferp) (> (recursion-depth) depth))
+        (run-at-time 0.1 nil #'quelpa--exit-recursive-edit-debounce get-depth)
       (ignore-errors (exit-recursive-edit)))))
 
 (cl-defun quelpa--run (&key name command buffer)
   "Run COMMAND and return the output.
 NAME and BUFFER is the same with `make-process'."
-  (let* (waiting
+  (let* (depth
          (proc (make-process :name name :command command :buffer buffer
                              :file-handler t
                              :sentinel (lambda (proc _exit-str)
                                          (unless (process-live-p proc)
                                            (quelpa--exit-recursive-edit-debounce
-                                            (lambda () waiting)))))))
+                                            (lambda () depth)))))))
     (while (process-live-p proc)
       (if quelpa-async-p
           ;; allow the user to continue to use Emacs while waiting
           (unwind-protect
-              (progn (setq waiting t)
+              (progn (setq depth (1+ (recursion-depth)))
                      (recursive-edit))
-            (setq waiting nil))
+            (setq depth nil))
         ;; returns as soon as PROC writes output or exits
         (accept-process-output proc 0.1)))
     ;; PROC can be seen as dead before its last output has been read and before
