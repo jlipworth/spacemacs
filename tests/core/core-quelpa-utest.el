@@ -57,6 +57,32 @@
     (dotimes (_ 5) (core-quelpa-utest--run "exit 0"))
     (should (< (- (float-time) start) 0.4))))
 
+(ert-deftest test-quelpa--run--async-exits-only-its-own-recursive-edit ()
+  (let ((quelpa-async-p t)
+        (edits 0)
+        (exits 0))
+    (cl-letf (((symbol-function 'recursive-edit)
+               (lambda ()
+                 (cl-incf edits)
+                 (catch 'exit
+                   (while t (accept-process-output nil 0.1)))))
+              ((symbol-function 'exit-recursive-edit)
+               (lambda ()
+                 (cl-incf exits)
+                 (throw 'exit nil))))
+      (should (equal 3 (car (core-quelpa-utest--run "sleep 0.1; exit 3"))))
+      (should (equal '(1 1) (list edits exits)))
+      ;; The process ends before `quelpa--run' waits for it: the user may be
+      ;; in a recursive edit of the debugger, for example.
+      (let ((wait (lambda (proc)
+                    (while (process-live-p proc) (sleep-for 0.01))
+                    proc)))
+        (advice-add 'make-process :filter-return wait)
+        (unwind-protect
+            (should (equal 3 (car (core-quelpa-utest--run "exit 3"))))
+          (advice-remove 'make-process wait)))
+      (should (equal '(1 1) (list edits exits))))))
+
 ;; ---------------------------------------------------------------------------
 ;; quelpa-build--checkout-git
 ;; ---------------------------------------------------------------------------

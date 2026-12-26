@@ -602,25 +602,31 @@ position."
 
 ;;; Run Process
 
-(defun quelpa--exit-recursive-edit-debounce ()
-  "Exit the recursive edit, but defer when it's not safe to do so."
-  (if (minibufferp)
-      (run-at-time 0.1 nil #'quelpa--exit-recursive-edit-debounce)
-    (ignore-errors (exit-recursive-edit))))
+(defun quelpa--exit-recursive-edit-debounce (waiting-p)
+  "Exit the recursive edit, but defer when it's not safe to do so.
+Do nothing once WAITING-P returns nil: the recursive edit is not ours."
+  (when (funcall waiting-p)
+    (if (minibufferp)
+        (run-at-time 0.1 nil #'quelpa--exit-recursive-edit-debounce waiting-p)
+      (ignore-errors (exit-recursive-edit)))))
 
 (cl-defun quelpa--run (&key name command buffer)
   "Run COMMAND and return the output.
 NAME and BUFFER is the same with `make-process'."
-  (let ((proc (make-process :name name :command command :buffer buffer
-                            :file-handler t
-                            :sentinel (lambda (proc _exit-str)
-                                        (unless (process-live-p proc)
-                                          (when quelpa-async-p
-                                            (quelpa--exit-recursive-edit-debounce)))))))
+  (let* (waiting
+         (proc (make-process :name name :command command :buffer buffer
+                             :file-handler t
+                             :sentinel (lambda (proc _exit-str)
+                                         (unless (process-live-p proc)
+                                           (quelpa--exit-recursive-edit-debounce
+                                            (lambda () waiting)))))))
     (while (process-live-p proc)
       (if quelpa-async-p
           ;; allow the user to continue to use Emacs while waiting
-          (recursive-edit)
+          (unwind-protect
+              (progn (setq waiting t)
+                     (recursive-edit))
+            (setq waiting nil))
         ;; returns as soon as PROC writes output or exits
         (accept-process-output proc 0.1)))
     ;; PROC can be seen as dead before its last output has been read and before
