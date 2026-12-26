@@ -26,3 +26,12 @@
               'spacemacs/toggle-aggressive-indent-globally))
   (should (eq (lookup-key spacemacs-default-map (kbd "t TAB"))
               'spacemacs/toggle-indent-guide-globally)))
+
+(ert-deftest test-whitespace-cleanup-toggle-without-dotfile-setting ()
+  (let ((dotspacemacs-whitespace-cleanup nil))
+    (with-temp-buffer
+      (spacemacs/toggle-whitespace-cleanup-on)
+      (should ws-butler-mode)
+      (should-not (memq 'spacemacs-whitespace-cleanup/clean-up before-save-hook))
+      (spacemacs/toggle-whitespace-cleanup-off)
+      (should-not ws-butler-mode))))

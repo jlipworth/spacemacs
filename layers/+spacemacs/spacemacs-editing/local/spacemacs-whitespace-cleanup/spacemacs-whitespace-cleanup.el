@@ -32,11 +32,12 @@
 
 The minor mode is based on the value of the dotfile variable
  `dotspacemacs-whitespace-cleanup' to determine the behavior
-of the cleanup."
+of the cleanup.  When that variable is nil, only the changed lines are
+cleaned up."
   :lighter " CleanW"
   :group 'spacemacs
   (if spacemacs-whitespace-cleanup-mode
-      (if (eq dotspacemacs-whitespace-cleanup 'changed)
+      (if (memq dotspacemacs-whitespace-cleanup '(changed nil))
           (ws-butler-mode)
         (add-hook 'before-save-hook 'spacemacs-whitespace-cleanup/clean-up nil t))
     ;; Always disable everything because `dotspacemacs-whitespace-cleanup' could
@@ -85,7 +86,7 @@ though the value of `dotspacemacs-whitespace-cleanup' is
           (pcase dotspacemacs-whitespace-cleanup
             ('all "all whitespace")
             ('trailing "trailing whitespace")
-            ('changed "changed lines")
+            ((or 'changed 'nil) "changed lines")
             (x (user-error
                 "%s is not a valid option for 'dotspacemacs-whitespace-cleanup'"
                 x)))))
