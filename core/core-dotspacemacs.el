@@ -904,7 +904,7 @@ Returns non nil if the layer has been effectively inserted."
              (re-search-forward
               "[^`]dotspacemacs-configuration-layers\\s-*\n?[^(]*\\((\\)")))
         (insert (format "%S" layer-name))
-        (unless (equal (point) (point-at-eol))
+        (unless (equal (point) (line-end-position))
           (insert "\n"))
         (indent-region insert-point (min (point-max)
                                          (+ insert-point 2
