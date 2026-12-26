@@ -534,6 +534,36 @@ The returned list has a `package-archives' compliant format."
                 apath)))))
    archives))
 
+(defun configuration-layer//package-archive-reachable-p (name url)
+  "Return non-nil if archive NAME at URL answers in time.
+Wait at most `dotspacemacs-elpa-timeout' seconds, and display a warning if the
+archive cannot be reached."
+  ;; `with-timeout' cannot interrupt a blocking connection attempt, the timeout
+  ;; argument makes url.el connect asynchronously.  Not in batch mode, where a
+  ;; refused asynchronous TLS connection kills Emacs with SIGPIPE.
+  (condition-case nil
+      (if-let* ((buffer (url-retrieve-synchronously
+                         url nil nil
+                         (unless noninteractive dotspacemacs-elpa-timeout))))
+          (let ((err (with-current-buffer buffer
+                       (plist-get (car (bound-and-true-p url-callback-arguments))
+                                  :error))))
+            (kill-buffer buffer)
+            ;; an asynchronous connection failure is not signalled
+            (if (eq 'connection-failed (cadr err))
+                (signal (car err) (cdr err))
+              t))
+        (display-warning
+         'spacemacs
+         (format "\nError connection time out for %s repository!" name)
+         :warning)
+        nil)
+    (error
+     (display-warning
+      'spacemacs
+      (format "\nError while contacting %s repository!" name) :warning)
+     nil)))
+
 (defun configuration-layer/retrieve-package-archives (&optional quiet force)
   "Retrieve all archives declared in current `package-archives'.
 
@@ -566,25 +596,8 @@ refreshed during the current session."
           (unless
               (and (not (configuration-layer//package-archive-local-path-p
                          archive))
-                   (eq 'error
-                       (with-timeout
-                           (dotspacemacs-elpa-timeout
-                            (progn
-                              (display-warning
-                               'spacemacs
-                               (format
-                                "\nError connection time out for %s repository!"
-                                aname) :warning)
-                              'error))
-                         (condition-case err
-                             (url-retrieve-synchronously apath)
-                           ('error
-                            (display-warning
-                             'spacemacs
-                             (format
-                              "\nError while contacting %s repository!"
-                              aname) :warning)
-                            'error)))))
+                   (not (configuration-layer//package-archive-reachable-p
+                         aname apath)))
             (let ((package-archives (list archive)))
               (package-refresh-contents)))))
       (package-read-all-archive-contents)
