@@ -1,0 +1,100 @@
+;;; layouts-utest.el --- Layout switching and killing tests -*- lexical-binding: t; -*-
+
+;; Run in a fresh isolated batch Emacs with persp-mode and dash on the load
+;; path: emacs -Q --batch -L PERSP -L DASH -l FILE -f ert-run-tests-batch-and-exit
+(require 'ert)
+(require 'cl-lib)
+(require 'use-package)
+(require 'dash)
+
+(defvar dotspacemacs-default-layout-name "Default")
+(defvar dotspacemacs-auto-resume-layouts nil)
+(defvar dotspacemacs-auto-generate-layout-names nil)
+(defvar spacemacs-force-resume-layouts nil)
+(defvar spacemacs-cache-directory (file-name-as-directory (make-temp-file "layouts-" t)))
+(add-hook 'kill-emacs-hook (lambda () (delete-directory spacemacs-cache-directory t)))
+
+;; Only the parts of `spacemacs-layouts/init-persp-mode' that need the core.
+(defmacro spacemacs|transient-state-format-hint (&rest _))
+(defmacro spacemacs|define-transient-state (&rest _))
+(defmacro spacemacs|hide-lighter (&rest _))
+(defalias 'spacemacs/defer-until-after-user-config #'ignore)
+(defalias 'spacemacs/declare-prefix #'ignore)
+(defalias 'spacemacs/set-leader-keys #'ignore)
+(defalias 'spacemacs/mplist-get-values #'ignore)
+
+(let ((layer (expand-file-name "../../../../layers/+spacemacs/spacemacs-layouts/"
+                               (file-name-directory (or load-file-name buffer-file-name)))))
+  (dolist (file '("config.el" "funcs.el" "packages.el"))
+    (load (expand-file-name file layer) nil t)))
+(spacemacs-layouts/init-persp-mode)
+(require 'persp-mode)
+(setq persp-auto-save-opt 0)
+(persp-mode)
+
+(defvar layouts-test-var 'initial)
+
+(defmacro layouts-test-with-layouts (&rest body)
+  "Run BODY, then return to the default layout and remove the others."
+  (declare (indent 0))
+  `(let ((persp-autokill-buffer-on-remove 'kill-weak)
+         (spacemacs--layout-local-map (make-hash-table :test 'equal))
+         (spacemacs--layout-local-variables '((layouts-test-var . initial))))
+     (setq layouts-test-var 'initial)
+     (unwind-protect (progn ,@body)
+       (persp-switch persp-nil-name)
+       (dolist (name (persp-names))
+         (unless (equal name persp-nil-name)
+           (persp-kill-without-buffers name))))))
+
+(defmacro layouts-test-choosing (name &rest body)
+  "Run BODY while the layout prompt returns NAME, or quits if it is nil."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'persp-read-persp)
+              (lambda (&rest _) (or ,name (signal 'quit nil)))))
+     ,@body))
+
+(ert-deftest spacemacs-layouts-local-variables-follow-the-layout ()
+  (layouts-test-with-layouts
+    (persp-switch "A")
+    (setq layouts-test-var 'a)
+    (persp-switch "B")
+    (should (eq layouts-test-var 'initial))
+    (setq layouts-test-var 'b)
+    (persp-switch "A")
+    (should (eq layouts-test-var 'a))
+    ;; Switching to the current layout keeps its values.
+    (persp-switch "A")
+    (should (eq layouts-test-var 'a))))
+
+(ert-deftest spacemacs-layouts-local-variables-follow-a-prompted-switch ()
+  (layouts-test-with-layouts
+    (persp-switch "A")
+    (setq layouts-test-var 'a)
+    (persp-switch "B")
+    (setq layouts-test-var 'b)
+    (layouts-test-choosing "A" (persp-switch nil))
+    (should (eq layouts-test-var 'a))
+    (layouts-test-choosing nil
+      (should (eq 'quit (condition-case nil (persp-switch nil) (quit 'quit)))))
+    (should (eq layouts-test-var 'a))
+    (persp-switch "B")
+    (should (eq layouts-test-var 'b))))
+
+(ert-deftest spacemacs-layouts-local-variables-after-killing-a-layout ()
+  (layouts-test-with-layouts
+    (setq layouts-test-var 'default)
+    (persp-switch "A")
+    (setq layouts-test-var 'a)
+    (persp-kill "A")
+    (should (eq layouts-test-var 'default))
+    ;; A new layout does not inherit from a killed one with the same name.
+    (persp-switch "A")
+    (should (eq layouts-test-var 'initial))))
+
+(ert-deftest spacemacs-layouts-local-variables-ignore-other-frames ()
+  (layouts-test-with-layouts
+    (persp-switch "A")
+    (setq layouts-test-var 'a)
+    (run-hook-with-args 'persp-before-switch-functions "B" 'another-frame)
+    (should (eq layouts-test-var 'a))))
