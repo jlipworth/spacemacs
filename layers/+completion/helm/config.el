@@ -52,4 +52,3 @@
     (side . ,helm-position)
     (window-width . 0.6)
     (window-height . 0.4)))
-(defvar spacemacs-display-buffer-alist nil)
