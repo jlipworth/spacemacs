@@ -29,7 +29,7 @@ None of DIRS is in `load-path'."
            ,@body)
        (unless enabled
          (advice-remove 'require #'spacemacs//require-load-hints)
-         (advice-remove 'package-unpack #'spacemacs//reset-load-hints))
+         (advice-remove 'package-unpack #'spacemacs//without-load-hints))
        (delete-directory root t))))
 
 (defun test-load-hints--write (dir library &optional value)
@@ -133,13 +133,34 @@ hints were disabled."
       (require 'lh-cwd))
     (should (eq test-load-hints--from 'cwd))))
 
-(ert-deftest test-load-hints--sees-files-of-a-reinstalled-package ()
-  "Installing a package again can add files to a directory already listed."
-  (cl-letf (((symbol-function 'package-unpack) #'ignore))
-    (test-load-hints--with-dirs (dir1 dir2)
-      (test-load-hints--write dir2 "lh-added")
-      (setq load-path (append (list dir1 dir2) load-path))
-      (should (equal (spacemacs//lookup-load-hints "lh-added") dir2))
-      (test-load-hints--write dir1 "lh-added")
-      (package-unpack nil)
-      (should (equal (spacemacs//lookup-load-hints "lh-added") dir1)))))
+(ert-deftest test-load-hints--package-installation-loads-new-files ()
+  "Installing a package adds files to its directory and loads them.
+The directory may already have been listed."
+  (test-load-hints--with-dirs (builtin source elpa)
+    (require 'package)
+    (let* ((package-user-dir elpa)
+           (package-alist nil)
+           (package-activated-list nil)
+           (package-load-list '(all))
+           (package-native-compile nil)
+           (dir (expand-file-name "lh-pkg-1.0" elpa)))
+      (test-load-hints--write builtin "lh-added" 'builtin)
+      (make-directory dir)
+      (setq load-path (append (list dir builtin) load-path))
+      (should (equal (spacemacs//lookup-load-hints "lh-added") builtin))
+      ;; the package is activated, and its autoloads evaluated, while it is
+      ;; being installed
+      (let ((file (expand-file-name "lh-pkg.el" source)))
+        (with-temp-file file
+          (insert ";;; lh-pkg.el --- Test  -*- lexical-binding: t -*-\n"
+                  ";; Version: 1.0\n;;; Commentary:\n;; Test\n;;; Code:\n"
+                  ";;;###autoload\n(require 'lh-added)\n"
+                  "(provide 'lh-pkg)\n;;; lh-pkg.el ends here\n"))
+        (cl-letf* ((generate (symbol-function 'package--make-autoloads-and-stuff))
+                   ((symbol-function 'package--make-autoloads-and-stuff)
+                    (lambda (desc pkg-dir)
+                      (test-load-hints--write pkg-dir "lh-added" 'package)
+                      (funcall generate desc pkg-dir))))
+          (package-install-file file)))
+      (should (eq test-load-hints--from 'package))
+      (should (file-equal-p (spacemacs//lookup-load-hints "lh-added") dir)))))
