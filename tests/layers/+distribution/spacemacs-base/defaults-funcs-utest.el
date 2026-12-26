@@ -102,6 +102,18 @@
           (should first)
           (should (equal (format-in "/repo/") first))
           (should (= lookups 1)))
+        ;; but not for long: the remote may change
+        (let ((entry (gethash "/repo/" spacemacs--bug-reference-vc-settings)))
+          (setcar entry (- (car entry) 61))
+          (format-in "/repo/")
+          (should (= lookups 2)))
+        ;; The directory of the file counts, not `default-directory'.
+        (with-temp-buffer
+          (setq default-directory "/repo/"
+                buffer-file-name "/other/file.el")
+          (bug-reference-try-setup-from-vc)
+          (setq buffer-file-name nil)
+          (should (= lookups 3)))
         ;; Failures are not remembered: a remote may be added later.
         (should-not (format-in "/none/"))
         (setq lookups 0)
