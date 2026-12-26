@@ -42,4 +42,15 @@
       (command-execute 'lazy-helm/helm-funcs-test-command)
       (should (equal received '(nil (4)))))))
 
+(ert-deftest spacemacs-helm-delayed-keys-override-only-the-defaults ()
+  (cl-letf (((symbol-function 'dotspacemacs/user-config)
+             (lambda () (spacemacs/set-leader-keys "hdk" 'ignore))))
+    (run-hooks 'emacs-startup-hook))
+  (should (eq (helm-funcs-test--key "h d a") 'lazy-helm/helm-apropos))
+  (should (eq (helm-funcs-test--key "h d F") 'lazy-helm/spacemacs/helm-faces))
+  (should (eq (helm-funcs-test--key "f e l") 'find-library))
+  (should (eq (helm-funcs-test--key "h d t") 'describe-text-properties))
+  (should (eq (helm-funcs-test--key "h d T") 'lazy-helm/describe-theme))
+  (should (eq (helm-funcs-test--key "h d k") 'ignore)))
+
 ;;; helm-funcs-utest.el ends here
