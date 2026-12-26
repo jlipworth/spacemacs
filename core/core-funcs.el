@@ -23,18 +23,6 @@
 (defvar spacemacs-repl-list '()
   "List of all registered REPLs.")
 
-(defmacro spacemacs|dotspacemacs-backward-compatibility (variable default)
-  "Return `if' sexp for backward compatibility with old dotspacemacs
-values."
-  (declare (obsolete nil "The `spacemacs|dotspacemacs-backward-compatibility' macro will be removed after 2025.
-Please reinstall the package which relies on this macro (such as `hybrid-mode')"))
-  ;; Display a warning in addition to the obsolete declaration.  This macro is
-  ;; used in autoload forms in `hybrid-mode' which are interpreted (not
-  ;; byte-compiled).
-  (warn "The `spacemacs|dotspacemacs-backward-compatibility' macro will be removed after 2025.
-Please reinstall the package which relies on this macro (such as `hybrid-mode')")
-  `(if (boundp ',variable) ,variable ',default))
-
 (defun spacemacs/system-is-mac ()
   (eq system-type 'darwin))
 
@@ -325,8 +313,6 @@ buffer."
   (interactive)
   (let ((message-log-max nil))
     (apply 'message msg args)))
-
-(define-obsolete-function-alias 'spacemacs/derived-mode-p 'provided-mode-derived-p "2024-06")
 
 (defun spacemacs//alternate-buffer-skip (_window buffer _bury-or-kill)
   "For use as `switch-to-prev-buffer-skip' in `spacemacs/alternate-buffer'."
