@@ -25,6 +25,8 @@
 (require 'core-command-line)
 (require 'core-configuration-layer)
 
+(defvar quelpa-build-dir)
+
 (defun helper--add-layers (layers &optional usedp)
   "Set the layer variables given a list of LAYERS objects."
   (dolist (layer layers)
@@ -2124,6 +2126,73 @@
                  (gethash 'pkg2 configuration-layer--indexed-packages))
           (equal (cfgl-package :name 'pkg1 :owners '(layer-dotfile-3))
                  (gethash 'pkg1 configuration-layer--indexed-packages))))))
+
+;; ---------------------------------------------------------------------------
+;; configuration-layer//new-version-available-p
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-new-version-available-p--failing-recipe-is-skipped ()
+  (let ((configuration-layer--indexed-packages (make-hash-table :test 'eq))
+        (configuration-layer--check-new-version-error-packages nil)
+        (quelpa-build-dir "/quelpa/build")
+        (package-archive-contents nil)
+        (package-alist
+         (mapcar (lambda (name)
+                   (list name (package-desc-create :name name :version '(1 0))))
+                 '(bad good current))))
+    (helper--add-packages
+     (mapcar (lambda (name)
+               (cfgl-package :name name :owners '(layer1)
+                             :location '(recipe :fetcher github :repo "a/b")))
+             '(bad good current)))
+    (cl-letf (((symbol-function 'quelpa-checkout)
+               (lambda (rcp _dir)
+                 (pcase (car rcp)
+                   ('bad (error "Failed to checkout"))
+                   ('good "2.0"))))
+              ((symbol-function 'message) 'ignore))
+      (should (equal '(good)
+                     (let (debug-on-error)
+                       (configuration-layer//get-packages-to-update
+                        '(bad good current)))))
+      (should (equal '(bad)
+                     configuration-layer--check-new-version-error-packages)))))
+
+;; ---------------------------------------------------------------------------
+;; configuration-layer//update-packages, configuration-layer/rollback
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-update-packages--built-in-package-without-elpa-version ()
+  "Update and roll back a package of which only the built-in version exists."
+  (let* ((root (file-name-as-directory (make-temp-file "spacemacs-update" t)))
+         (configuration-layer-rollback-directory (concat root "rollback/"))
+         (package-user-dir (concat root "elpa/"))
+         (pkg-dir (concat package-user-dir "foo-1.0"))
+         (foo (package-desc-create :name 'foo :version '(1 0) :dir pkg-dir))
+         (package-alist `((foo ,foo)))
+         (dotspacemacs-frozen-packages nil)
+         deleted)
+    (unwind-protect
+        (cl-letf (((symbol-function 'configuration-layer//package-delete)
+                   (lambda (desc)
+                     (push (package-desc-name desc) deleted)
+                     (delete-directory (package-desc-dir desc) t)))
+                  ((symbol-function 'spacemacs-buffer/append) 'ignore)
+                  ((symbol-function 'spacemacs-buffer/replace-last-line) 'ignore)
+                  ((symbol-function 'spacemacs-buffer/insert-page-break) 'ignore)
+                  ((symbol-function 'spacemacs//redisplay) 'ignore)
+                  ((symbol-function 'message) 'ignore))
+          (make-directory pkg-dir t)
+          ;; transient is built-in and is not in `package-alist'
+          (configuration-layer//update-packages '(transient foo))
+          (should (equal '(foo) deleted))
+          (should-not (file-exists-p pkg-dir))
+          (setq package-alist nil)
+          (configuration-layer/rollback
+           (car (directory-files configuration-layer-rollback-directory
+                                 nil "\\`[0-9]")))
+          (should (file-exists-p pkg-dir)))
+      (delete-directory root t))))
 
 ;; ---------------------------------------------------------------------------
 ;; configuration-layer/make-all-packages

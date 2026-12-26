@@ -1965,9 +1965,14 @@ installing PKG from ELPA, because no archive offers a newer version."
                    (and pkg (not (eq 'built-in (oref pkg location))))))
       (setq new-version
             (if recipe
-                (or (quelpa-checkout (configuration-layer//make-quelpa-recipe pkg)
-                                     (expand-file-name (symbol-name pkg-name) quelpa-build-dir))
-                    cur-version)
+                ;; a failing recipe must not prevent the other packages from
+                ;; being updated, nil reports it as skipped
+                (condition-case-unless-debug err
+                    (or (quelpa-checkout (configuration-layer//make-quelpa-recipe pkg)
+                                         (expand-file-name (symbol-name pkg-name) quelpa-build-dir))
+                        cur-version)
+                  (error (message "%s" (error-message-string err))
+                         nil))
               (configuration-layer//get-latest-package-version-string
                pkg-name)))
       ;; (message "%s: %s > %s ?" pkg-name cur-version new-version)
@@ -2362,7 +2367,9 @@ in the back-up directory."
          (format "--> preparing update of package %s... [%s/%s]"
                  pkg upgraded-count upgrade-count) t)
         (spacemacs//redisplay)
-        (configuration-layer//package-delete (cadr (assq pkg package-alist)))
+        ;; there is nothing to delete when only the built-in version exists
+        (when-let* ((pkg-desc (cadr (assq pkg package-alist))))
+          (configuration-layer//package-delete pkg-desc))
         (setq configuration-layer--packages-to-update
               (delq pkg configuration-layer--packages-to-update))))
     (spacemacs-buffer/append
@@ -2448,9 +2455,10 @@ Rollback slots are stored in
                              (expand-file-name
                               (concat rollback-dir (file-name-as-directory
                                                     pkg-dir-name)))))
-               (dest-dir (expand-file-name
-                          (concat elpa-dir (file-name-as-directory
-                                            pkg-dir-name)))))
+               (dest-dir (and pkg-dir-name
+                              (expand-file-name
+                               (concat elpa-dir (file-name-as-directory
+                                                 pkg-dir-name))))))
           (unless (memq pkg dotspacemacs-frozen-packages)
             (setq rollbacked-count (1+ rollbacked-count))
             (if (string-equal (format "%S-%s" pkg installed-ver) pkg-dir-name)
