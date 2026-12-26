@@ -85,4 +85,12 @@
       (spacemacs//helm-restore-display)
       (should display-buffer-alist))))
 
+(ert-deftest spacemacs-helm-transient-state-actions ()
+  (let (selected)
+    (cl-letf (((symbol-function 'helm-select-nth-action)
+               (lambda (n) (push n selected))))
+      (dotimes (n 10)
+        (funcall (intern (format "spacemacs/helm-action-%d" (1+ n))))))
+    (should (equal (nreverse selected) (number-sequence 0 9)))))
+
 ;;; helm-funcs-utest.el ends here

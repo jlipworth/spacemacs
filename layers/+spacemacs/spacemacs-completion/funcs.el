@@ -145,12 +145,12 @@ See https://github.com/syl20bnr/spacemacs/issues/3700"
 (defun spacemacs//define-helm-action-functions ()
   "Define Spacemacs functions to pick actions."
   (dotimes (n 10)
-    (let ((func (intern (format "spacemacs/helm-action-%d" n)))
-          (doc (format "Select helm action #%d" n)))
+    (let ((func (intern (format "spacemacs/helm-action-%d" (1+ n))))
+          (doc (format "Select helm action #%d" (1+ n))))
       (eval `(defun ,func ()
                ,doc
                (interactive)
-               (helm-select-nth-action ,(1- n)))))))
+               (helm-select-nth-action ,n))))))
 
 (defun spacemacs/helm-ts-edit ()
   "Switch in edit mode depending on the current helm buffer."
