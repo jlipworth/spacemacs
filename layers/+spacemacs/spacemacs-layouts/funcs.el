@@ -545,8 +545,8 @@ perspectives does."
   (spacemacs||switch-project-persp project
     (let ((projectile-completion-system 'helm)
           (helm-quit-hook (append helm-quit-hook
-                                  (lambda ()
-                                    (persp-kill-without-buffers project)))))
+                                  (list (lambda ()
+                                          (persp-kill-without-buffers project))))))
       ;; HACK Fixes the bug reported in
       ;; https://github.com/syl20bnr/spacemacs/issues/17074#issuecomment-3134120413.
       ;; `helm-projectile' is invoked as our `projectile-switch-project-action'.
@@ -567,8 +567,8 @@ Run PROJECT-ACTION on project."
       (let ((projectile-completion-system 'helm)
             (projectile-switch-project-action project-action)
             (helm-quit-hook (append helm-quit-hook
-                                    (lambda ()
-                                      (persp-kill-without-buffers project)))))
+                                    (list (lambda ()
+                                            (persp-kill-without-buffers project))))))
         (projectile-switch-project-by-name project)))))
 
 (defun spacemacs/helm-persp-switch-project (arg)
