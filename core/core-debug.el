@@ -242,7 +242,7 @@ In case it's killed by other programs, it's also send to \"*Messages*\" buffer."
   (interactive)
   (let ((sysinfo (spacemacs//describe-system-info-string)))
     (kill-new sysinfo)
-    (message sysinfo)
+    (message "%s" sysinfo)
     (message (concat "Information has been copied to clipboard.\n"
                      "You can paste it in the gitter chat.\n"
                      "Check the \"*Messages*\" buffer if you need to review it"))))
@@ -261,7 +261,7 @@ In case it's killed by other programs, it's also send to \"*Messages*\" buffer."
   (interactive)
   (let ((keys (spacemacs//describe-last-keys-string)))
     (kill-new keys)
-    (message keys)
+    (message "%s" keys)
     (message (concat "Information has been copied to clipboard.\n"
                      (propertize
                       "PLEASE REVIEW THE DATA BEFORE GOING FURTHER AS IT CAN CONTAIN SENSITIVE DATA (PASSWORD, ...)\n"
