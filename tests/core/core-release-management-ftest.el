@@ -63,7 +63,7 @@
 ;; ---------------------------------------------------------------------------
 
 (ert-deftest test-git-fetch-tags--command-is-working ()
-  (should (equal t (spacemacs//git-fetch-tags "origin" "master"))))
+  (should (equal t (spacemacs//git-fetch-tags "origin" "develop"))))
 
 (ert-deftest test-git-fetch-tags--input-is-not-a-remote ()
   (should (equal nil (spacemacs//git-fetch-tags "qwerty" "master"))))
