@@ -115,7 +115,8 @@ See `dotspacemacs-enable-load-hints'.")
   "Hash table mapping library basenames to their directory in `load-path'.")
 
 (defvar spacemacs--load-hints-path nil
-  "Value of `load-path' that `spacemacs--load-hints-table' was built from.")
+  "Copy of the `load-path' that `spacemacs--load-hints-table' was built from.
+A copy, because `load-path' can be modified destructively.")
 
 (defvar spacemacs--load-hints-listings (make-hash-table :test 'equal)
   "Hash table mapping directories to the basenames of their libraries.")
@@ -138,19 +139,27 @@ See `dotspacemacs-enable-load-hints'.")
   "Make `spacemacs--load-hints-table' reflect the current `load-path'.
 Packages prepend their directory to `load-path' when they are activated, so
 only the new directories are indexed as long as the known ones are its tail."
-  (unless (eq load-path spacemacs--load-hints-path)
-    (let ((path load-path)
-          new)
-      (while (and path (not (eq path spacemacs--load-hints-path)))
-        (push (pop path) new))
-      (unless path
-        (clrhash spacemacs--load-hints-table))
+  (unless (equal load-path spacemacs--load-hints-path)
+    (let ((count (- (length load-path) (length spacemacs--load-hints-path))))
+      (unless (and (> count 0)
+                   (equal (nthcdr count load-path) spacemacs--load-hints-path))
+        (clrhash spacemacs--load-hints-table)
+        (setq count (length load-path)))
       ;; From the last to the first, so that the first directory wins.
-      (dolist (dir new)
-        (when (stringp dir)
-          (dolist (base (spacemacs//load-hints-listing dir))
-            (puthash base dir spacemacs--load-hints-table))))
-      (setq spacemacs--load-hints-path load-path))))
+      (dolist (dir (nreverse (take count load-path)))
+        (if (and dir (file-name-absolute-p dir))
+            (dolist (base (spacemacs//load-hints-listing dir))
+              (puthash base dir spacemacs--load-hints-table))
+          ;; This entry depends on `default-directory' and may contain any of
+          ;; the libraries found after it.
+          (clrhash spacemacs--load-hints-table)))
+      (setq spacemacs--load-hints-path (copy-sequence load-path)))))
+
+(defun spacemacs//reset-load-hints (&rest _)
+  "Forget the directory listings, after a package has been installed."
+  (clrhash spacemacs--load-hints-table)
+  (clrhash spacemacs--load-hints-listings)
+  (setq spacemacs--load-hints-path nil))
 
 (defun spacemacs//lookup-load-hints (file)
   "Return the first directory of `load-path' known to contain library FILE."
@@ -176,7 +185,9 @@ This saves searching the whole `load-path' for it."
 (defun spacemacs//activate-load-hints ()
   "Let `require' find libraries without searching the whole `load-path'."
   (advice-add 'require :filter-args #'spacemacs//require-load-hints
-              '((depth . -99))))
+              '((depth . -99)))
+  ;; reinstalling the same version adds files to a directory already listed
+  (advice-add 'package-unpack :after #'spacemacs//reset-load-hints))
 
 ;; Main initialization function for Spacemacs startup.
 (defun spacemacs/init ()
