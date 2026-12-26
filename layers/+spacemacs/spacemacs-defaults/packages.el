@@ -382,8 +382,13 @@
     (spacemacs//set-history-file-default 'recentf-save-file "recentf")
     (setq recentf-max-saved-items 1000
           recentf-auto-cleanup 'never
-          recentf-auto-save-timer (run-with-idle-timer 600 t
-                                                       'recentf-save-list))
+          recentf-auto-save-timer
+          (run-with-idle-timer
+           600 t
+           (lambda ()
+             ;; The list is only read from disk when `recentf-mode' is turned
+             ;; on; saving it before that would empty the file.
+             (when recentf-mode (recentf-save-list)))))
     :config
     (add-to-list 'recentf-exclude
                  (recentf-expand-file-name spacemacs-cache-directory))
