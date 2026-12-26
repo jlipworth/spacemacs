@@ -33,7 +33,8 @@
                   (not (eq (bound-and-true-p ranger-override-dired) 'dirvish))))
     (treemacs-all-the-icons :toggle treemacs-use-all-the-icons-theme)
     (treemacs-magit :requires magit)
-    (treemacs-persp :requires persp-mode)
+    (treemacs-persp :requires persp-mode
+                    :toggle (eq treemacs-use-scope-type 'Perspectives))
     treemacs-projectile
     winum
     ))
@@ -108,8 +109,7 @@
 (defun treemacs/init-treemacs-persp ()
   (use-package treemacs-persp
     :after treemacs persp-mode
-    :config (when (eq treemacs-use-scope-type 'Perspectives)
-              (treemacs-set-scope-type 'Perspectives))))
+    :config (treemacs-set-scope-type 'Perspectives)))
 
 (defun treemacs/init-treemacs-icons-dired ()
   (use-package treemacs-icons-dired
