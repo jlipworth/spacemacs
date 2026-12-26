@@ -1701,8 +1701,8 @@ argument is changed to nil.  If the indentation would not be enabled
 based on the major mode, ARGS (including the prefix argument) is passed
 through unchanged."
   (evil-with-single-undo
-    (let ((enable (and (not (derived-mode-p spacemacs-indent-sensitive-modes))
-                       (derived-mode-p spacemacs-yank-indent-modes)))
+    (let ((enable (and (not (apply #'derived-mode-p spacemacs-indent-sensitive-modes))
+                       (apply #'derived-mode-p spacemacs-yank-indent-modes)))
           (last-paste evil-last-paste))
       (when (and enable (equal '(4) (car args)))
         (setf (car args) nil
