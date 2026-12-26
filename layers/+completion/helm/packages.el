@@ -77,7 +77,6 @@
     :defer t
     :commands (helm-grep-git-1)
     :init
-    (spacemacs|diminish helm-ff-cache-mode)
     (spacemacs|add-transient-hook completing-read
       (lambda (&rest _args) (require 'helm))
       lazy-load-helm-for-completing-read)
@@ -230,8 +229,7 @@
       (define-key helm-bookmark-map
                   (kbd "C-f") 'helm-bookmark-toggle-filename)
       (define-key helm-bookmark-map
-                  (kbd "S-<return>") 'helm-bookmark-run-jump-other-window)
-      (define-key helm-bookmark-map (kbd "C-/") 'helm-bookmark-help))
+                  (kbd "S-<return>") 'helm-bookmark-run-jump-other-window))
     (with-eval-after-load 'helm-bookmark
       (simpler-helm-bookmark-keybindings))
     (when (configuration-layer/package-used-p 'winum)
