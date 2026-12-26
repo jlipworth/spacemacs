@@ -60,18 +60,35 @@
 (ert-deftest test-quelpa--run--async-exits-only-its-own-recursive-edit ()
   (let ((quelpa-async-p t)
         (edits 0)
-        (exits 0))
-    (cl-letf (((symbol-function 'recursive-edit)
+        (exits 0)
+        (depth 0)
+        nested)
+    (cl-letf (((symbol-function 'recursion-depth) (lambda () depth))
+              ((symbol-function 'recursive-edit)
                (lambda ()
                  (cl-incf edits)
+                 (cl-incf depth)
                  (catch 'exit
-                   (while t (accept-process-output nil 0.1)))))
+                   (when nested
+                     ;; the user enters another one and leaves it later
+                     (cl-incf depth)
+                     (sleep-for 0.5)
+                     (setq nested 'left)
+                     (cl-decf depth))
+                   (while t (accept-process-output nil 0.1)))
+                 (cl-decf depth)))
               ((symbol-function 'exit-recursive-edit)
                (lambda ()
                  (cl-incf exits)
                  (throw 'exit nil))))
+      (setq nested t)
       (should (equal 3 (car (core-quelpa-utest--run "sleep 0.1; exit 3"))))
       (should (equal '(1 1) (list edits exits)))
+      ;; the nested one was not exited by the sentinel
+      (should (eq nested 'left))
+      (setq nested nil)
+      (should (equal 3 (car (core-quelpa-utest--run "sleep 0.1; exit 3"))))
+      (should (equal '(2 2) (list edits exits)))
       ;; The process ends before `quelpa--run' waits for it: the user may be
       ;; in a recursive edit of the debugger, for example.
       (let ((wait (lambda (proc)
@@ -81,7 +98,7 @@
         (unwind-protect
             (should (equal 3 (car (core-quelpa-utest--run "exit 3"))))
           (advice-remove 'make-process wait)))
-      (should (equal '(1 1) (list edits exits))))))
+      (should (equal '(2 2) (list edits exits))))))
 
 ;; ---------------------------------------------------------------------------
 ;; quelpa-build--checkout-git
