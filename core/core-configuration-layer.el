@@ -799,7 +799,9 @@ If USEDP or `configuration-layer--load-packages-files' is non-nil then the
                                   ;; default value
                                   'all)))
         (oset obj dir dir)
-        (when usedp
+        ;; a layer declared by name only, e.g. by the distribution, must keep
+        ;; the properties set in the dotfile
+        (when (and usedp (listp layer-specs))
           (oset obj disabled-for disabled)
           (oset obj enabled-for enabled)
           (oset obj variables variables)
@@ -1511,7 +1513,8 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
                     (configuration-layer/get-layer layer-name)
                     usedp)))
           (configuration-layer//add-layer obj usedp)
-          (configuration-layer//set-layer-variables obj)
+          (when usedp
+            (configuration-layer//set-layer-variables obj))
           (when (and (not skip-layer-deps)
                      (not (oref layer deps-loaded))
                      (or usedp configuration-layer--load-packages-files))
