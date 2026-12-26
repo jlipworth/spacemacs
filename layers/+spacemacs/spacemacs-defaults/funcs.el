@@ -1702,16 +1702,23 @@ based on the major mode, ARGS (including the prefix argument) is passed
 through unchanged."
   (evil-with-single-undo
     (let ((enable (and (not (derived-mode-p spacemacs-indent-sensitive-modes))
-                       (derived-mode-p spacemacs-yank-indent-modes))))
+                       (derived-mode-p spacemacs-yank-indent-modes)))
+          (last-paste evil-last-paste))
       (when (and enable (equal '(4) (car args)))
         (setf (car args) nil
               enable nil))
       (prog1
           (apply yank-func args)
         (when enable
-          (let ((transient-mark-mode nil))
-            (spacemacs/yank-advised-indent-function (region-beginning)
-                                                    (region-end))))))))
+          (if (eq last-paste evil-last-paste)
+              (let ((transient-mark-mode nil))
+                (spacemacs/yank-advised-indent-function (region-beginning)
+                                                        (region-end)))
+            ;; Evil pasted the text.  It does not set the mark when pasting
+            ;; whole lines or blocks, only its own markers.
+            (spacemacs/yank-advised-indent-function
+             (evil-get-marker ?\[)
+             (min (1+ (evil-get-marker ?\])) (point-max)))))))))
 
 (dolist (func '(yank yank-pop evil-paste-before evil-paste-after))
   (advice-add func :around #'spacemacs//yank-indent-region))
