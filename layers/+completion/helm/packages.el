@@ -129,7 +129,9 @@
     (spacemacs||set-helm-key "ss"   spacemacs/helm-occur)
     (spacemacs||set-helm-key "sS"   spacemacs/helm-occur-region-or-symbol)
     (evil-add-command-properties 'spacemacs/helm-occur :jump t)
+    (evil-add-command-properties 'lazy-helm/spacemacs/helm-occur :jump t)
     (evil-add-command-properties 'spacemacs/helm-occur-region-or-symbol :jump t)
+    (evil-add-command-properties 'lazy-helm/spacemacs/helm-occur-region-or-symbol :jump t)
     ;; search with grep
     (spacemacs||set-helm-key "sgb"  spacemacs/helm-buffers-do-grep)
     (spacemacs||set-helm-key
@@ -282,8 +284,6 @@
       "srB" '("rg-search buffers w/ input" .
               spacemacs/helm-buffers-do-rg-region-or-symbol)
       ;; current file scope
-      "ss"  'spacemacs/helm-file-smart-do-search
-      "sS"  'spacemacs/helm-file-smart-do-search-region-or-symbol
       "saa" 'helm-ag-this-file
       "saA" 'spacemacs/helm-file-do-ag-region-or-symbol
       ;; files scope
