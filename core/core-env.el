@@ -34,9 +34,19 @@
 
 (defvar spacemacs-ignored-environment-variables
   '(
+    "^AI_AGENT$"
+    "^CLAUDECODE$"
+    "^CLAUDE_CODE_CHILD_"
+    "^CLAUDE_CODE_ENTRYPOINT$"
+    "^CLAUDE_CODE_MESSAGING_"
+    "^CLAUDE_CODE_SESSION"
+    "^CLAUDE_CODE_SSE_PORT$"
+    "^CLAUDE_CODE_TASK_LIST_ID$"
+    "^CLAUDE_PID$"
     "DBUS_SESSION_BUS_ADDRESS"
     "DESKTOP_STARTUP_ID"
     "DISPLAY"
+    "^ELECTRON_RUN_AS_NODE$"
     "GPG_AGENT_INFO"
     "ICEAUTHORITY"
     "INVOCATION_ID"
@@ -55,6 +65,19 @@ imported into the `.spacemacs.env' file.")
 
 (defvar spacemacs--spacemacs-env-loaded nil
   "non-nil if `spacemacs/load-spacemacs-env' has been called at least once.")
+
+(defun spacemacs//remove-ignored-environment-variables (beg)
+  "Delete the lines after BEG that set an ignored environment variable.
+See `spacemacs-ignored-environment-variables'."
+  (save-excursion
+    (goto-char beg)
+    (while (not (eobp))
+      (if (and (looking-at "\\([^=\n]+\\)=")
+               (let ((name (match-string 1)))
+                 (seq-some (lambda (regexp) (string-match-p regexp name))
+                           spacemacs-ignored-environment-variables)))
+          (delete-region (point) (line-beginning-position 2))
+        (forward-line)))))
 
 (defun spacemacs//init-spacemacs-env (&optional force)
   "Attempt to fetch the environment variables from the users shell.
@@ -125,8 +148,7 @@ current contents of the file will be overwritten."
           ;; remove adjacent duplicated lines
           (delete-duplicate-lines env-point (point-max) nil t)
           ;; remove ignored environment variables
-          (dolist (v spacemacs-ignored-environment-variables)
-            (flush-lines v env-point (point-max))))))
+          (spacemacs//remove-ignored-environment-variables env-point))))
     (spacemacs-buffer/warning
      (concat "Spacemacs has imported your environment variables from "
              "your shell and saved them to `%s'.\n"
