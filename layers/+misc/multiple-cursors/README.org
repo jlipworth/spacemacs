@@ -113,7 +113,7 @@ Not all Emacs commands may be compatible with =mc=.
 
 To run interactive ~M-x~ commands with =mc=, run the command first. This will result
 with application of the command to the leading cursor. Then press =C-:= to apply the
-command to consequtive cursors. If this is not the case or you want a command to be
+command to consecutive cursors. If this is not the case or you want a command to be
 executed only once, configure the =mc/cmds-to-run-once= variable of the layer like
 in the following example.
 
