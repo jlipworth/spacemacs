@@ -21,6 +21,7 @@
 
 (require 'bug-reference)
 (require 'cl-lib)
+(require 'recentf)
 (require 'tramp)
 
 (ert-deftest test-uniquify-lines-stays-in-region ()
@@ -68,6 +69,16 @@
           (should (equal (mapcar #'buffer-live-p buffers) '(nil t nil)))
           (should (equal layout buffers)))
       (mapc #'kill-buffer (seq-filter #'buffer-live-p buffers)))))
+
+(ert-deftest test-recentf-timer-does-not-save-unloaded-list ()
+  (let ((saves 0)
+        (save (timer--function recentf-auto-save-timer)))
+    (cl-letf (((symbol-function 'recentf-save-list)
+               (lambda () (cl-incf saves))))
+      (let ((recentf-mode nil)) (funcall save))
+      (should (= saves 0))
+      (let ((recentf-mode t)) (funcall save))
+      (should (= saves 1)))))
 
 (ert-deftest test-bug-reference-settings-reused-per-directory ()
   (let ((spacemacs--bug-reference-vc-settings (make-hash-table :test 'equal))
