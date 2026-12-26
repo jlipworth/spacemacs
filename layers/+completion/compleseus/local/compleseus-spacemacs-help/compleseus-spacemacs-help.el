@@ -30,12 +30,14 @@
 (require 'core-configuration-layer)
 
 (defvar compleseus-spacemacs--initialized nil
-  "Non nil if compleseus-spacemacs is initialized.")
+  "Package index for which compleseus-spacemacs is initialized.
+A reload of the dotfile creates a new index without the unused packages.")
 
 (defun compleseus-spacemacs-help//init (&optional arg)
-  (when (or arg (null compleseus-spacemacs--initialized))
+  (when (or arg (not (eq compleseus-spacemacs--initialized
+                         configuration-layer--indexed-packages)))
     (configuration-layer/make-all-packages nil t)
-    (setq compleseus-spacemacs--initialized t)))
+    (setq compleseus-spacemacs--initialized configuration-layer--indexed-packages)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Docs

@@ -32,7 +32,8 @@
 (require 'core-configuration-layer)
 
 (defvar helm-spacemacs--initialized nil
-  "Non nil if helm-spacemacs is initialized.")
+  "Package index for which helm-spacemacs is initialized.
+A reload of the dotfile creates a new index without the unused packages.")
 
 ;;;###autoload
 (define-minor-mode helm-spacemacs-help-mode
@@ -41,9 +42,10 @@
   :global t)
 
 (defun helm-spacemacs-help//init (&optional arg)
-  (when (or arg (null helm-spacemacs--initialized))
+  (when (or arg (not (eq helm-spacemacs--initialized
+                         configuration-layer--indexed-packages)))
     (configuration-layer/make-all-packages nil t)
-    (setq helm-spacemacs--initialized t)))
+    (setq helm-spacemacs--initialized configuration-layer--indexed-packages)))
 
 ;;;###autoload
 (defun helm-spacemacs-help (arg)

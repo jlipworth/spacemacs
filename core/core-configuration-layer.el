@@ -1529,7 +1529,8 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
 
 (defun configuration-layer//declare-used-layers (layers-specs)
   "Declare used layers from LAYERS-SPECS list."
-  (setq configuration-layer--used-layers nil)
+  (setq configuration-layer--used-layers nil
+        configuration-layer--layers-dependencies nil)
   (let ((configuration-layer--declared-layers-usedp t))
     (unless configuration-layer-exclude-all-layers
       (dolist (layer-specs (remove nil layers-specs))
@@ -1547,9 +1548,14 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
             (reverse configuration-layer--used-layers)))
     ;; declare additional layer required by used layers
     ;; this layers will be at the beginning of `configuration-layer--used-layers'
-    (let ((ulayers (mapcar (lambda (x) (if (listp x) (car x) x)) layers-specs)))
-      (dolist (layer-name configuration-layer--layers-dependencies)
-        (unless (member layer-name ulayers)
+    (let ((ulayers (mapcar (lambda (x) (if (listp x) (car x) x)) layers-specs))
+          layer-names)
+      ;; declaring a dependency can add its own dependencies to the list
+      (while (setq layer-names
+                   (cl-remove-if (lambda (x) (memq x ulayers))
+                                 configuration-layer--layers-dependencies))
+        (dolist (layer-name layer-names)
+          (push layer-name ulayers)
           (configuration-layer/declare-layer layer-name))))
     ;; distribution and bootstrap layers are always first
     (let ((distribution (if configuration-layer-force-distribution
@@ -1681,7 +1687,11 @@ RNAME is the name symbol of another existing layer."
 
 (defun configuration-layer//declare-used-packages (layers)
   "Declare used packages contained in LAYERS."
-  (setq configuration-layer--used-packages nil)
+  ;; Start from scratch: the package objects of a previous load would keep the
+  ;; owners, exclusions and other properties the dotfile no longer asks for.
+  (setq configuration-layer--used-packages nil
+        configuration-layer--indexed-packages (make-hash-table)
+        configuration-layer--protected-packages nil)
   (let* ((warning-minimum-level :error))
     (configuration-layer/make-packages-from-layers layers t)
     (configuration-layer/make-packages-from-dotfile t)

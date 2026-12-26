@@ -31,7 +31,8 @@
 (require 'core-configuration-layer)
 
 (defvar ivy-spacemacs--initialized nil
-  "Non nil if ivy-spacemacs is initialized.")
+  "Package index for which ivy-spacemacs is initialized.
+A reload of the dotfile creates a new index without the unused packages.")
 
 ;; (defvar ivy-spacemacs-help-all-layers nil
 ;;   "Alist of all configuration layers.")
@@ -40,9 +41,10 @@
 ;;   "Hash table of all packages in all layers.")
 
 (defun ivy-spacemacs-help//init (&optional arg)
-  (when (or arg (null ivy-spacemacs--initialized))
+  (when (or arg (not (eq ivy-spacemacs--initialized
+                         configuration-layer--indexed-packages)))
     (configuration-layer/make-all-packages nil t)
-    (setq ivy-spacemacs--initialized t)))
+    (setq ivy-spacemacs--initialized configuration-layer--indexed-packages)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Docs
