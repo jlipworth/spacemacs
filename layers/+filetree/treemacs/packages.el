@@ -49,7 +49,6 @@
   (use-package treemacs
     :commands (treemacs-select-window
                treemacs-select-scope-type
-               treemacs--window-number-ten
                treemacs-current-visibility)
     :defer t
     :init
@@ -135,14 +134,7 @@
         ;; replace the which-key name
         (push '((nil . "winum-select-window-0-or-10") .
                 (nil . "treemacs-select-window"))
-              which-key-replacement-alist)
-        (with-eval-after-load 'treemacs
-          (dolist (n (number-sequence 1 5))
-            (add-to-list 'winum-ignored-buffers
-                         (format "%sFramebuffer-%s*"
-                                 (if (boundp 'treemacs-buffer-name-prefix)
-                                     treemacs-buffer-name-prefix
-                                   treemacs--buffer-name-prefix) n))))))))
+              which-key-replacement-alist)))))
 
 (defun treemacs/init-treemacs-magit ()
   (use-package treemacs-magit
