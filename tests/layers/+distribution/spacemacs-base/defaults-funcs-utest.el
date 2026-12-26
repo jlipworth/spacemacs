@@ -92,3 +92,14 @@
         (setq lookups 0)
         (should-not (format-in "/none/"))
         (should (> lookups 0))))))
+
+(ert-deftest test-evil-shift-width-follows-major-mode ()
+  (dolist (case '((dockerfile-mode . dockerfile-indent-offset)
+                  (nginx-mode . nginx-indent-level)
+                  (powershell-mode . powershell-indent)
+                  (swift-mode . swift-mode:basic-offset)))
+    (with-temp-buffer
+      (cl-progv (list (cdr case)) '(7)
+        (setq major-mode (car case))
+        (spacemacs//set-evil-shift-width)
+        (should (= evil-shift-width 7))))))
