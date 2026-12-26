@@ -98,6 +98,19 @@
                    "20260102." (quelpa-build--checkout-git 'foo config dir))))
       (delete-directory root t))))
 
+(ert-deftest test-quelpa-build--update-git-to-ref--submodules ()
+  (let ((dir (file-name-as-directory (make-temp-file "spacemacs-quelpa" t)))
+        commands)
+    (unwind-protect
+        (cl-letf (((symbol-function 'quelpa-build--run-process)
+                   (lambda (_dir &rest command) (push (cadr command) commands))))
+          (quelpa-build--update-git-to-ref dir "HEAD")
+          (should-not (member "submodule" commands))
+          (write-region "" nil (concat dir ".gitmodules") nil 'silent)
+          (quelpa-build--update-git-to-ref dir "HEAD")
+          (should (equal 2 (cl-count "submodule" commands :test #'equal))))
+      (delete-directory dir t))))
+
 (ert-deftest test-quelpa-build--run-process--git-does-not-prompt ()
   (with-temp-buffer
     (quelpa-build--run-process temporary-file-directory
