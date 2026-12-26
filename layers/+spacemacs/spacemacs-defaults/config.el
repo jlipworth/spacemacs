@@ -206,8 +206,10 @@ or `nil' to only save and not visit the file."
 (global-hl-line-mode t)
 ;; no blink
 (blink-cursor-mode 0)
-;; When emacs asks for "yes" or "no", let "y" or "n" suffice
-(fset 'yes-or-no-p 'y-or-n-p)
+;; When emacs asks for "yes" or "no", let "y" or "n" suffice.  Do not redefine
+;; `yes-or-no-p': it is a primitive, so native-comp would load (or compile) a
+;; trampoline for it at startup.
+(setq use-short-answers t)
 ;; draw underline lower
 (setq x-underline-at-descent-line t)
 ;; don't let the cursor go into minibuffer prompt
