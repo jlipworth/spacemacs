@@ -1687,7 +1687,7 @@ Punctuation is ignored."
 ;; This advice assumes that the advised function interactive spec passes
 ;; `current-prefix-arg' as its first argument.
 (defvar spacemacs--yank-indent-active nil
-  "Non-nil while an advised yank function runs.
+  "Non-nil while an advised yank function runs, `block' if it inserted a block.
 Pasting over a visual selection calls another paste function.")
 
 (defun spacemacs//yank-indent-region (yank-func &rest args)
@@ -1709,23 +1709,19 @@ through unchanged."
 
 (defun spacemacs//evil-paste-indent-region (paste-func &rest args)
   "Like `spacemacs//yank-indent-region', for the Evil command PASTE-FUNC.
-ARGS are its arguments.  Do not indent blocks, that would move their columns."
-  (let* ((register (cadr args))
-         (text (cond ((eq register ?=) nil) ; reading it prompts
-                     (register (evil-get-register register t))
-                     (kill-ring (current-kill 0 t))))
-         (block (or (and (evil-visual-state-p) (eq (evil-visual-type) 'block))
-                    (and (stringp text)
-                         (> (length text) 0)
-                         (eq (car-safe (get-text-property 0 'yank-handler text))
-                             'evil-yank-block-handler)))))
-    (spacemacs//yank-and-indent
-     paste-func args
-     (unless block
-       ;; Evil does not set the mark when pasting whole lines, only its markers.
-       (lambda ()
-         (cons (evil-get-marker ?\[)
-               (min (1+ (evil-get-marker ?\])) (point-max))))))))
+ARGS are its arguments."
+  (spacemacs//yank-and-indent
+   paste-func args
+   (unless (and (evil-visual-state-p) (eq (evil-visual-type) 'block))
+     ;; Evil does not set the mark when pasting whole lines, only its markers.
+     (lambda ()
+       (cons (evil-get-marker ?\[)
+             (min (1+ (evil-get-marker ?\])) (point-max)))))))
+
+(defun spacemacs//yank-block-no-indent (&rest _)
+  "Do not indent after inserting a block, that would move its columns."
+  (when spacemacs--yank-indent-active
+    (setq spacemacs--yank-indent-active 'block)))
 
 (defun spacemacs//yank-and-indent (yank-func args bounds-func)
   "Call YANK-FUNC with ARGS, then indent the bounds returned by BOUNDS-FUNC.
@@ -1740,7 +1736,9 @@ Do not indent if BOUNDS-FUNC is nil."
                 enable nil))
         (prog1
             (let ((spacemacs--yank-indent-active t))
-              (apply yank-func args))
+              (prog1 (apply yank-func args)
+                (when (eq spacemacs--yank-indent-active 'block)
+                  (setq enable nil))))
           (when (and enable bounds-func)
             (let* ((transient-mark-mode nil)
                    (bounds (funcall bounds-func)))
@@ -1751,6 +1749,7 @@ Do not indent if BOUNDS-FUNC is nil."
   (advice-add func :around #'spacemacs//yank-indent-region))
 (dolist (func '(evil-paste-before evil-paste-after))
   (advice-add func :around #'spacemacs//evil-paste-indent-region))
+(advice-add 'evil-yank-block-handler :before #'spacemacs//yank-block-no-indent)
 
 ;; find file functions in split
 (defun spacemacs//display-in-split (buffer alist)
