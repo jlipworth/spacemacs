@@ -26,6 +26,21 @@ lsp_tests eglot_tests: LOAD = $(ROOT)/early-init.el $(ROOT)/init.el ocaml-client
 lsp_tests: OCAML_CLIENT = lsp
 eglot_tests: OCAML_CLIENT = eglot
 
+# A variable, since newer GNU Make passes the backslashes of a quoted multi-line
+# recipe argument on to Emacs.
+SETUP = (progn \
+  (setenv "DUNE_BUILD_DIR" nil) \
+  (setq user-emacs-directory (file-name-as-directory (getenv "HOME")) \
+        package-user-dir (expand-file-name "elpa/develop/" user-emacs-directory) \
+        package-enable-at-startup nil spacemacs-sync-packages nil \
+        native-comp-jit-compilation nil) \
+  (unless (equal "" (getenv "OCAML_GRAMMAR_DIR")) \
+    (setq treesit-extra-load-path (list (getenv "OCAML_GRAMMAR_DIR")))) \
+  (when (and (boundp (quote native-comp-eln-load-path)) \
+             (fboundp (quote startup-redirect-eln-cache))) \
+    (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory))) \
+  (require (quote package)) (package-load-all-descriptors))
+
 unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	@set -eu; \
 	tmp=$${TMPDIR:-/tmp}; \
@@ -52,16 +67,5 @@ unit_tests func_tests merlin_tests lsp_tests eglot_tests:
 	XDG_CONFIG_HOME="$$runtime/.config" XDG_DATA_HOME="$$runtime/.local/share" \
 	XDG_STATE_HOME="$$runtime/.local/state" \
 	OPAMROOT="$$runtime/.opam" OPAMSWITCH="$(OCAML_TEST_SWITCH)" SPACEMACSDIR="$$PWD" \
-	$(EMACS) -Q --batch --eval '(progn \
-	  (setenv "DUNE_BUILD_DIR" nil) \
-	  (setq user-emacs-directory (file-name-as-directory (getenv "HOME")) \
-	        package-user-dir (expand-file-name "elpa/develop/" user-emacs-directory) \
-	        package-enable-at-startup nil spacemacs-sync-packages nil \
-	        native-comp-jit-compilation nil) \
-	  (unless (equal "" (getenv "OCAML_GRAMMAR_DIR")) \
-	    (setq treesit-extra-load-path (list (getenv "OCAML_GRAMMAR_DIR")))) \
-	  (when (and (boundp (quote native-comp-eln-load-path)) \
-	             (fboundp (quote startup-redirect-eln-cache))) \
-	    (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory))) \
-	  (require (quote package)) (package-load-all-descriptors))' \
+	$(EMACS) -Q --batch --eval '$(SETUP)' \
 	  -l ert $(addprefix -l ,$(LOAD)) -f ert-run-tests-batch-and-exit
