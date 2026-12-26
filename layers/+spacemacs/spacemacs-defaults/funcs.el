@@ -758,7 +758,8 @@ If the universal prefix argument is used then kill the windows too."
   (when (yes-or-no-p (format "Killing all buffers except \"%s\"? "
                              (buffer-name)))
     (let* ((buffers-to-kill (if (bound-and-true-p persp-mode)
-                                (persp-buffer-list)
+                                ;; This is the layout's own list, not a copy.
+                                (copy-sequence (persp-buffer-list))
                               (buffer-list))))
       (mapc 'kill-buffer (delq (current-buffer) buffers-to-kill)))
     (when (equal '(4) arg) (delete-other-windows))
