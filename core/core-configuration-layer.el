@@ -1532,6 +1532,15 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
       (unless configuration-layer--declared-layers-usedp
         (configuration-layer//load-layer-files x '("layers"))))))
 
+(defun configuration-layer//get-layer-dependencies (layer-name)
+  "Return the names of all layers that LAYER-NAME depends on."
+  ;; When layers are not declared as used, `layers.el' files are loaded
+  ;; recursively.
+  (let (configuration-layer--declared-layers-usedp
+        configuration-layer--layers-dependencies)
+    (configuration-layer//load-layer-files layer-name '("layers"))
+    configuration-layer--layers-dependencies))
+
 (defun configuration-layer//declare-used-layers (layers-specs)
   "Declare used layers from LAYERS-SPECS list."
   (setq configuration-layer--used-layers nil
@@ -1784,12 +1793,10 @@ RNAME is the name symbol of another existing layer."
                            (concat "Support for %s requires installation of "
                                    "layer %s, do you want to install it?")
                            mode layer-name))))
-    (let* ((old-pkgs configuration-layer--used-packages)
-           (layer (progn
-                    (when (dotspacemacs/add-layer layer-name)
-                      (let (spacemacs-sync-packages)
-                        (configuration-layer/load)))
-                    (configuration-layer/get-layer layer-name)))
+    (when (dotspacemacs/add-layer layer-name)
+      (let (spacemacs-sync-packages)
+        (configuration-layer/load)))
+    (let* ((layer (configuration-layer/get-layer layer-name))
            (layer-pkgs (cfgl-layer-get-packages layer))
            ;; packages listed by the layer that have not been configured yet,
            ;; they can be owned by another lazily installed layer
@@ -1797,11 +1804,14 @@ RNAME is the name symbol of another existing layer."
                                         layer-pkgs))
            ;; packages to install among those of the layer and of the layers it
            ;; depends on, but not what else is missing in this session
-           (missing-pkgs (configuration-layer//get-to-install-packages
-                          (cl-remove-if (lambda (pkg-name)
-                                          (and (memq pkg-name old-pkgs)
-                                               (not (memq pkg-name layer-pkgs))))
-                                        configuration-layer--used-packages))))
+           (missing-pkgs
+            (configuration-layer//get-to-install-packages
+             (append layer-pkgs
+                     (cl-mapcan
+                      (lambda (name)
+                        (when-let* ((dep (configuration-layer/get-layer name)))
+                          (cfgl-layer-get-packages dep)))
+                      (configuration-layer//get-layer-dependencies layer-name))))))
       (oset layer lazy-install nil)
       (dolist (pkg-name lazy-pkgs)
         (oset (configuration-layer/get-package pkg-name) lazy-install nil))
