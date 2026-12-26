@@ -2273,14 +2273,16 @@ waited for longer than `dotspacemacs-elpa-timeout'."
         (configuration-layer--used-layers nil)
         (configuration-layer--used-packages nil)
         (dotspacemacs-ask-for-lazy-installation nil)
-        all-used installed configured)
+        installed configured)
     (helper--add-layers
      (list (cfgl-layer :name 'lazy :lazy-install t
                        :packages '(own own-off unowned present
                                        configured other-lazy))
-           (cfgl-layer :name 'dep :packages '(dep-pkg)))
+           (cfgl-layer :name 'dep
+                       :packages '(dep-pkg dep-present dep-outdated dep-builtin
+                                   configured other-lazy still-lazy)))
      t)
-    ;; missing or outdated, but used before and unrelated to the layer
+    ;; missing, but unrelated to the layer
     (helper--add-packages
      (list (cfgl-package :name 'unrelated :owners '(other))) t)
     (helper--add-packages
@@ -2297,12 +2299,9 @@ waited for longer than `dotspacemacs-elpa-timeout'."
      t)
     ;; listed by the layer, but no used layer owns it
     (helper--add-packages (list (cfgl-package :name 'unowned)))
-    (setq all-used configuration-layer--used-packages
-          configuration-layer--used-packages '(unrelated))
-    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'always)
-              ;; loading makes all the packages but `unrelated' used
-              ((symbol-function 'configuration-layer/load)
-               (lambda () (setq configuration-layer--used-packages all-used)))
+    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'ignore)
+              ((symbol-function 'configuration-layer//get-layer-dependencies)
+               (lambda (_) '(dep unknown)))
               ((symbol-function 'package-installed-p)
                (lambda (name &optional min-version)
                  (or (memq name '(present configured dep-present dep-builtin))
@@ -2322,6 +2321,32 @@ waited for longer than `dotspacemacs-elpa-timeout'."
                    (sort (copy-sequence installed) #'string<)))
     (should (equal installed configured))
     (should-not (oref (configuration-layer/get-layer 'lazy) lazy-install))))
+
+(ert-deftest test-get-layer-dependencies--recursive-and-restricted-to-layer ()
+  (let* ((root (file-name-as-directory (make-temp-file "spacemacs-layers" t)))
+         (configuration-layer--indexed-layers (make-hash-table))
+         (configuration-layer--used-layers nil)
+         (configuration-layer--declared-layers-usedp t)
+         (configuration-layer--layers-dependencies '(unrelated)))
+    (unwind-protect
+        (progn
+          ;; `c' depends on `a' again
+          (dolist (spec '((a b) (b c) (c a) (unrelated)))
+            (let ((dir (file-name-as-directory
+                        (expand-file-name (symbol-name (car spec)) root))))
+              (make-directory dir)
+              (with-temp-file (expand-file-name "layers.el" dir)
+                (insert (format
+                         "(configuration-layer/declare-layer-dependencies '%S)"
+                         (cdr spec))))
+              (helper--add-layers
+               (list (cfgl-layer :name (car spec) :dir dir)) t)))
+          (let ((deps (configuration-layer//get-layer-dependencies 'a)))
+            (should (memq 'b deps))
+            (should (memq 'c deps))
+            (should-not (memq 'unrelated deps)))
+          (should (equal '(unrelated) configuration-layer--layers-dependencies)))
+      (delete-directory root t))))
 
 ;; ---------------------------------------------------------------------------
 ;; configuration-layer//new-version-available-p
