@@ -67,15 +67,6 @@ and `spacemacs-useful-buffers-regexp'."
 (setq ring-bell-function 'ignore
       visible-bell nil)
 
-(defun tabulated-list-revert (&rest ignored)
-  "The `revert-buffer-function' for `tabulated-list-mode'.
-It runs `tabulated-list-revert-hook', then calls `tabulated-list-print'."
-  (interactive)
-  (unless (derived-mode-p 'tabulated-list-mode)
-    (error "The current buffer is not in Tabulated List mode"))
-  (run-hooks 'tabulated-list-revert-hook)
-  (tabulated-list-print t))
-
 ;; Highlight and allow to open http link at point in programming buffers
 ;; goto-address-prog-mode only highlights links in strings and comments
 (add-hook 'prog-mode-hook 'goto-address-prog-mode)
@@ -150,9 +141,6 @@ Finding them runs one or two VC processes in every programming buffer."
 ;; use only spaces and no tabs
 (setq-default indent-tabs-mode nil
               tab-width 2)
-
-;; Text
-(setq longlines-show-hard-newlines t)
 
 ;; Use system trash for file deletion.
 ;; This should work on Windows and Linux distros.
