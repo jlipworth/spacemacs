@@ -541,11 +541,14 @@ Wait at most `dotspacemacs-elpa-timeout' seconds, and display a warning if the
 archive cannot be reached."
   ;; `with-timeout' cannot interrupt a blocking connection attempt, the timeout
   ;; argument makes url.el connect asynchronously.  Not in batch mode, where a
-  ;; refused asynchronous TLS connection kills Emacs with SIGPIPE.
+  ;; refused asynchronous TLS connection kills Emacs with SIGPIPE; there
+  ;; `with-timeout' at least limits the wait for a response.
   (condition-case nil
-      (if-let* ((buffer (url-retrieve-synchronously
-                         url nil nil
-                         (unless noninteractive dotspacemacs-elpa-timeout))))
+      (if-let* ((buffer (if noninteractive
+                            (with-timeout (dotspacemacs-elpa-timeout nil)
+                              (url-retrieve-synchronously url))
+                          (url-retrieve-synchronously
+                           url nil nil dotspacemacs-elpa-timeout))))
           (let ((err (with-current-buffer buffer
                        (plist-get (car (bound-and-true-p url-callback-arguments))
                                   :error))))
