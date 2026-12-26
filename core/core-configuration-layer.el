@@ -35,9 +35,6 @@
 (require 'core-spacemacs-buffer)
 (require 'core-load-paths)
 
-(defvar configuration-layer--refresh-package-timeout dotspacemacs-elpa-timeout
-  "Timeout in seconds to reach a package archive page.")
-
 (defconst configuration-layer-template-directory
   (concat spacemacs-core-directory "templates/")
   "Configuration layer templates directory.")
@@ -406,20 +403,12 @@ file. It can be overridden by users inside `dotspacemacs/user-init'.")
 (defvar configuration-layer--inhibit-warnings nil
   "If non-nil then warning messages emitted by the layer system are ignored.")
 
-(defvar configuration-layer--package-properties-read-onlyp nil
-  "If non-nil then package properties are read only and cannot be overridden by
-`configuration-layer/make-package'.")
-
 (defvar configuration-layer--declared-layers-usedp nil
   "If non-nil then declared layers are considered to be used.")
 
 (defvar configuration-layer-error-count nil
   "Non nil indicates the number of errors occurred during the
 installation of initialization.")
-
-(defvar configuration-layer-categories '()
-  "List of strings corresponding to category names. A category is a
-directory with a name starting with `+'.")
 
 (defvar update-packages-alist '()
   "List used to collect information about rollback packages in the
@@ -467,7 +456,6 @@ value set by the user is kept."
   (configuration-layer//limit-native-comp-jobs)
   (unless dotspacemacs-use-spacelpa
     (configuration-layer//stable-elpa-disable-repository))
-  (setq configuration-layer--refresh-package-timeout dotspacemacs-elpa-timeout)
   (unless package--initialized
     (setq configuration-layer-rollback-directory
           (configuration-layer/elpa-directory
@@ -1224,7 +1212,6 @@ If SKIP-LAYER-DISCOVERY is non-nil then do not check for new layers.
 If SKIP-LAYER-DEPS is non-nil then skip declaration of layer dependencies."
   (let ((all-layers (configuration-layer/get-layers-list))
         (configuration-layer--load-packages-files t)
-        (configuration-layer--package-properties-read-onlyp t)
         (configuration-layer--inhibit-warnings t))
     (unless skip-layer-discovery
       (configuration-layer/discover-layers))
@@ -1475,7 +1462,6 @@ discovery."
                                  sub)))
                   (spacemacs-buffer/message "-> Discovered category: %S"
                                             category)
-                  (add-to-list 'configuration-layer-categories category)
                   (setq search-paths (cons sub search-paths))))
                ((eq 'layer type)
                 (let* ((layer-name-str (file-name-nondirectory sub))

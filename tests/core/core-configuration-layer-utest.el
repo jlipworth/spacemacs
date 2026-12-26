@@ -2147,8 +2147,7 @@
     (mocker-let
         ((configuration-layer//warning (msg &rest args) ((:output nil :occur 1))))
       (configuration-layer/make-packages-from-layers '(layer28) t)
-      (let ((configuration-layer--package-properties-read-onlyp t))
-        (configuration-layer/make-packages-from-layers '(layer28 layer29)))
+      (configuration-layer/make-packages-from-layers '(layer28 layer29))
       (should
        (equal expected (gethash 'pkg1 configuration-layer--indexed-packages))))))
 
