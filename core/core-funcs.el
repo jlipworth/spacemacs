@@ -295,8 +295,7 @@ If ARG is non-nil, force recompile of all found `.el' files.
 If DIR is non-nil, use a given directory for recompilation instead of elpa."
   (interactive "P")
   ;; Replace default directories if dir parameter is filled
-  (let ((user-emacs-dir (or dir user-emacs-directory))
-        (package-user-dir (or dir package-user-dir)))
+  (let ((package-user-dir (or dir package-user-dir)))
     ;; First argument must be 0 (not nil) to get missing .elc files rebuilt.
     ;; Bonus: Optionally force recompilation with universal ARG
     (when arg
@@ -304,7 +303,7 @@ If DIR is non-nil, use a given directory for recompilation instead of elpa."
        (lambda (fname)
          (when (file-exists-p fname)
            (delete-file fname)))
-       (directory-files-recursively user-emacs-directory "\\.elc$" t)))
+       (directory-files-recursively package-user-dir "\\.elc$" t)))
     (byte-recompile-directory package-user-dir 0 arg)))
 
 (defun spacemacs/register-repl (feature repl-func &optional tag)
