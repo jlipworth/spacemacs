@@ -73,7 +73,11 @@ override lazy-loaded settings."
           ;; configuration
           spacemacs--use-package-extended t
           use-package-inject-hooks t)
-    (add-to-list 'use-package-keywords :spacebind t)
+    ;; `:defer' delays the keywords that follow it until the package is loaded,
+    ;; but the keys are needed to load the package.
+    (unless (memq :spacebind use-package-keywords)
+      (setq use-package-keywords
+            (use-package-list-insert :spacebind use-package-keywords :init t)))
     (add-to-list 'use-package-keywords :spacediminish t)))
 
 (defun use-package-normalize/:spacebind (name-symbol keyword args)
