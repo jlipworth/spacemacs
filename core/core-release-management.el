@@ -39,8 +39,6 @@
   "Time between two version checks.")
 (defvar spacemacs-version-check-lighter "[+]"
   "Text displayed in the mode-line when a new version is available.")
-(defvar spacemacs-version--check-timer nil
-  "The current timer for new version check.")
 (defvar spacemacs-version--last-startup-check-file
   (expand-file-name (concat spacemacs-cache-directory "last-version-check"))
   "File where the last startup version check time is stored.")
@@ -131,27 +129,22 @@ found."
              (setq spacemacs-new-version result))
          (message "Unable to check for new version."))))
     (when interval
-      (setq spacemacs-version--check-timer
-            (run-at-time t (timer-duration interval)
-                         'spacemacs/check-for-new-version))))
+      (run-at-time t (timer-duration interval)
+                   'spacemacs/check-for-new-version nil)))
    (t (message "Skipping check for new version (reason: async not loaded)"))))
+
+(defun spacemacs//git (&rest args)
+  "Run git with ARGS in the Spacemacs directory.
+Return its output without trailing whitespace, or nil if an error occurred."
+  (let ((default-directory (file-truename spacemacs-start-directory)))
+    (with-temp-buffer
+      (when (eq 0 (apply #'process-file "git" nil t nil args))
+        (string-trim-right (buffer-string))))))
 
 (defun spacemacs/git-get-current-branch-rev ()
   "Returns the hash of the head commit on the current branch.
 Returns nil if an error occurred."
-  (let ((proc-buffer "git-get-current-branch-head-hash")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (when (eq 0 (process-file "git" nil proc-buffer nil
-                              "rev-parse" "--short" "HEAD"))
-      (with-current-buffer proc-buffer
-        (prog1
-            (when (buffer-string)
-              (goto-char (point-min))
-              (replace-regexp-in-string
-               "\n$" ""
-               (buffer-substring (line-beginning-position)
-                                 (line-end-position))))
-          (kill-buffer proc-buffer))))))
+  (spacemacs//git "rev-parse" "--short" "HEAD"))
 
 (defun spacemacs/get-new-version-lighter-face (current new)
   "Return the new version lighter face given the difference between the CURRENT
@@ -194,8 +187,6 @@ OWNER REPO."
   (let ((url (format "https://github.com/%s/%s" owner repo)))
     (spacemacs//git-remove-remote remote)
     (spacemacs//git-add-remote remote url)
-    ;; removing this call according to issue #6692 proposal
-    ;; (spacemacs//git-fetch-remote remote)
     (spacemacs//git-fetch-tags remote branch))
   (let ((version (spacemacs//git-latest-tag remote branch)))
     (when version
@@ -203,115 +194,38 @@ OWNER REPO."
         (string-match "^.*\\([0-9]+\\.[0-9]+\\.[0-9]+\\)$" version)
         (match-string 1 version)))))
 
-(defun spacemacs//git-has-remote (remote)
-  "Return non nil if REMOTE is declared."
-  (let ((proc-buffer "git-has-remote")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (when (eq 0 (process-file "git" nil proc-buffer nil "remote"))
-      (with-current-buffer proc-buffer
-        (prog2
-            (goto-char (point-min))
-            (re-search-forward (format "^%s$" remote) nil 'noerror)
-          (kill-buffer proc-buffer))))))
-
 (defun spacemacs//git-add-remote (remote url)
   "Add a REMOTE with URL, return t if no error."
-  (let ((proc-buffer "git-add-remote")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1
-        (eq 0 (process-file "git" nil proc-buffer nil
-                            "remote" "add" remote url))
-      (kill-buffer proc-buffer))))
+  (and (spacemacs//git "remote" "add" remote url) t))
 
 (defun spacemacs//git-remove-remote (remote)
   "Remove a REMOTE, return t if no error."
-  (let ((proc-buffer "git-remove-remote")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1
-        (eq 0 (process-file "git" nil proc-buffer nil
-                            "remote" "remove" remote))
-      (kill-buffer proc-buffer))))
-
-(defun spacemacs//git-fetch-remote (remote)
-  "Fetch last commits from REMOTE, return t if no error."
-  (let ((proc-buffer "git-fetch-remote")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1
-        (eq 0 (process-file "git" nil proc-buffer nil
-                            "fetch" remote))
-      (kill-buffer proc-buffer))))
+  (and (spacemacs//git "remote" "remove" remote) t))
 
 (defun spacemacs//git-fetch-tags (remote branch)
-  "Fetch the tags for BRANCH in REMOTE repository."
-  (let ((proc-buffer "git-fetch-tags")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1
-        ;;;; original comment: seems necessary to fetch first
-        ;; but we remove this according to issue #6692 proposal
-        ;; (eq 0 (process-file "git" nil proc-buffer nil
-        ;;                     "fetch" remote branch))
-        ;; explicitly fetch the new tags
-        (eq 0 (process-file "git" nil proc-buffer nil
-                            "fetch" "--tags" remote branch))
-      (kill-buffer proc-buffer))))
+  "Fetch the tags for BRANCH in REMOTE repository, return t if no error."
+  (and (spacemacs//git "fetch" "--tags" remote branch) t))
 
 (defun spacemacs//git-hard-reset-to-tag (tag)
-  "Hard reset the current branch to specified TAG."
-  (let ((proc-buffer "git-hard-reset")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (prog1 (eq 0 (process-file "git" nil proc-buffer nil
-                               "reset" "--hard" tag))
-      (kill-buffer proc-buffer))))
+  "Hard reset the current branch to specified TAG, return t if no error."
+  (and (spacemacs//git "reset" "--hard" tag) t))
 
 (defun spacemacs//git-latest-tag (remote branch)
   "Returns the latest tag on REMOTE/BRANCH."
-  (let ((proc-buffer "git-latest-tag")
-        (default-directory (file-truename spacemacs-start-directory))
-        (where (format "%s/%s" remote branch)))
-    (when (eq 0 (process-file "git" nil proc-buffer nil
-                              "describe" "--tags" "--abbrev=0"
-                              "--match=v*" where "FETCH_HEAD"))
-      (with-current-buffer proc-buffer
-        (prog1
-            (when (buffer-string)
-              (goto-char (point-max))
-              (forward-line -1)
-              (replace-regexp-in-string
-               "\n$" ""
-               (buffer-substring (line-beginning-position)
-                                 (line-end-position))))
-          (kill-buffer proc-buffer))))))
+  (when-let* ((tags (spacemacs//git "describe" "--tags" "--abbrev=0" "--match=v*"
+                                    (format "%s/%s" remote branch)
+                                    "FETCH_HEAD")))
+    (car (last (split-string tags "\n")))))
 
 (defun spacemacs//git-get-current-branch ()
   "Return the current branch. Return nil if an error occurred."
-  (let ((proc-buffer "git-get-current-branch")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (when (eq 0 (process-file "git" nil proc-buffer nil
-                              "symbolic-ref" "--short" "-q" "HEAD"))
-      (with-current-buffer proc-buffer
-        (prog1
-            (when (buffer-string)
-              (goto-char (point-min))
-              (replace-regexp-in-string
-               "\n$" ""
-               (buffer-substring (line-beginning-position)
-                                 (line-end-position))))
-          (kill-buffer proc-buffer))))))
+  (spacemacs//git "symbolic-ref" "--short" "-q" "HEAD"))
 
 (defun spacemacs//git-working-directory-dirty ()
   "Non-nil if the user's emacs directory is not clean.
 Returns the output of git status --porcelain."
-  (let ((proc-buffer "git-working-directory-dirty")
-        (default-directory (file-truename spacemacs-start-directory)))
-    (when (eq 0 (process-file "git" nil proc-buffer nil
-                              "status" "--porcelain"))
-      (with-current-buffer proc-buffer
-        (prog1
-            (when (and (buffer-string)
-                       ;;simplecheckforanytext
-                       (string-match-p "[^ \t\n]" (buffer-string)))
-              (replace-regexp-in-string "\n\\'" "" (buffer-string)))
-          (kill-buffer proc-buffer))))))
+  (let ((status (spacemacs//git "status" "--porcelain")))
+    (unless (equal "" status) status)))
 
 (defun spacemacs//deffaces-new-version-lighter (state)
   "Define a new version lighter face for the given STATE."
