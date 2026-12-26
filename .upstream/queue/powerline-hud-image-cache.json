@@ -1,0 +1,25 @@
+{
+  "id": "powerline-hud-image-cache",
+  "kind": "pr",
+  "targetRepo": "milkypostman/powerline",
+  "targetBase": "master",
+  "title": "Memoize the HUD image on its rows instead of buffer positions",
+  "status": "fork-only",
+  "priority": "P3",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/powerline",
+    "branch": "spacemacs-pin",
+    "subjects": [
+      "Memoize the HUD image on its rows instead of buffer positions"
+    ],
+    "shas": [
+      "68ea117"
+    ],
+    "localPath": "~/Projects/powerline"
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#97",
+  "notes": "500 edits add 8 cache entries instead of 500; images identical. Upstream README states powerline is unmaintained; kept in the jlipworth/powerline fork pin."
+}

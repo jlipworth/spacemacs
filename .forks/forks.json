@@ -8,7 +8,7 @@
       "files": ["layers/+spacemacs/spacemacs-modeline/packages.el"],
       "tracking": "jlipworth/spacemacs#55",
       "upstreamRefs": [],
-      "reason": "Retina-aware powerline separator rendering and caching"
+      "reason": "Retina-aware powerline separator rendering and caching, bounded HUD image cache"
     },
     {
       "fork": "jlipworth/smartparens",

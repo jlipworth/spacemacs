@@ -29,7 +29,7 @@
         (powerline :location (recipe
                               :fetcher github
                               :repo "jlipworth/powerline"
-                              :commit "32b417ca68383423f77e7afad2a97dc78cc62d4f")
+                              :commit "68ea117b52d1326cf395a6363f29d215aae3f7fb")
                    :toggle (or (spacemacs//enable-spaceline-p)
                                (eq (spacemacs/get-mode-line-theme-name)
                                    'vim-powerline)))
