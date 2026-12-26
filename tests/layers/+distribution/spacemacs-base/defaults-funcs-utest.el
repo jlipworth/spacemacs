@@ -19,6 +19,7 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+(require 'bug-reference)
 (require 'cl-lib)
 (require 'tramp)
 
@@ -52,3 +53,27 @@
           (should (equal (mapcar #'buffer-live-p buffers) '(nil t nil)))
           (should (equal layout buffers)))
       (mapc #'kill-buffer (seq-filter #'buffer-live-p buffers)))))
+
+(ert-deftest test-bug-reference-settings-reused-per-directory ()
+  (let ((spacemacs--bug-reference-vc-settings (make-hash-table :test 'equal))
+        (lookups 0))
+    (cl-letf (((symbol-function 'vc-responsible-backend) (lambda (&rest _) 'Git))
+              ((symbol-function 'vc-call-backend)
+               (lambda (_backend _op dir &rest _)
+                 (cl-incf lookups)
+                 (unless (string-prefix-p "/none/" dir)
+                   "https://github.com/owner/repo.git"))))
+      (cl-flet ((format-in (dir)
+                  (with-temp-buffer
+                    (setq default-directory dir)
+                    (bug-reference-try-setup-from-vc)
+                    bug-reference-url-format)))
+        (let ((first (format-in "/repo/")))
+          (should first)
+          (should (equal (format-in "/repo/") first))
+          (should (= lookups 1)))
+        ;; Failures are not remembered: a remote may be added later.
+        (should-not (format-in "/none/"))
+        (setq lookups 0)
+        (should-not (format-in "/none/"))
+        (should (> lookups 0))))))
