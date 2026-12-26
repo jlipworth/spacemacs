@@ -1786,24 +1786,27 @@ RNAME is the name symbol of another existing layer."
       (let (spacemacs-sync-packages)
         (configuration-layer/load)))
     (let* ((layer (configuration-layer/get-layer layer-name))
-           (inst-pkgs
-            (delq nil
-                  (mapcar
-                   (lambda (x)
-                     (let* ((pkg-name (if (listp x) (car x) x))
-                            (pkg (configuration-layer/get-package pkg-name)))
-                       (oset pkg lazy-install nil)
-                       (when (cfgl-package-distant-p pkg)
-                         pkg-name)))
-                   (oref layer packages)))))
+           ;; packages listed by the layer that have not been configured yet,
+           ;; they can be owned by another lazily installed layer
+           (lazy-pkgs (cl-remove-if-not #'configuration-layer/package-lazy-install-p
+                                        (cfgl-layer-get-packages layer))))
+      (oset layer lazy-install nil)
+      (dolist (pkg-name lazy-pkgs)
+        (oset (configuration-layer/get-package pkg-name) lazy-install nil))
       (let ((last-buffer (current-buffer))
-            (sorted-pkg (sort inst-pkgs #'string<)))
+            ;; These packages, and the missing ones of all layers that became
+            ;; used, i.e. this layer and those it depends on.
+            (packages (configuration-layer//filter-distant-packages
+                       configuration-layer--used-packages t
+                       (lambda (pkg)
+                         (and (not (oref pkg lazy-install))
+                              (or (memq (oref pkg name) lazy-pkgs)
+                                  (not (package-installed-p
+                                        (oref pkg name)))))))))
         (spacemacs-buffer/goto-buffer)
         (goto-char (point-max))
-        (configuration-layer//install-packages sorted-pkg)
-        (configuration-layer//configure-packages sorted-pkg)
-        (configuration-layer//load-layer-files layer '("keybindings"))
-        (oset layer lazy-install nil)
+        (configuration-layer//install-packages packages)
+        (configuration-layer//configure-packages packages)
         (switch-to-buffer last-buffer)))))
 
 (defun configuration-layer//install-packages (packages)

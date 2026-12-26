@@ -2218,6 +2218,49 @@
                  (gethash 'pkg1 configuration-layer--indexed-packages))))))
 
 ;; ---------------------------------------------------------------------------
+;; configuration-layer//lazy-install-packages
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-lazy-install-packages--install-only-missing-used-packages ()
+  (let ((configuration-layer--indexed-layers (make-hash-table))
+        (configuration-layer--indexed-packages (make-hash-table))
+        (configuration-layer--used-layers nil)
+        (configuration-layer--used-packages nil)
+        (dotspacemacs-ask-for-lazy-installation nil)
+        installed configured)
+    (helper--add-layers
+     (list (cfgl-layer :name 'lazy :lazy-install t
+                       :packages '(own own-off unowned present
+                                       configured other-lazy))
+           (cfgl-layer :name 'dep :packages '(dep-pkg)))
+     t)
+    (helper--add-packages
+     (list (cfgl-package :name 'own :owners '(lazy) :lazy-install t)
+           (cfgl-package :name 'own-off :owners '(lazy) :lazy-install t :toggle nil)
+           (cfgl-package :name 'present :owners '(lazy) :lazy-install t)
+           (cfgl-package :name 'configured :owners '(dep))
+           (cfgl-package :name 'other-lazy :owners '(dep) :lazy-install t)
+           (cfgl-package :name 'dep-pkg :owners '(dep))
+           (cfgl-package :name 'dep-present :owners '(dep))
+           (cfgl-package :name 'still-lazy :owners '(dep) :lazy-install t))
+     t)
+    ;; listed by the layer, but no used layer owns it
+    (helper--add-packages (list (cfgl-package :name 'unowned)))
+    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'ignore)
+              ((symbol-function 'package-installed-p)
+               (lambda (name &rest _) (memq name '(present configured dep-present))))
+              ((symbol-function 'spacemacs-buffer/goto-buffer) 'ignore)
+              ((symbol-function 'configuration-layer//install-packages)
+               (lambda (packages) (setq installed packages)))
+              ((symbol-function 'configuration-layer//configure-packages)
+               (lambda (packages) (setq configured packages))))
+      (configuration-layer//lazy-install-packages 'lazy 'lazy-mode))
+    (should (equal '(dep-pkg other-lazy own present)
+                   (sort (copy-sequence installed) #'string<)))
+    (should (equal installed configured))
+    (should-not (oref (configuration-layer/get-layer 'lazy) lazy-install))))
+
+;; ---------------------------------------------------------------------------
 ;; configuration-layer//new-version-available-p
 ;; ---------------------------------------------------------------------------
 
