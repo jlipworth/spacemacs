@@ -98,3 +98,13 @@
     (setq layouts-test-var 'a)
     (run-hook-with-args 'persp-before-switch-functions "B" 'another-frame)
     (should (eq layouts-test-var 'a))))
+
+(ert-deftest spacemacs-layouts-last-layout-survives-selecting-the-current-one ()
+  (layouts-test-with-layouts
+    (persp-switch "A")
+    (persp-switch "B")
+    (persp-switch "B")
+    (spacemacs/jump-to-last-layout)
+    (should (equal (spacemacs//current-layout-name) "A"))
+    (spacemacs/jump-to-last-layout)
+    (should (equal (spacemacs//current-layout-name) "B"))))
