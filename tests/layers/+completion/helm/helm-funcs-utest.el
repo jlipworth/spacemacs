@@ -53,4 +53,18 @@
   (should (eq (helm-funcs-test--key "h d T") 'lazy-helm/describe-theme))
   (should (eq (helm-funcs-test--key "h d k") 'ignore)))
 
+(ert-deftest spacemacs-helm-ag-output-uses-a-pipe ()
+  (skip-unless (not (memq system-type '(windows-nt ms-dos))))
+  (let* ((output "")
+         (proc (spacemacs//helm-ag-pipe-output
+                (lambda (_dir)
+                  (start-file-process
+                   "helm-funcs-test" nil "sh" "-c"
+                   "test -t 0 && echo tty-in; test -t 1 || echo pipe-out"))
+                default-directory)))
+    (set-process-filter proc (lambda (_ string)
+                               (setq output (concat output string))))
+    (while (accept-process-output proc 5))
+    (should (equal output "tty-in\npipe-out\n"))))
+
 ;;; helm-funcs-utest.el ends here

@@ -332,6 +332,8 @@
       (advice-add 'helm-ag--do-ag-propertize
                   :around
                   #'spacemacs//helm-ag-do-ag-propertize-inhibit-read-only))
+    (advice-add 'helm-ag--do-ag-candidate-process
+                :around #'spacemacs//helm-ag-pipe-output)
     (advice-add 'helm-ag--save-results :after 'spacemacs//gne-init-helm-ag)
     (evil-define-key 'normal helm-ag-map
       (kbd dotspacemacs-leader-key) spacemacs-default-map)
