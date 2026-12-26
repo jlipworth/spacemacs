@@ -184,3 +184,21 @@
           (spacemacs/layouts-ts-kill-other)
           (should-not (persp-with-name-exists-p "A"))
           (should-not (buffer-live-p buffer)))))))
+
+(defvar helm-quit-hook nil)
+(defvar projectile-switch-project-action #'ignore)
+(defvar projectile-completion-system nil)
+(defvar projectile-after-switch-project-hook nil)
+
+(ert-deftest spacemacs-layouts-quit-helm-project-removes-the-layout ()
+  "Quitting Helm runs the existing hooks and removes the new layout."
+  (dolist (action (list #'spacemacs//helm-persp-switch-project-action
+                        (spacemacs//helm-persp-switch-project-action-maker #'ignore)))
+    (layouts-test-with-layouts
+      (let* (ran
+             (helm-quit-hook (list (lambda () (setq ran t)))))
+        (cl-letf (((symbol-function 'projectile-switch-project-by-name)
+                   (lambda (&rest _) (run-hooks 'helm-quit-hook))))
+          (funcall action "~/project/"))
+        (should ran)
+        (should-not (persp-with-name-exists-p "~/project/"))))))
