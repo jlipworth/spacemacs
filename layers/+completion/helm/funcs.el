@@ -123,23 +123,19 @@ that buffer while applying faces and candidate numbers in
     (funcall func dir)))
 
 (defun spacemacs//helm-do-search-find-tool (base tools default-inputp)
-  "Create a cond form given a TOOLS string list and evaluate it."
-  (eval
-   `(cond
-     ,@(mapcar
-        (lambda (x)
-          `((executable-find ,x t)
-            ',(let ((func
-                     (intern
-                      (format (if default-inputp
-                                  "spacemacs/%s-%s-region-or-symbol"
-                                "spacemacs/%s-%s")
-                              base x))))
-                (if (fboundp func)
-                    func
-                  (intern (format "%s-%s"  base x))))))
-        tools)
-     (t 'helm-do-grep))))
+  "Return the command for BASE with the first usable tool in TOOLS.
+A tool is usable if it is installed and has a command for BASE.
+With DEFAULT-INPUTP, return the command that uses a default input."
+  (let ((func-format (if default-inputp
+                         "spacemacs/%s-%s-region-or-symbol"
+                       "spacemacs/%s-%s")))
+    (or (seq-some (lambda (tool)
+                    (and (executable-find tool t)
+                         (seq-find #'commandp
+                                   (list (intern (format func-format base tool))
+                                         (intern (format "%s-%s" base tool))))))
+                  tools)
+        (user-error "No usable search tool in %S" tools))))
 
 ;; Search in current file ----------------------------------------------
 
