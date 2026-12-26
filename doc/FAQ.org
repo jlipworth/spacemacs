@@ -675,21 +675,19 @@ from the head to the tail to seach =org.dll=, =org.dll.gz=, =org.elc=,
 attemptions to open the desired files, but Windows system slow on the open-file
 API (Linux/BSD are mutch faster).
 
-The posible solutions are:
+The possible solutions are:
 1) reducing the ~load-path~ entries by collecting the packages files into one
    directory and adding this directory to the ~load-path~, but it needs to
    rework the =package.el= to cover adding/updating/removing package in one
    folder.
-2) constructing a variable ~load-hints~ to record the files in each package
-   directory ~'((<pkg1-path> [files]) (<pkg2-path> [files]))~ for Searching the
-   file in the list insteads of calling system file API to detect the file
-   existing or not.
+2) reading each directory of the ~load-path~ once and recording its files, to
+   look up a library in that record instead of calling the system file API for
+   each directory.
 
-Spacemacs implemented the ~load-hints~ feature, controled by the
-~dotspacemacs-enable-load-hints~, users can set its value to ~t~ to enable
-~load-hints~ feature, then executing the function
-~spacemacs//package-regenerate-autoloads~ and restart the Spacemacs to try this
-feature to observer it speedups the Spacemacs or not on the Windows OS.
+Spacemacs implements the latter for ~require~ as the ~load-hints~ feature. Set
+~dotspacemacs-enable-load-hints~ to ~t~ and restart Spacemacs to enable it. The
+record follows the ~load-path~, so the packages don't need to be reinstalled and
+their autoloads don't need to be regenerated.
 
 ** Speedup the Spacemacs by optimizing module loading
 The official Emacs-30.1 release for Windows was built with native module
