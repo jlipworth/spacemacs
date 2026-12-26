@@ -637,7 +637,7 @@ Output is written to the current buffer."
                                                        quelpa-build-dir
                                                        temporary-file-directory)))
         (argv (nconc (unless (eq system-type 'windows-nt)
-                       (list "env" "LC_ALL=C"))
+                       (list "env" "LC_ALL=C" "GIT_TERMINAL_PROMPT=0"))
                      (if quelpa-build-timeout-executable
                          (nconc (list quelpa-build-timeout-executable
                                       "-k" "60" (number-to-string
@@ -979,7 +979,7 @@ Return a cons cell whose `car' is the root and whose `cdr' is the repository."
        ((and (file-exists-p (expand-file-name ".git" dir))
              (string-equal (quelpa-build--git-repo dir remote) repo))
         (quelpa-build--princ-exists dir)
-        (quelpa-build--run-process dir "git" "fetch" "--tags" remote))
+        (quelpa-build--run-process dir "git" "fetch" "--force" "--tags" remote))
        (t
         (when (file-exists-p dir)
           (delete-directory dir t))
