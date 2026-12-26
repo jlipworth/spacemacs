@@ -71,10 +71,14 @@
         (fhp (* (frame-char-height) (frame-height))))
     (when (equal fm 'maximized)
       (toggle-frame-maximized))
-    (funcall zoom-action)
-    (set-frame-size nil fwp fhp t)
-    (when (equal fm 'maximized)
-      (toggle-frame-maximized))))
+    ;; the zoom functions signal an error when there is nothing to reset or the
+    ;; font is already too small
+    (unwind-protect
+        (progn
+          (funcall zoom-action)
+          (set-frame-size nil fwp fhp t))
+      (when (equal fm 'maximized)
+        (toggle-frame-maximized)))))
 
 (defun spacemacs/zoom-frm-in ()
   "zoom in frame, but keep the same pixel size"
