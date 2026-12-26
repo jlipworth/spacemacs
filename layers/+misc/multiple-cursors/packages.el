@@ -40,6 +40,9 @@
     (when (or (spacemacs/system-is-mac) (spacemacs/system-is-mswindows))
       (setq evil-mc-enable-bar-cursor nil))
 
+    (advice-add 'evil-escape-pre-command-hook
+                :after #'spacemacs//evil-mc-record-escape)
+
     ;; evil-mc is not compatible with the paste transient state
     (evil-define-key 'normal evil-mc-key-map
       "p" #'spacemacs/evil-mc-paste-after
