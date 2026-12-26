@@ -110,8 +110,6 @@
     (spacemacs||set-helm-key "fF"   helm-find-files)
     (spacemacs||set-helm-key "fL"   helm-locate)
     (spacemacs||set-helm-key "fr"   helm-recentf)
-    (spacemacs||set-helm-key "hda"  helm-apropos)
-    (spacemacs||set-helm-key "hdF"  spacemacs/helm-faces)
     (spacemacs||set-helm-key "hi"   helm-info-at-point)
     (spacemacs||set-helm-key "hm"   helm-man-woman)
     (spacemacs||set-helm-key "iu"   helm-ucs)
@@ -146,7 +144,6 @@
      "sgG" ("grep-search file w/ input" .
             spacemacs/helm-file-do-grep-region-or-symbol))
     ;; various key bindings
-    (spacemacs||set-helm-key "fel" helm-locate-library)
     (spacemacs||set-helm-key "hdx" spacemacs/describe-ex-command)
     (spacemacs||set-helm-key "swg" helm-google-suggest)
     (with-eval-after-load 'helm-files
@@ -165,18 +162,21 @@
                   (kbd "S-<return>") 'helm-buffer-switch-other-window))
     ;; Add minibuffer history with `helm-minibuffer-history'
     (define-key minibuffer-local-map (kbd "C-c C-l") 'helm-minibuffer-history)
-    ;; Delay this key bindings to override the defaults
+    ;; Delay these key bindings to override the defaults, but run before
+    ;; `spacemacs/startup-hook' so that `dotspacemacs/user-config' wins.
     (add-hook 'emacs-startup-hook
               (lambda ()
+                (spacemacs||set-helm-key "hda" helm-apropos)
                 (spacemacs||set-helm-key "hdb" describe-bindings)
                 (spacemacs||set-helm-key "hdc" describe-char)
                 (spacemacs||set-helm-key "hdf" describe-function)
+                (spacemacs||set-helm-key "hdF" spacemacs/helm-faces)
                 (spacemacs||set-helm-key "hdk" describe-key)
                 (spacemacs||set-helm-key "hdl" spacemacs/describe-last-keys)
                 (spacemacs||set-helm-key "hdp" describe-package)
                 (spacemacs||set-helm-key "hdP" configuration-layer/describe-package)
                 (spacemacs||set-helm-key "hds" spacemacs/describe-system-info)
-                (spacemacs||set-helm-key "hdt" describe-theme)
+                (spacemacs||set-helm-key "hdT" describe-theme)
                 (spacemacs||set-helm-key "hdv" describe-variable)
                 (spacemacs||set-helm-key "hI"  spacemacs/report-issue)
                 (spacemacs||set-helm-key "hn"  view-emacs-news)
@@ -188,7 +188,8 @@
                 ;; to overwrite any key binding
                 (unless (configuration-layer/layer-usedp 'amx)
                   (spacemacs/set-leader-keys
-                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching))))
+                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching)))
+              -10)
     ;; avoid duplicates in `helm-M-x' history.
     (setq history-delete-duplicates t)
     ;; bind for helm-themes
