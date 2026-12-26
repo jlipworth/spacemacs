@@ -202,7 +202,25 @@
         (evil-visual-line)
         (funcall paste '(4))
         (should (equal (buffer-string) "(b)\n(progn\n(b)\n  (c))\n"))))
-    ;; Lines that receive a block keep their columns.
-    (should (equal (test-paste-indent "ab\nab\n      x\n      x\n" 0
-                                      (vconcat "\C-vjyjj0P"))
-                   "ab\nab\na      x\na      x\n"))))
+    ;; Lines that receive a block keep their columns, also when the block comes
+    ;; from the expression register.
+    (dolist (paste (list "P" (vconcat "\"=P(get-register ?a)" [return])))
+      (should (equal (test-paste-indent "ab\nab\n      x\n      x\n" 0
+                                        (vconcat "\C-v" "j\"ayjj0ll" paste))
+                     "ab\nab\n  a    x\n  a    x\n")))))
+
+(ert-deftest test-paste-reads-its-source-once ()
+  (let* (kill-ring kill-ring-yank-pointer
+         (reads 0)
+         (count-read (lambda (&rest _) (cl-incf reads))))
+    (advice-add 'current-kill :before count-read)
+    (advice-add 'evil-get-register :before count-read)
+    (unwind-protect
+        (dolist (keys '("p" "\"ap"))
+          (kill-new "(b)\n")
+          (evil-set-register ?a "(b)\n")
+          (setq reads 0)
+          (test-paste-indent "(a)\n" 0 keys)
+          (should (= reads 1)))
+      (advice-remove 'current-kill count-read)
+      (advice-remove 'evil-get-register count-read))))
