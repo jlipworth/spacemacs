@@ -728,8 +728,8 @@ suppress this warning.")))
                 (new-hop (concat new-hop "|"))
                 (new-fname (tramp-make-tramp-file-name
                             "sudo"
-                            parsed-user
-                            parsed-domain
+                            "root"
+                            nil
                             parsed-host
                             parsed-port
                             parsed-localname
