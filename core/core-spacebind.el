@@ -354,7 +354,12 @@ The forms will be concatenated and substituted by `spacebind' macro."
      (lambda (key-prefix label)
        (spacemacs//spacebind-stack-push
         state
-        :declare-prefix-for-mode `(,mode ,key-prefix ,label))))))
+        ;; Without the "m" prefix `spacemacs/declare-prefix-for-mode' takes
+        ;; MODE for a minor mode.
+        :declare-prefix-for-mode `(,mode
+                                   ,(cons (spacemacs/major-mode-prefix)
+                                          key-prefix)
+                                   ,label))))))
 
 (cl-defmethod :minor ((state spacemacs--spacebind-state) form)
   "Interpreter for minor mode binding forms."

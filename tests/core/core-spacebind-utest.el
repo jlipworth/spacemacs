@@ -156,7 +156,7 @@ NOTE: `spacebind--eager-bind' set to true. "
                 '(:major-mode-replacements
                   ((py-mode ("c" "c") "execute file"))
                   :declare-prefix-for-mode
-                  ((py-mode ("c") "compile/execute"))
+                  ((py-mode ("m" "c") "compile/execute"))
                   :set-leader-keys-for-major-mode
                   ((py-mode ("c" "c") spacemacs/python-execute-file))
                   :minor-mode-replacements nil
@@ -463,8 +463,8 @@ NOTE: `spacebind--eager-bind' set to true. "
         (some-minor-mode ("a" "c" "d") "sub sub section under d key")
         (some-minor-mode ("a" "c") "sub section under c key")
         (some-minor-mode ("a") "section under a key")
-        (py-mode ("s") "REPL") (py-mode ("r") "refactor")
-        (py-mode ("d") "debug") (py-mode ("C-p") "compile/execute"))
+        (py-mode ("m" "s") "REPL") (py-mode ("m" "r") "refactor")
+        (py-mode ("m" "d") "debug") (py-mode ("m" "C-p") "compile/execute"))
        :set-leader-keys
        ((("C-v" "b") bar-fn))
        :set-leader-keys-for-major-mode
@@ -534,3 +534,31 @@ NOTE: `spacebind--eager-bind' set to true. "
     (test-spacebind|validate-keys)
     (eq '())
     (should)))
+
+(defmacro test-spacebind|with-leader-keys (&rest body)
+  "Evaluate BODY with the default leader keys and real key bindings."
+  `(progn
+     (require 'bind-map)
+     (require 'which-key)
+     (dlet ((dotspacemacs-leader-key "SPC")
+            (dotspacemacs-emacs-leader-key "M-m")
+            (dotspacemacs-major-mode-leader-key ",")
+            (dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+            (which-key-replacement-alist nil))
+       ,@body)))
+
+(ert-deftest test-spacebind-major-mode-prefix-registers-major-mode ()
+  "A `:major' form starting with a prefix must create a major mode map."
+  (test-spacebind|with-leader-keys
+   (spacemacs|spacebind
+    :major
+    (test-spacebind-major-mode
+     ("e" "eval"
+      ("b" ignore "do nothing"))
+     ("m" "macro"
+      ("b" ignore "do nothing"))))
+   (let ((map 'spacemacs-test-spacebind-major-mode-map))
+     (should (equal '(test-spacebind-major-mode) (get map :major-modes)))
+     (should-not (get map :minor-modes))
+     (should (eq 'ignore (lookup-key (symbol-value map) (kbd "e b"))))
+     (should (eq 'ignore (lookup-key (symbol-value map) (kbd "m b")))))))
