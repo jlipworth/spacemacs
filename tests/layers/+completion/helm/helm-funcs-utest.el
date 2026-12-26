@@ -67,4 +67,22 @@
     (while (accept-process-output proc 5))
     (should (equal output "tty-in\npipe-out\n"))))
 
+(ert-deftest spacemacs-helm-nested-sessions-restore-the-display ()
+  (let ((display-buffer-alist '(("a" (display-buffer-same-window))))
+        (popwin-mode t))
+    (cl-letf (((symbol-function 'popwin-mode)
+               (lambda (&optional arg) (setq popwin-mode (not (eql arg -1))))))
+      (spacemacs//helm-prepare-display)
+      (spacemacs//helm-prepare-display)
+      (spacemacs//helm-restore-display)
+      (should-not display-buffer-alist)
+      (should-not popwin-mode)
+      (spacemacs//helm-restore-display)
+      (should popwin-mode)
+      (should (equal display-buffer-alist
+                     '(("a" (display-buffer-same-window)))))
+      ;; A session that failed before saving anything changes nothing.
+      (spacemacs//helm-restore-display)
+      (should display-buffer-alist))))
+
 ;;; helm-funcs-utest.el ends here
