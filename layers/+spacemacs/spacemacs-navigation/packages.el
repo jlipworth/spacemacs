@@ -340,7 +340,8 @@
       "Load `info+', which redefines `Info-mode', for the first Info buffer."
       (advice-remove 'Info-mode 'Info-mode@spacemacs//load-info+)
       (require 'info+)
-      (Info-mode))))
+      ;; The new definition without its advice, which is already running.
+      (funcall (advice--cd*r (symbol-function 'Info-mode))))))
 
 (defun spacemacs-navigation/init-open-junk-file ()
   (use-package open-junk-file
