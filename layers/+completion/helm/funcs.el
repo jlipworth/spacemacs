@@ -24,7 +24,7 @@
 
 
 (defvar spacemacs--helm-display-state nil
-  "Stack of saved (POPWIN-MODE . DISPLAY-BUFFER-ALIST), one per Helm session.")
+  "Saved (POPWIN-MODE . DISPLAY-BUFFER-ALIST) while Helm changes them.")
 
 (defun spacemacs//helm-cleanup ()
   "Cleanup some helm related states when quitting."
@@ -34,7 +34,10 @@
 
 (defun spacemacs//helm-prepare-display ()
   "Prepare necessary settings to make Helm display properly."
-  (push (cons popwin-mode display-buffer-alist) spacemacs--helm-display-state)
+  ;; A value is already saved in a nested session, or if an earlier one failed
+  ;; before its cleanup.  Then the current settings are not the ones to restore.
+  (unless spacemacs--helm-display-state
+    (setq spacemacs--helm-display-state (cons popwin-mode display-buffer-alist)))
   ;; the only buffer to display is Helm, nothing else we must set this
   ;; otherwise Helm cannot reuse its own windows for copyinng/deleting
   ;; etc... because of existing popwin buffers in the alist
@@ -44,7 +47,8 @@
 
 (defun spacemacs//helm-restore-display ()
   "Restore the settings saved by `spacemacs//helm-prepare-display'."
-  (when-let* ((state (pop spacemacs--helm-display-state)))
+  (when-let* ((state spacemacs--helm-display-state))
+    (setq spacemacs--helm-display-state nil)
     ;; we must enable popwin-mode first then restore `display-buffer-alist'
     ;; Otherwise, popwin keeps adding up its own buffers to
     ;; `display-buffer-alist' and could slow down Emacs as the list grows
@@ -559,6 +563,30 @@ Ensure that helm is required before calling FUNC."
          (let ((prefix-arg current-prefix-arg))
            (command-execute ',actual-func)))
        (spacemacs/set-leader-keys ,keys ',func-param))))
+
+(defun spacemacs//helm-set-help-keys ()
+  "Set the key bindings of Helm that replace default ones."
+  (spacemacs||set-helm-key "hda" helm-apropos)
+  (spacemacs||set-helm-key "hdb" describe-bindings)
+  (spacemacs||set-helm-key "hdc" describe-char)
+  (spacemacs||set-helm-key "hdf" describe-function)
+  (spacemacs||set-helm-key "hdF" spacemacs/helm-faces)
+  (spacemacs||set-helm-key "hdk" describe-key)
+  (spacemacs||set-helm-key "hdl" spacemacs/describe-last-keys)
+  (spacemacs||set-helm-key "hdp" describe-package)
+  (spacemacs||set-helm-key "hdP" configuration-layer/describe-package)
+  (spacemacs||set-helm-key "hds" spacemacs/describe-system-info)
+  (spacemacs||set-helm-key "hdT" describe-theme)
+  (spacemacs||set-helm-key "hdv" describe-variable)
+  (spacemacs||set-helm-key "hI"  spacemacs/report-issue)
+  (spacemacs||set-helm-key "hn"  view-emacs-news)
+  (spacemacs||set-helm-key "hPs" profiler-start)
+  (spacemacs||set-helm-key "hPk" profiler-stop)
+  (spacemacs||set-helm-key "hPr" profiler-report)
+  (spacemacs||set-helm-key "hPw" profiler-report-write-profile)
+  (unless (configuration-layer/layer-usedp 'amx)
+    (spacemacs/set-leader-keys
+      dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching)))
  ;; Find files tweaks
 
 (defun spacemacs//helm-find-files-edit (candidate)

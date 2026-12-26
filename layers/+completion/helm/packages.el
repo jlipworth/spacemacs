@@ -161,34 +161,9 @@
                   (kbd "S-<return>") 'helm-buffer-switch-other-window))
     ;; Add minibuffer history with `helm-minibuffer-history'
     (define-key minibuffer-local-map (kbd "C-c C-l") 'helm-minibuffer-history)
-    ;; Delay these key bindings to override the defaults, but run before
-    ;; `spacemacs/startup-hook' so that `dotspacemacs/user-config' wins.
-    (add-hook 'emacs-startup-hook
-              (lambda ()
-                (spacemacs||set-helm-key "hda" helm-apropos)
-                (spacemacs||set-helm-key "hdb" describe-bindings)
-                (spacemacs||set-helm-key "hdc" describe-char)
-                (spacemacs||set-helm-key "hdf" describe-function)
-                (spacemacs||set-helm-key "hdF" spacemacs/helm-faces)
-                (spacemacs||set-helm-key "hdk" describe-key)
-                (spacemacs||set-helm-key "hdl" spacemacs/describe-last-keys)
-                (spacemacs||set-helm-key "hdp" describe-package)
-                (spacemacs||set-helm-key "hdP" configuration-layer/describe-package)
-                (spacemacs||set-helm-key "hds" spacemacs/describe-system-info)
-                (spacemacs||set-helm-key "hdT" describe-theme)
-                (spacemacs||set-helm-key "hdv" describe-variable)
-                (spacemacs||set-helm-key "hI"  spacemacs/report-issue)
-                (spacemacs||set-helm-key "hn"  view-emacs-news)
-                (spacemacs||set-helm-key "hPs" profiler-start)
-                (spacemacs||set-helm-key "hPk" profiler-stop)
-                (spacemacs||set-helm-key "hPr" profiler-report)
-                (spacemacs||set-helm-key "hPw" profiler-report-write-profile)
-                ;; define the key binding at the very end in order to allow the user
-                ;; to overwrite any key binding
-                (unless (configuration-layer/layer-usedp 'amx)
-                  (spacemacs/set-leader-keys
-                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching)))
-              -10)
+    ;; After the default key bindings, which are evaluated again on a dotfile
+    ;; reload, but before `dotspacemacs/user-config'.
+    (add-hook 'configuration-layer-post-load-hook #'spacemacs//helm-set-help-keys)
     ;; Load Helm once Emacs is idle, so that the first Helm command does not
     ;; have to.  Not in a daemon: Helm picks `helm-input-idle-delay' for the
     ;; type of the current frame when it is loaded.

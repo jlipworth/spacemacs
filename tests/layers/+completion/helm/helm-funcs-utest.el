@@ -47,6 +47,12 @@
              (lambda () (spacemacs/set-leader-keys "hdk" 'ignore))))
     (run-hooks 'emacs-startup-hook))
   (should (eq (helm-funcs-test--key "h d a") 'lazy-helm/helm-apropos))
+  ;; A dotfile reload evaluates the default bindings again.
+  (spacemacs/set-leader-keys "hda" 'apropos-command)
+  (let ((key (helm-funcs-test--key "h d k")))
+    (run-hooks 'configuration-layer-post-load-hook)
+    (spacemacs/set-leader-keys "hdk" key))
+  (should (eq (helm-funcs-test--key "h d a") 'lazy-helm/helm-apropos))
   (should (eq (helm-funcs-test--key "h d F") 'lazy-helm/spacemacs/helm-faces))
   (should (eq (helm-funcs-test--key "f e l") 'find-library))
   (should (eq (helm-funcs-test--key "h d t") 'describe-text-properties))
@@ -67,23 +73,31 @@
     (while (accept-process-output proc 5))
     (should (equal output "tty-in\npipe-out\n"))))
 
-(ert-deftest spacemacs-helm-nested-sessions-restore-the-display ()
-  (let ((display-buffer-alist '(("a" (display-buffer-same-window))))
-        (popwin-mode t))
-    (cl-letf (((symbol-function 'popwin-mode)
-               (lambda (&optional arg) (setq popwin-mode (not (eql arg -1))))))
-      (spacemacs//helm-prepare-display)
-      (spacemacs//helm-prepare-display)
-      (spacemacs//helm-restore-display)
-      (should-not display-buffer-alist)
-      (should-not popwin-mode)
-      (spacemacs//helm-restore-display)
-      (should popwin-mode)
-      (should (equal display-buffer-alist
-                     '(("a" (display-buffer-same-window)))))
-      ;; A session that failed before saving anything changes nothing.
-      (spacemacs//helm-restore-display)
-      (should display-buffer-alist))))
+(ert-deftest spacemacs-helm-sessions-restore-the-display ()
+  "The display settings survive nested, resumed and failed sessions."
+  (dolist (session '((prepare restore)
+                     ;; nested
+                     (prepare prepare restore restore)
+                     ;; nested resume, which does not run the init hook
+                     (prepare restore restore)
+                     ;; failed before the cleanup, followed by another session
+                     (prepare prepare restore)
+                     ;; resumed
+                     (restore)))
+    (let ((display-buffer-alist '(("a" (display-buffer-same-window))))
+          (popwin-mode t)
+          spacemacs--helm-display-state)
+      (cl-letf (((symbol-function 'popwin-mode)
+                 (lambda (&optional arg) (setq popwin-mode (not (eql arg -1))))))
+        (dolist (step session)
+          (pcase step
+            ('prepare (spacemacs//helm-prepare-display)
+                      (should-not display-buffer-alist))
+            ('restore (spacemacs//helm-restore-display)))))
+      (ert-info ((format "%S" session))
+        (should popwin-mode)
+        (should (equal display-buffer-alist
+                       '(("a" (display-buffer-same-window)))))))))
 
 (ert-deftest spacemacs-helm-transient-state-actions ()
   (let (selected)
