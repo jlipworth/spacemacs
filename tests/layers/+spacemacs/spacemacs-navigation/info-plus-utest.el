@@ -16,6 +16,8 @@
   (let* ((dir (make-temp-file "info-plus-" t))
          (load-path (cons dir load-path))
          (advice-calls 0)
+         (inner-calls 0)
+         (inner-count (lambda (&rest _) (cl-incf inner-calls)))
          (count (lambda (&rest _) (cl-incf advice-calls))))
     (unwind-protect
         (progn
@@ -25,15 +27,21 @@
                     "(defun Info-mode ()\n"
                     "  (setq info-plus-test-calls (1+ info-plus-test-calls)))\n"
                     "(provide 'info+)\n"))
+          (advice-add 'Info-mode :before inner-count
+                      '((name . info-plus-test-inner)))
           (spacemacs-navigation/init-info+)
           (should-not (featurep 'info+))
           ;; an advice of the user runs once, also for the first buffer
           (advice-add 'Info-mode :before count '((name . info-plus-test)))
           (with-temp-buffer (Info-mode))
           (should (= 1 advice-calls))
+          (should (= 1 inner-calls))
           (should (featurep 'info+))
           (should (= 1 (symbol-value 'info-plus-test-calls)))
           (with-temp-buffer (Info-mode))
-          (should (= 2 (symbol-value 'info-plus-test-calls))))
+          (should (= 2 (symbol-value 'info-plus-test-calls)))
+          (should (= 2 advice-calls))
+          (should (= 2 inner-calls)))
       (advice-remove 'Info-mode 'info-plus-test)
+      (advice-remove 'Info-mode 'info-plus-test-inner)
       (delete-directory dir t))))
