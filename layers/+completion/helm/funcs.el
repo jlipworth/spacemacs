@@ -137,6 +137,19 @@ With DEFAULT-INPUTP, return the command that uses a default input."
                   tools)
         (user-error "No usable search tool in %S" tools))))
 
+(defun spacemacs//helm-ag-pipe-output (orig-fn dir)
+  "Run the search process of ORIG-FN in DIR with its output in a pipe.
+Through a terminal the output arrives in chunks of about 1 kB, and Emacs
+waits and redisplays between them, so long results take many seconds.
+The input stays a terminal, otherwise the search tools read from it
+instead of searching DIR."
+  (cl-letf (((symbol-function 'start-file-process)
+             (lambda (name buffer &rest command)
+               (make-process :name name :buffer buffer :command command
+                             :connection-type '(pty . pipe)
+                             :file-handler t))))
+    (funcall orig-fn dir)))
+
 ;; Search in current file ----------------------------------------------
 
 (defun spacemacs/helm-file-do-ag (&optional _)
