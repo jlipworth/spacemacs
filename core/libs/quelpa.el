@@ -611,20 +611,22 @@ position."
 (cl-defun quelpa--run (&key name command buffer)
   "Run COMMAND and return the output.
 NAME and BUFFER is the same with `make-process'."
-  (let (proc (exit-code 0))
-    (setq proc (make-process :name name :command command :buffer buffer
-                             :file-handler t
-                             :sentinel (lambda (proc _exit-str)
-                                         (unless (process-live-p proc)
-                                           (setq exit-code (process-exit-status proc))
-                                           (when quelpa-async-p
-                                             (quelpa--exit-recursive-edit-debounce))))))
+  (let ((proc (make-process :name name :command command :buffer buffer
+                            :file-handler t
+                            :sentinel (lambda (proc _exit-str)
+                                        (unless (process-live-p proc)
+                                          (when quelpa-async-p
+                                            (quelpa--exit-recursive-edit-debounce)))))))
     (while (process-live-p proc)
       (if quelpa-async-p
           ;; allow the user to continue to use Emacs while waiting
           (recursive-edit)
-        (sleep-for 0.1)))
-    exit-code))
+        ;; returns as soon as PROC writes output or exits
+        (accept-process-output proc 0.1)))
+    ;; PROC can be seen as dead before its last output has been read and before
+    ;; its sentinel has run, so read the rest and ask PROC for its exit status.
+    (while (accept-process-output proc 0.1))
+    (process-exit-status proc)))
 
 (defun quelpa-build--run-process (dir command &rest args)
   "In DIR run COMMAND with ARGS.
