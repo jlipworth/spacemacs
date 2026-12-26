@@ -82,18 +82,23 @@ and `spacemacs-useful-buffers-regexp'."
 
 (defvar spacemacs--bug-reference-vc-settings (make-hash-table :test 'equal)
   "Bug reference settings already derived from version control, by directory.
-Each value has the form (BUG-REGEXP . URL-FORMAT).")
+Each value has the form (TIME BUG-REGEXP . URL-FORMAT).")
 
 (define-advice bug-reference-try-setup-from-vc (:around (f &rest args) spacemacs//reuse)
-  "Reuse the settings found earlier for the same directory.
-Finding them runs one or two VC processes in every programming buffer."
-  (let ((settings (gethash default-directory spacemacs--bug-reference-vc-settings)))
-    (if settings
-        (setq-local bug-reference-bug-regexp (car settings)
-                    bug-reference-url-format (cdr settings))
+  "Reuse the settings found in the last minute for the same directory.
+Finding them runs one or two VC processes in every programming buffer.  They
+are not kept longer because the remote of a repository can change."
+  (let* ((dir (if buffer-file-name
+                  (file-name-directory buffer-file-name)
+                default-directory))
+         (settings (gethash dir spacemacs--bug-reference-vc-settings)))
+    (if (and settings (< (- (float-time) (car settings)) 60))
+        (setq-local bug-reference-bug-regexp (cadr settings)
+                    bug-reference-url-format (cddr settings))
       (when-let* ((result (apply f args)))
-        (puthash default-directory
-                 (cons bug-reference-bug-regexp bug-reference-url-format)
+        (puthash dir
+                 (cons (float-time)
+                       (cons bug-reference-bug-regexp bug-reference-url-format))
                  spacemacs--bug-reference-vc-settings)
         result))))
 
