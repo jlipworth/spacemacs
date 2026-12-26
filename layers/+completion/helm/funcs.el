@@ -583,10 +583,7 @@ Ensure that helm is required before calling FUNC."
   (spacemacs||set-helm-key "hPs" profiler-start)
   (spacemacs||set-helm-key "hPk" profiler-stop)
   (spacemacs||set-helm-key "hPr" profiler-report)
-  (spacemacs||set-helm-key "hPw" profiler-report-write-profile)
-  (unless (configuration-layer/layer-usedp 'amx)
-    (spacemacs/set-leader-keys
-      dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching)))
+  (spacemacs||set-helm-key "hPw" profiler-report-write-profile))
  ;; Find files tweaks
 
 (defun spacemacs//helm-find-files-edit (candidate)
