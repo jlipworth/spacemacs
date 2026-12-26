@@ -54,6 +54,11 @@
     :defer t
     :init
     (setq treemacs-follow-after-init t)
+    ;; treemacs sets this to 3 while loading if it finds Python, even if it
+    ;; was set before.
+    (when (boundp 'treemacs-collapse-dirs)
+      (eval-after-load 'treemacs-async
+        `(setq treemacs-collapse-dirs ,treemacs-collapse-dirs)))
     (add-hook 'treemacs-mode-hook
               #'spacemacs/treemacs-setup-width-lock)
     (spacemacs|spacebind

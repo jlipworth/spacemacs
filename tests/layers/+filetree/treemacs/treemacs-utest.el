@@ -8,6 +8,10 @@
   (expand-file-name "../../../../layers/+filetree/treemacs/"
                     (file-name-directory (or load-file-name buffer-file-name))))
 
+(require 'use-package)
+(unless (fboundp 'spacemacs|spacebind)
+  (defmacro spacemacs|spacebind (&rest _)))
+
 (dolist (file '("config.el" "funcs.el" "packages.el"))
   (load (expand-file-name file treemacs-test--layer-dir) nil t))
 
@@ -66,3 +70,14 @@ Return the arguments of all attempts and the last message."
                (treemacs-test--project-toggle '(includes-project "/w/app/sub"))))
     (should (= (length calls) 1))
     (should (string-match-p "/w/app/sub" message))))
+
+(ert-deftest treemacs-collapse-dirs-survives-loading-treemacs ()
+  (cl-letf (((symbol-function 'which-key-add-major-mode-key-based-replacements)
+             #'ignore)
+            (after-load-alist nil)
+            (features features))
+    (cl-progv '(treemacs-collapse-dirs) '(1)
+      (treemacs/init-treemacs)
+      (set 'treemacs-collapse-dirs 3)   ; what treemacs-async does
+      (provide 'treemacs-async)
+      (should (= (symbol-value 'treemacs-collapse-dirs) 1)))))
