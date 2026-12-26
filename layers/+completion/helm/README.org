@@ -142,8 +142,8 @@ Helm buffers with ~hjkl~.
 |-------------+------------------------------|
 | ~C-h~       | go to next source            |
 | ~C-H~       | describe key (replace ~C-h~) |
-| ~C-j~       | go to previous candidate     |
-| ~C-k~       | go to next candidate         |
+| ~C-j~       | go to next candidate         |
+| ~C-k~       | go to previous candidate     |
 | ~C-l~       | same as ~<return>~           |
 
 ** Transient state
