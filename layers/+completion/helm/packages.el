@@ -164,6 +164,14 @@
     ;; After the default key bindings, which are evaluated again on a dotfile
     ;; reload, but before `dotspacemacs/user-config'.
     (add-hook 'configuration-layer-post-load-hook #'spacemacs//helm-set-help-keys)
+    ;; This key has no default binding to replace.  Set it only at startup:
+    ;; installing a layer lazily does not call `dotspacemacs/user-config' again.
+    (unless (configuration-layer/layer-usedp 'amx)
+      (add-hook 'emacs-startup-hook
+                (lambda ()
+                  (spacemacs/set-leader-keys
+                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching))
+                -10))
     ;; Load Helm once Emacs is idle, so that the first Helm command does not
     ;; have to.  Not in a daemon: Helm picks `helm-input-idle-delay' for the
     ;; type of the current frame when it is loaded.

@@ -44,7 +44,10 @@
 
 (ert-deftest spacemacs-helm-delayed-keys-override-only-the-defaults ()
   (cl-letf (((symbol-function 'dotspacemacs/user-config)
-             (lambda () (spacemacs/set-leader-keys "hdk" 'ignore))))
+             (lambda ()
+               (spacemacs/set-leader-keys
+                 "hdk" 'ignore
+                 dotspacemacs-emacs-command-key 'ignore))))
     (run-hooks 'emacs-startup-hook))
   (should (eq (helm-funcs-test--key "h d a") 'lazy-helm/helm-apropos))
   ;; A dotfile reload evaluates the default bindings again.
@@ -52,6 +55,8 @@
   (let ((key (helm-funcs-test--key "h d k")))
     (run-hooks 'configuration-layer-post-load-hook)
     (spacemacs/set-leader-keys "hdk" key))
+  ;; Installing a layer lazily runs this hook too, but not the user-config.
+  (should (eq (helm-funcs-test--key dotspacemacs-emacs-command-key) 'ignore))
   (should (eq (helm-funcs-test--key "h d a") 'lazy-helm/helm-apropos))
   (should (eq (helm-funcs-test--key "h d F") 'lazy-helm/spacemacs/helm-faces))
   (should (eq (helm-funcs-test--key "f e l") 'find-library))
