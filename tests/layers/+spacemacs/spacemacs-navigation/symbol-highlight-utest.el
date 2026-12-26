@@ -46,3 +46,11 @@
           (setq spacemacs//ahs-ts-exit-window (selected-window))
           (spacemacs//disable-symbol-highlight-after-ahs-ts-exit)
           (should (eq enabled auto-highlight-symbol-mode)))))))
+
+(ert-deftest spacemacs-navigation-symbol-overlay-doc-shows-the-scope ()
+  (cl-letf (((symbol-function 'symbol-overlay-get-symbol) (lambda () "foo"))
+            ((symbol-function 'symbol-overlay-assoc)
+             (lambda (symbol) (cons symbol (cons t 'highlight))))
+            ((symbol-function 'symbol-overlay-get-list)
+             (lambda (dir _symbol) (if (< dir 0) '(a) '(b c)))))
+    (should (string-match-p "Scope.*\\[2/3\\]" (spacemacs//symbol-overlay-doc)))))
