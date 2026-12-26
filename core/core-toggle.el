@@ -37,7 +37,7 @@ This macro creates the following functions:
 
 Additional sets of functions are created when the toggle is major mode
 specific (i.e. it uses the keyword `:evil-leader-for-mode'):
-- spacemacs/toggle-NAME-register-on-hook-MODE to add a hook to call the toggle on
+- spacemacs/toggle-NAME-on-register-hook-MODE to add a hook to call the toggle on
   function
 - spacemacs/toggle-NAME-on-unregister-hook-MODE to remove the hook
 - spacemacs/toggle-NAME-on-register-hooks to add hooks for all supported major modes
