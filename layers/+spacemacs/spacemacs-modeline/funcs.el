@@ -95,13 +95,6 @@ This function is suitable for being added as :around advice to
   (let ((byte-optimize 'source))
     (spaceline-compile)))
 
-
-(defun spacemacs/customize-powerline-faces ()
-  "Alter powerline face to make them work with more themes."
-  (when (boundp 'powerline-inactive2)
-    (set-face-attribute 'powerline-inactive2 nil
-                        :inherit 'font-lock-comment-face)))
-
 (defun spacemacs//restore-buffers-powerline ()
   "Restore the powerline in the buffers.
 Excluding which-key."

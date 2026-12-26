@@ -62,8 +62,6 @@
     :init
     (add-hook 'spacemacs-post-user-config-hook
               'spacemacs/spaceline-config-startup-hook)
-    (add-hook 'spacemacs-post-theme-change-hook
-              'spacemacs/customize-powerline-faces)
     (add-hook 'spacemacs-post-theme-change-hook 'powerline-reset)
     (spacemacs|add-toggle mode-line-responsive
       :status spaceline-responsive
@@ -100,7 +98,6 @@
           powerline-scale (or (spacemacs/mode-line-separator-scale) 1.5)
           spaceline-byte-compile nil)
     :config
-    (spacemacs/customize-powerline-faces)
     (setq spaceline-org-clock-p nil
           spaceline-highlight-face-func 'spacemacs/current-state-face)
     ;; unicode
