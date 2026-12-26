@@ -38,6 +38,8 @@
   "Run BODY, then return to the default layout and remove the others."
   (declare (indent 0))
   `(let ((persp-autokill-buffer-on-remove 'kill-weak)
+         ;; Tests may kill a buffer of another layout, don't ask about it.
+         (persp-kill-foreign-buffer-behaviour 'kill)
          (spacemacs--layout-local-map (make-hash-table :test 'equal))
          (spacemacs--layout-local-variables '((layouts-test-var . initial))))
      (setq layouts-test-var 'initial)
@@ -108,3 +110,48 @@
     (should (equal (spacemacs//current-layout-name) "A"))
     (spacemacs/jump-to-last-layout)
     (should (equal (spacemacs//current-layout-name) "B"))))
+
+(defun layouts-test-add-buffers (&rest names)
+  "Create buffers NAMES in the current layout and return them."
+  (mapcar (lambda (name)
+            (let ((buffer (get-buffer-create name)))
+              (persp-add-buffer buffer (get-current-persp) nil nil)
+              buffer))
+          names))
+
+(ert-deftest spacemacs-layouts-never-kill-the-default-layout ()
+  "The default layout contains every buffer, so killing it would kill them all."
+  (layouts-test-with-layouts
+    (let ((free (get-buffer-create "free")) in-a)
+      (persp-switch "A")
+      (setq in-a (car (layouts-test-add-buffers "in-a")))
+      (persp-switch persp-nil-name)
+      (cl-letf (((symbol-function 'yes-or-no-p)
+                 (lambda (_) (error "Unexpected question"))))
+        (spacemacs/layouts-ts-kill)
+        (spacemacs/layouts-ts-close)
+        (should (buffer-live-p free))
+        (should (buffer-live-p in-a))
+        (should (persp-contain-buffer-p in-a (persp-get-by-name "A")))
+        ;; Other layouts selected together with it are still handled.
+        (spacemacs//kill-layouts (list persp-nil-name "A"))
+        (should (buffer-live-p free))
+        (should-not (buffer-live-p in-a))
+        (should-not (persp-with-name-exists-p "A")))
+      (kill-buffer free))))
+
+(ert-deftest spacemacs-layouts-close-keeps-and-kill-kills-buffers ()
+  (layouts-test-with-layouts
+    (let (a b shared)
+      (persp-switch "B")
+      (setq shared (car (layouts-test-add-buffers "shared")))
+      (persp-switch "A")
+      (setq a (car (layouts-test-add-buffers "a" "shared")))
+      (spacemacs/layouts-ts-close)
+      (should (buffer-live-p a))
+      (persp-switch "A")
+      (setq b (car (layouts-test-add-buffers "b" "shared")))
+      (spacemacs/layouts-ts-kill)
+      (should-not (buffer-live-p b))
+      (should (buffer-live-p shared))
+      (mapc #'kill-buffer (list a shared)))))

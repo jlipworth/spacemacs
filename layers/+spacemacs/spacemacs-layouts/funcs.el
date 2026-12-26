@@ -240,10 +240,18 @@ ask the user if a new layout should be created."
   (call-interactively 'persp-rename)
   (spacemacs/layouts-transient-state/body))
 
+(defun spacemacs//kill-layouts (names &optional keep-buffers)
+  "Kill the layouts NAMES and, unless KEEP-BUFFERS is non-nil, their buffers.
+Skip the default layout: it cannot be removed, and it contains all buffers."
+  (dolist (name names)
+    (if (equal name persp-nil-name)
+        (message "The %s layout contains all buffers and cannot be closed" name)
+      (persp-kill name keep-buffers nil))))
+
 (defun spacemacs/layouts-ts-close ()
-  "Kill current perspective"
+  "Close the current layout without killing its buffers."
   (interactive)
-  (persp-kill-without-buffers (spacemacs//current-layout-name)))
+  (spacemacs//kill-layouts (list (spacemacs//current-layout-name)) t))
 
 (defun spacemacs/layouts-ts-close-other ()
   (interactive)
@@ -254,9 +262,9 @@ ask the user if a new layout should be created."
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/layouts-ts-kill ()
-  "Kill current perspective"
+  "Kill the current layout with its buffers."
   (interactive)
-  (persp-kill (spacemacs//current-layout-name)))
+  (spacemacs//kill-layouts (list (spacemacs//current-layout-name))))
 
 (defun spacemacs/layouts-ts-kill-other ()
   (interactive)
@@ -464,13 +472,12 @@ just switch to it."
     :fuzzy-match t
     :action
     '(("Switch to perspective" . persp-switch)
-      ("Close perspective(s)" . (lambda (candidate)
-                                  (mapcar
-                                   'persp-kill-without-buffers
-                                   (helm-marked-candidates))))
-      ("Kill perspective(s)" . (lambda (candidate)
-                                 (mapcar 'persp-kill
-                                         (helm-marked-candidates)))))))
+      ("Close perspective(s)" . (lambda (_)
+                                  (spacemacs//kill-layouts
+                                   (helm-marked-candidates) t)))
+      ("Kill perspective(s)" . (lambda (_)
+                                 (spacemacs//kill-layouts
+                                  (helm-marked-candidates)))))))
 (defun spacemacs/helm-perspectives ()
   "Control Panel for perspectives. Has many actions.
 If match is found
@@ -509,10 +516,9 @@ perspectives does."
      :data (persp-names)
      :fuzzy-match t
      :action
-     '(("Close perspective(s)" . (lambda (candidate)
-                                   (mapcar
-                                    'persp-kill-without-buffers
-                                    (helm-marked-candidates))))))))
+     '(("Close perspective(s)" . (lambda (_)
+                                   (spacemacs//kill-layouts
+                                    (helm-marked-candidates) t)))))))
 
 (defun spacemacs/helm-persp-kill ()
   "Kills perspectives with all their buffers"
@@ -526,9 +532,8 @@ perspectives does."
               :fuzzy-match t
               :action
               '(("Kill perspective(s)" .
-                 (lambda (candidate)
-                   (mapcar 'persp-kill
-                           (helm-marked-candidates))))))))
+                 (lambda (_)
+                   (spacemacs//kill-layouts (helm-marked-candidates))))))))
 
 (defun spacemacs//helm-persp-switch-project-action (project)
   "Default action for `spacemacs/helm-persp-switch-project'."
