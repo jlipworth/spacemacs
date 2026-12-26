@@ -89,6 +89,23 @@ It runs `tabulated-list-revert-hook', then calls `tabulated-list-print'."
 ;; Highlight and follow bug references in comments and strings
 (add-hook 'prog-mode-hook 'bug-reference-prog-mode)
 
+(defvar spacemacs--bug-reference-vc-settings (make-hash-table :test 'equal)
+  "Bug reference settings already derived from version control, by directory.
+Each value has the form (BUG-REGEXP . URL-FORMAT).")
+
+(define-advice bug-reference-try-setup-from-vc (:around (f &rest args) spacemacs//reuse)
+  "Reuse the settings found earlier for the same directory.
+Finding them runs one or two VC processes in every programming buffer."
+  (let ((settings (gethash default-directory spacemacs--bug-reference-vc-settings)))
+    (if settings
+        (setq-local bug-reference-bug-regexp (car settings)
+                    bug-reference-url-format (cdr settings))
+      (when-let* ((result (apply f args)))
+        (puthash default-directory
+                 (cons bug-reference-bug-regexp bug-reference-url-format)
+                 spacemacs--bug-reference-vc-settings)
+        result))))
+
 ;; Keep focus while navigating help buffers
 (setq help-window-select 't)
 
