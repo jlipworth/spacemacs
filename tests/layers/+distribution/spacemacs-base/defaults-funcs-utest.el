@@ -173,3 +173,36 @@
                    (concat "(b)\n(c)\n(progn\n"
                            (apply #'concat (make-list 2 "  (b)\n  (c)\n"))
                            "  (a))\n")))))
+
+(ert-deftest test-paste-from-register-indents-only-the-pasted-text ()
+  (let (kill-ring kill-ring-yank-pointer evil-last-paste)
+    ;; No mark in the buffer.
+    (should (equal (test-paste-indent "(a)\n" 0 "\"ayy\"ap") "(a)\n(a)\n"))
+    ;; A stale mark before misaligned text.
+    (should (equal (test-paste-indent "(setq a 1\n         b 2)\n(b)\n" 2
+                                      "\"ayy\"ap")
+                   "(setq a 1\n         b 2)\n(b)\n(b)\n"))
+    (should (equal (test-paste-indent "(b)\n(progn\n  (a))\n" 0 "\"ayyj\"ap")
+                   "(b)\n(progn\n  (b)\n  (a))\n"))))
+
+(ert-deftest test-paste-over-selection-and-blocks ()
+  (let (kill-ring kill-ring-yank-pointer)
+    ;; The text replacing a selection is indented,
+    (should (equal (test-paste-indent "(b)\n(progn\n  (a)\n  (c))\n" 0 "yyjjVp")
+                   "(b)\n(progn\n  (b)\n  (c))\n"))
+    ;; but not with a prefix argument.
+    (let ((paste (symbol-function 'evil-paste-after)))
+      (with-temp-buffer
+        (emacs-lisp-mode)
+        (evil-local-mode 1)
+        (insert "(b)\n(progn\n  (a)\n  (c))\n")
+        (goto-char (point-min))
+        (evil-yank-line (point) (line-beginning-position 2) 'line)
+        (forward-line 2)
+        (evil-visual-line)
+        (funcall paste '(4))
+        (should (equal (buffer-string) "(b)\n(progn\n(b)\n  (c))\n"))))
+    ;; Lines that receive a block keep their columns.
+    (should (equal (test-paste-indent "ab\nab\n      x\n      x\n" 0
+                                      (vconcat "\C-vjyjj0P"))
+                   "ab\nab\na      x\na      x\n"))))
