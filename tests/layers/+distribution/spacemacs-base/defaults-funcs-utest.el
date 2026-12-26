@@ -142,3 +142,34 @@
 (ert-deftest test-minibuffer-prompt-is-intangible ()
   (should (plist-get minibuffer-prompt-properties 'cursor-intangible))
   (should (memq 'cursor-intangible-mode minibuffer-setup-hook)))
+
+(defun test-paste-indent (text line keys)
+  "Return TEXT after typing KEYS on LINE, with the mark at the start."
+  (save-window-excursion
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (emacs-lisp-mode)
+      (evil-local-mode 1)
+      (evil-normal-state)
+      (insert text)
+      (goto-char (point-min))
+      (when mark-active (deactivate-mark))
+      (set-marker (mark-marker) (and (> line 0) (point)))
+      (forward-line line)
+      (execute-kbd-macro keys)
+      (buffer-string))))
+
+(ert-deftest test-paste-lines-indents-only-the-pasted-text ()
+  (let (kill-ring kill-ring-yank-pointer)
+    ;; No mark in the buffer.
+    (should (equal (test-paste-indent "(a)\n" 0 "yyp") "(a)\n(a)\n"))
+    ;; Text between the mark and the pasted line keeps its alignment.
+    (dolist (paste '("p" "P"))
+      (should (equal (test-paste-indent "(setq a 1\n         b 2)\n(b)\n" 2
+                                        (concat "yy" paste))
+                     "(setq a 1\n         b 2)\n(b)\n(b)\n")))
+    ;; The pasted lines are indented.
+    (should (equal (test-paste-indent "(b)\n(c)\n(progn\n  (a))\n" 0 "2yy2j2p")
+                   (concat "(b)\n(c)\n(progn\n"
+                           (apply #'concat (make-list 2 "  (b)\n  (c)\n"))
+                           "  (a))\n")))))
