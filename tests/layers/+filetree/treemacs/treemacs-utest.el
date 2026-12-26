@@ -26,3 +26,9 @@
       (should-not (treemacs-test--toggle 'treemacs-icons-dired))))
   (let ((treemacs-use-icons-dired nil))
     (should-not (treemacs-test--toggle 'treemacs-icons-dired))))
+
+(ert-deftest treemacs-persp-is-only-used-for-perspective-scope ()
+  (let ((treemacs-use-scope-type 'Frames))
+    (should-not (treemacs-test--toggle 'treemacs-persp)))
+  (let ((treemacs-use-scope-type 'Perspectives))
+    (should (treemacs-test--toggle 'treemacs-persp))))
