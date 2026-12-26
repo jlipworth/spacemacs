@@ -126,3 +126,7 @@
         (setq major-mode (car case))
         (spacemacs//set-evil-shift-width)
         (should (= evil-shift-width 7))))))
+
+(ert-deftest test-minibuffer-prompt-is-intangible ()
+  (should (plist-get minibuffer-prompt-properties 'cursor-intangible))
+  (should (memq 'cursor-intangible-mode minibuffer-setup-hook)))
