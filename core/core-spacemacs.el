@@ -155,11 +155,19 @@ only the new directories are indexed as long as the known ones are its tail."
           (clrhash spacemacs--load-hints-table)))
       (setq spacemacs--load-hints-path (copy-sequence load-path)))))
 
-(defun spacemacs//reset-load-hints (&rest _)
-  "Forget the directory listings, after a package has been installed."
-  (clrhash spacemacs--load-hints-table)
-  (clrhash spacemacs--load-hints-listings)
-  (setq spacemacs--load-hints-path nil))
+(defvar spacemacs--load-hints-inhibited nil
+  "Non-nil while a package is being installed.")
+
+(defun spacemacs//without-load-hints (f &rest args)
+  "Call F with ARGS without load hints and forget the directory listings.
+Installing a package adds files to its directory, which may have been listed
+before, and already loads some of them."
+  (unwind-protect
+      (let ((spacemacs--load-hints-inhibited t))
+        (apply f args))
+    (clrhash spacemacs--load-hints-table)
+    (clrhash spacemacs--load-hints-listings)
+    (setq spacemacs--load-hints-path nil)))
 
 (defun spacemacs//lookup-load-hints (file)
   "Return the first directory of `load-path' known to contain library FILE."
@@ -170,7 +178,8 @@ only the new directories are indexed as long as the known ones are its tail."
   "Add the file name of the library to the `require' arguments ARGS.
 This saves searching the whole `load-path' for it."
   (pcase-let ((`(,feature ,filename ,noerror) args))
-    (if-let* (((not (or filename (featurep feature))))
+    (if-let* (((not (or filename (featurep feature)
+                        spacemacs--load-hints-inhibited)))
               (name (symbol-name feature))
               (dir (spacemacs//lookup-load-hints name))
               ;; Hints go stale when packages are updated or removed
@@ -186,8 +195,7 @@ This saves searching the whole `load-path' for it."
   "Let `require' find libraries without searching the whole `load-path'."
   (advice-add 'require :filter-args #'spacemacs//require-load-hints
               '((depth . -99)))
-  ;; reinstalling the same version adds files to a directory already listed
-  (advice-add 'package-unpack :after #'spacemacs//reset-load-hints))
+  (advice-add 'package-unpack :around #'spacemacs//without-load-hints))
 
 ;; Main initialization function for Spacemacs startup.
 (defun spacemacs/init ()
