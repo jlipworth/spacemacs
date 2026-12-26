@@ -34,3 +34,7 @@
 ;; the package manager before loading the init file, so this file is neither
 ;; needed nor loaded on those versions.
 (setq package-enable-at-startup nil)
+;; Spacemacs disables the tool bar and the scroll bars.  Create the initial frame
+;; without them, since removing them from an existing frame is slow.
+(push '(tool-bar-lines . 0) default-frame-alist)
+(push '(vertical-scroll-bars) default-frame-alist)
