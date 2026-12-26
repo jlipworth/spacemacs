@@ -28,7 +28,8 @@ None of DIRS is in `load-path'."
            (spacemacs//activate-load-hints)
            ,@body)
        (unless enabled
-         (advice-remove 'require #'spacemacs//require-load-hints))
+         (advice-remove 'require #'spacemacs//require-load-hints)
+         (advice-remove 'package-unpack #'spacemacs//reset-load-hints))
        (delete-directory root t))))
 
 (defun test-load-hints--write (dir library &optional value)
@@ -108,3 +109,37 @@ hints were disabled."
       (push dir load-path)
       (require 'lh-newer)
       (should (eq test-load-hints--from 'source)))))
+
+(ert-deftest test-load-hints--follows-destructive-load-path-changes ()
+  "A directory removed with `delete' from the middle is no longer used."
+  (test-load-hints--with-dirs (dir1 dir2 dir3)
+    (test-load-hints--write dir2 "lh-delete")
+    (test-load-hints--write dir3 "lh-delete")
+    (setq load-path (append (list dir1 dir2 dir3) load-path))
+    (should (equal (spacemacs//lookup-load-hints "lh-delete") dir2))
+    (setq load-path (delete dir2 load-path))
+    (should (equal (spacemacs//lookup-load-hints "lh-delete") dir3))))
+
+(ert-deftest test-load-hints--ignores-libraries-after-a-dynamic-entry ()
+  "An entry relative to `default-directory' can shadow the ones after it."
+  (test-load-hints--with-dirs (cwd dir1 dir2)
+    (test-load-hints--write cwd "lh-cwd" 'cwd)
+    (test-load-hints--write dir2 "lh-cwd" 'dir2)
+    (test-load-hints--write dir1 "lh-before")
+    (setq load-path (append (list dir1 nil dir2) load-path))
+    (should (equal (spacemacs//lookup-load-hints "lh-before") dir1))
+    (should-not (spacemacs//lookup-load-hints "lh-cwd"))
+    (let ((default-directory (file-name-as-directory cwd)))
+      (require 'lh-cwd))
+    (should (eq test-load-hints--from 'cwd))))
+
+(ert-deftest test-load-hints--sees-files-of-a-reinstalled-package ()
+  "Installing a package again can add files to a directory already listed."
+  (cl-letf (((symbol-function 'package-unpack) #'ignore))
+    (test-load-hints--with-dirs (dir1 dir2)
+      (test-load-hints--write dir2 "lh-added")
+      (setq load-path (append (list dir1 dir2) load-path))
+      (should (equal (spacemacs//lookup-load-hints "lh-added") dir2))
+      (test-load-hints--write dir1 "lh-added")
+      (package-unpack nil)
+      (should (equal (spacemacs//lookup-load-hints "lh-added") dir1)))))
