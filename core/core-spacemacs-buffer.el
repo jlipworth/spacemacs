@@ -1749,7 +1749,7 @@ This function is intended to be used in `spacemacs-buffer-mode' only."
     ;; point on an entry, press it
     (if-let* ((button (save-excursion
                         (beginning-of-line-text)
-                        (re-search-forward "[0-9]* +. " (point-at-eol) 'noerror))))
+                        (re-search-forward "[0-9]* +. " (line-end-position) 'noerror))))
         (widget-button-press button)
       ;; go to next line
       (forward-line)
