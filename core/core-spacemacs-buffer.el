@@ -1294,12 +1294,6 @@ LIST: list of `org-agenda' entries in the todo list."
                   (1+ spacemacs-buffer--startup-list-nr)))
           list)))
 
-(defun spacemacs-buffer//associate-to-project (recent-file by-project)
-  (let ((expanded (expand-file-name recent-file)))
-    (dolist (x by-project)
-      (when (string-prefix-p (car x) expanded)
-        (setcdr x (cons (string-remove-prefix (car x) recent-file) (cdr x)))))))
-
 (autoload 'projectile-known-projects "projectile")
 (defun spacemacs-buffer//recent-files-by-project (&optional list-size)
   (let* ((max-projects (car list-size))
