@@ -2273,13 +2273,16 @@ waited for longer than `dotspacemacs-elpa-timeout'."
         (configuration-layer--used-layers nil)
         (configuration-layer--used-packages nil)
         (dotspacemacs-ask-for-lazy-installation nil)
-        installed configured)
+        all-used installed configured)
     (helper--add-layers
      (list (cfgl-layer :name 'lazy :lazy-install t
                        :packages '(own own-off unowned present
                                        configured other-lazy))
            (cfgl-layer :name 'dep :packages '(dep-pkg)))
      t)
+    ;; missing or outdated, but used before and unrelated to the layer
+    (helper--add-packages
+     (list (cfgl-package :name 'unrelated :owners '(other))) t)
     (helper--add-packages
      (list (cfgl-package :name 'own :owners '(lazy) :lazy-install t)
            (cfgl-package :name 'own-off :owners '(lazy) :lazy-install t :toggle nil)
@@ -2288,20 +2291,34 @@ waited for longer than `dotspacemacs-elpa-timeout'."
            (cfgl-package :name 'other-lazy :owners '(dep) :lazy-install t)
            (cfgl-package :name 'dep-pkg :owners '(dep))
            (cfgl-package :name 'dep-present :owners '(dep))
+           (cfgl-package :name 'dep-outdated :owners '(dep) :min-version '(2))
+           (cfgl-package :name 'dep-builtin :owners '(dep))
            (cfgl-package :name 'still-lazy :owners '(dep) :lazy-install t))
      t)
     ;; listed by the layer, but no used layer owns it
     (helper--add-packages (list (cfgl-package :name 'unowned)))
-    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'ignore)
+    (setq all-used configuration-layer--used-packages
+          configuration-layer--used-packages '(unrelated))
+    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'always)
+              ;; loading makes all the packages but `unrelated' used
+              ((symbol-function 'configuration-layer/load)
+               (lambda () (setq configuration-layer--used-packages all-used)))
               ((symbol-function 'package-installed-p)
-               (lambda (name &rest _) (memq name '(present configured dep-present))))
+               (lambda (name &optional min-version)
+                 (or (memq name '(present configured dep-present dep-builtin))
+                     (and (eq name 'dep-outdated)
+                          (not (version-list-< '(1) min-version))))))
+              ;; built-in, but a newer version is available
+              ((symbol-function 'package-built-in-p)
+               (lambda (name &rest _) (eq name 'dep-builtin)))
+              ((symbol-function 'configuration-layer//prefer-built-in-p) 'ignore)
               ((symbol-function 'spacemacs-buffer/goto-buffer) 'ignore)
               ((symbol-function 'configuration-layer//install-packages)
                (lambda (packages) (setq installed packages)))
               ((symbol-function 'configuration-layer//configure-packages)
                (lambda (packages) (setq configured packages))))
       (configuration-layer//lazy-install-packages 'lazy 'lazy-mode))
-    (should (equal '(dep-pkg other-lazy own present)
+    (should (equal '(dep-builtin dep-outdated dep-pkg other-lazy own present)
                    (sort (copy-sequence installed) #'string<)))
     (should (equal installed configured))
     (should-not (oref (configuration-layer/get-layer 'lazy) lazy-install))))
