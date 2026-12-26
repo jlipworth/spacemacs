@@ -454,7 +454,7 @@ set."
   (goto-char (point-min))
   (forward-line (1- spacemacs--gne-cur-line))
   (funcall spacemacs--gne-line-func
-           (buffer-substring (point-at-bol) (point-at-eol))))
+           (buffer-substring (line-beginning-position) (line-end-position))))
 
 (defun spacemacs/terminal-fix-mode-line-indicator-overlap (str)
   "Add a space between two mode line indicators,
