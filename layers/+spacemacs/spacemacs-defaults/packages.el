@@ -258,11 +258,11 @@
       "t+" 'image-increase-size
       "t-" 'image-decrease-size
       "tf" 'image-mode-fit-frame
-      "tr" 'image-transform-reset
+      "t0" 'image-transform-reset-to-initial
       "th" 'image-transform-fit-to-height
       "tw" 'image-transform-fit-to-width
       "ts" 'image-transform-set-scale
-      "tr" 'image-transform-rotation)
+      "tr" 'image-transform-set-rotation)
     :config (evilified-state-evilify-map image-mode-map
               :mode image-mode
               :bindings
