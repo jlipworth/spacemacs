@@ -56,7 +56,9 @@
                      (executable-find "find") "C:\\Windows")))
       (setq  projectile-indexing-method 'alien
              projectile-generic-command "find . -type f"))
-    (setq projectile-sort-order 'recentf
+    ;; The lighter is hidden below, so don't compute it on every window change.
+    (setq projectile-dynamic-mode-line nil
+          projectile-sort-order 'recentf
           projectile-cache-file (concat spacemacs-cache-directory
                                         "projectile.cache")
           projectile-known-projects-file (concat spacemacs-cache-directory
