@@ -1049,8 +1049,9 @@ This will perform an checkout or a reset if FORCE."
       (quelpa-build--run-process dir "git" "reset" "--hard" ref)
     (with-demoted-errors "Error: %s"
       (quelpa-build--run-process dir "git" "checkout" ref)))
-  (quelpa-build--run-process dir "git" "submodule" "sync" "--recursive")
-  (quelpa-build--run-process dir "git" "submodule" "update" "--init" "--recursive"))
+  (when (file-exists-p (expand-file-name ".gitmodules" dir))
+    (quelpa-build--run-process dir "git" "submodule" "sync" "--recursive")
+    (quelpa-build--run-process dir "git" "submodule" "update" "--init" "--recursive")))
 
 (defun quelpa-build--checkout-github (name config dir)
   "Check package NAME with config CONFIG out of github into DIR."
