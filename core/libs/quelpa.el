@@ -642,8 +642,9 @@ Output is written to the current buffer."
   (let ((default-directory (file-name-as-directory (or dir
                                                        quelpa-build-dir
                                                        temporary-file-directory)))
+        (process-environment (cons "GIT_TERMINAL_PROMPT=0" process-environment))
         (argv (nconc (unless (eq system-type 'windows-nt)
-                       (list "env" "LC_ALL=C" "GIT_TERMINAL_PROMPT=0"))
+                       (list "env" "LC_ALL=C"))
                      (if quelpa-build-timeout-executable
                          (nconc (list quelpa-build-timeout-executable
                                       "-k" "60" (number-to-string
