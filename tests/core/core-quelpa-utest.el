@@ -30,6 +30,10 @@
                                :buffer (current-buffer))))
       (cons status (buffer-string)))))
 
+;; ---------------------------------------------------------------------------
+;; quelpa--run
+;; ---------------------------------------------------------------------------
+
 (ert-deftest test-quelpa--run--returns-exit-status-and-all-output ()
   (let ((result (core-quelpa-utest--run
                  "head -c 50000 /dev/zero | tr '\\0' x; exit 3")))
@@ -52,3 +56,50 @@
   (let ((start (float-time)))
     (dotimes (_ 5) (core-quelpa-utest--run "exit 0"))
     (should (< (- (float-time) start) 0.4))))
+
+;; ---------------------------------------------------------------------------
+;; quelpa-build--checkout-git
+;; ---------------------------------------------------------------------------
+
+(defun core-quelpa-utest--git (dir &rest args)
+  "Run git with ARGS in DIR."
+  (let ((default-directory (file-name-as-directory dir)))
+    (should (eq 0 (apply #'call-process "git" nil nil nil
+                         "-c" "user.name=test" "-c" "user.email=test@localhost"
+                         "-c" "commit.gpgsign=false" "-c" "tag.gpgsign=false"
+                         args)))))
+
+(ert-deftest test-quelpa-build--checkout-git--moved-tag ()
+  "A tag moved upstream does not make the update check fail."
+  (let* ((root (make-temp-file "spacemacs-quelpa" t))
+         (quelpa-build-dir root)
+         (repo (expand-file-name "repo" root))
+         (dir (file-name-as-directory (expand-file-name "clone" root)))
+         (config `(:fetcher git :url ,repo :files ("*.el")))
+         (commit (lambda (n)
+                   (write-region (format ";; %d" n) nil
+                                 (expand-file-name "foo.el" repo) nil 'silent)
+                   (core-quelpa-utest--git repo "add" ".")
+                   (core-quelpa-utest--git
+                    repo "commit" "-q" "-m" "test"
+                    "--date" (format "2026-01-0%dT12:00:00Z" n))
+                   (core-quelpa-utest--git repo "tag" "-f" "nightly"))))
+    (unwind-protect
+        (let ((process-environment
+               (cons "GIT_COMMITTER_DATE=2026-01-01T12:00:00Z" process-environment)))
+          (make-directory repo)
+          (core-quelpa-utest--git repo "init" "-q" "-b" "main")
+          (funcall commit 1)
+          (should (string-prefix-p
+                   "20260101." (quelpa-build--checkout-git 'foo config dir)))
+          (push "GIT_COMMITTER_DATE=2026-01-02T12:00:00Z" process-environment)
+          (funcall commit 2)
+          (should (string-prefix-p
+                   "20260102." (quelpa-build--checkout-git 'foo config dir))))
+      (delete-directory root t))))
+
+(ert-deftest test-quelpa-build--run-process--git-does-not-prompt ()
+  (with-temp-buffer
+    (quelpa-build--run-process temporary-file-directory
+                               "sh" "-c" "echo $GIT_TERMINAL_PROMPT")
+    (should (equal "0" (string-trim (buffer-string))))))
