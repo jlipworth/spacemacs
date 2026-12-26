@@ -1260,6 +1260,66 @@
       (configuration-layer/declare-shadow-relation 'layer-shadow-1 'layer-shadow-2))))
 
 ;; ---------------------------------------------------------------------------
+;; configuration-layer//declare-used-layers
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-declare-used-layers--nested-dependencies-and-reload ()
+  "Dependencies of dependencies are used, and dropped with their parent."
+  (let* ((root (file-name-as-directory (make-temp-file "spacemacs-layers" t)))
+         (configuration-layer--indexed-layers (make-hash-table))
+         (configuration-layer--layers-dependencies nil)
+         (configuration-layer--used-layers nil)
+         (configuration-layer-exclude-all-layers nil)
+         (configuration-layer-force-distribution 'spacemacs-bootstrap)
+         (index (lambda ()
+                  (clrhash configuration-layer--indexed-layers)
+                  (helper--add-layers
+                   (mapcar (lambda (name)
+                             (cfgl-layer :name name
+                                         :dir (format "%s%s/" root name)))
+                           '(top middle bottom other spacemacs-bootstrap))))))
+    (unwind-protect
+        (progn
+          (dolist (spec '((top . middle) (middle . bottom) (bottom) (other)
+                          (spacemacs-bootstrap)))
+            (let ((dir (format "%s%s/" root (car spec))))
+              (make-directory dir t)
+              (with-temp-file (concat dir "layers.el")
+                (when (cdr spec)
+                  (prin1 `(configuration-layer/declare-layer-dependencies
+                           '(,(cdr spec)))
+                         (current-buffer))))))
+          (funcall index)
+          (configuration-layer//declare-used-layers '(top other))
+          (should (equal '(spacemacs-bootstrap bottom middle top other)
+                         configuration-layer--used-layers))
+          ;; the user removes `top' from the dotfile and reloads it
+          (funcall index)
+          (configuration-layer//declare-used-layers '(other))
+          (should (equal '(spacemacs-bootstrap other)
+                         configuration-layer--used-layers)))
+      (delete-directory root t))))
+
+;; ---------------------------------------------------------------------------
+;; configuration-layer//declare-used-packages
+;; ---------------------------------------------------------------------------
+
+(ert-deftest test-declare-used-packages--exclusion-is-dropped-on-reload ()
+  (let ((configuration-layer--indexed-layers (make-hash-table))
+        (configuration-layer--indexed-packages (make-hash-table))
+        (configuration-layer--protected-packages nil)
+        (configuration-layer--used-layers nil)
+        (configuration-layer--used-packages nil)
+        (dotspacemacs-additional-packages '(some-pkg))
+        (dotspacemacs--additional-theme-packages nil))
+    (let ((dotspacemacs-excluded-packages '(some-pkg)))
+      (configuration-layer//declare-used-packages nil)
+      (should-not configuration-layer--used-packages))
+    (let ((dotspacemacs-excluded-packages nil))
+      (configuration-layer//declare-used-packages nil)
+      (should (equal '(some-pkg) configuration-layer--used-packages)))))
+
+;; ---------------------------------------------------------------------------
 ;; configuration-layer//set-layers-variables
 ;; ---------------------------------------------------------------------------
 
