@@ -80,6 +80,67 @@
       (should (lsp-rust-analyzer-debug nil))
       (should (member "Rust::GDB Run Configuration" templates)))))
 
+;;; Formatting
+
+(ert-deftest rust-format-on-save-uses-the-language-server ()
+  "Rustic formats only without a server, or if its own options are set."
+  (rust-test--run-isolated
+   '(progn
+      (defvar rustic-format-on-save-method 'rustic-format-file)
+      (defvar rustic-rustfmt-args "")
+      (defvar rustic-rustfmt-config-alist nil)
+      (defvar rustic-cargo-clippy-trigger-fix nil)
+      (defvar lsp-managed-mode t)
+      (defvar test-format-p t)
+      (defvar test-calls nil)
+      (defun rustic-format-on-save-p () test-format-p)
+      (defun lsp-feature? (_method) t)
+      (defun lsp-format-buffer () (push 'lsp test-calls))
+      (defun test-rustic (&rest args) (push (cons 'rustic args) test-calls))
+      (test-load-layer)
+      (cl-flet ((calls (&rest args)
+                  (setq test-calls nil)
+                  (apply #'spacemacs//rust-format-with-lsp #'test-rustic args)
+                  test-calls))
+        (should (equal (calls) '(lsp)))
+        (let ((buffer (current-buffer)))
+          (with-temp-buffer
+            (should (equal (calls buffer) '(lsp)))))
+        (let ((lsp-managed-mode nil))
+          (should (equal (calls) '((rustic))))
+          (should (equal (calls (current-buffer))
+                         `((rustic ,(current-buffer))))))
+        (let ((test-format-p nil))
+          (should (equal (calls) '((rustic)))))
+        (let ((rustic-rustfmt-args "+nightly"))
+          (should (equal (calls) '((rustic)))))
+        (let ((rustic-cargo-clippy-trigger-fix 'on-save))
+          (should (equal (calls) '((rustic)))))))))
+
+(ert-deftest rust-format-after-a-cargo-save-saves-the-result ()
+  "The edits of the server are written if the buffer was saved already."
+  (rust-test--run-isolated
+   '(let* ((file (expand-file-name "main.rs" user-emacs-directory))
+           (buffer (progn (write-region "fn main(){}\n" nil file)
+                          (find-file-noselect file))))
+      (defvar rustic-format-on-save-method 'rustic-format-file)
+      (defvar rustic-rustfmt-args "")
+      (defvar rustic-rustfmt-config-alist nil)
+      (defvar rustic-cargo-clippy-trigger-fix nil)
+      (defvar lsp-managed-mode t)
+      (defun rustic-format-on-save-p () t)
+      (defun lsp-feature? (_method) t)
+      (defun lsp-format-buffer ()
+        (goto-char (point-min))
+        (when (search-forward "(){" nil t) (replace-match "() {")))
+      (test-load-layer)
+      (with-temp-buffer
+        (spacemacs//rust-format-with-lsp #'ignore buffer))
+      (should-not (buffer-modified-p buffer))
+      (with-temp-buffer
+        (insert-file-contents file)
+        (should (equal (buffer-string) "fn main() {}\n"))))))
+
 ;;; Loading Rustic
 
 (ert-deftest rust-rustic-loads-without-org ()
@@ -96,6 +157,8 @@
       (dolist (command '(rustic-cargo-clippy-fix rustic-popup rustic-format-file
                          rustic-doc-search rustic-setup-lsp))
         (should (fboundp command)))
+      (dolist (function '(rustic-before-save-hook rustic-maybe-format-after-save))
+        (should (advice-member-p #'spacemacs//rust-format-with-lsp function)))
       (require 'org)
       (should (featurep 'rustic-babel)))))
 

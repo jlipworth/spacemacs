@@ -47,6 +47,27 @@
           (if lsp-use-upstream-bindings "wR" "bR") 'spacemacs/lsp-rust-analyzer-reload-workspace))
     (spacemacs//lsp-layer-not-installed-message)))
 
+(defun spacemacs//rust-format-with-lsp (rustic-function &optional buffer)
+  "Format with the language server when saving, or call RUSTIC-FUNCTION.
+Advice for `rustic-before-save-hook', and for `rustic-maybe-format-after-save',
+which formats BUFFER after a cargo command has saved it.
+
+Rustic runs rustfmt without the edition of the crate, so it fails on newer
+syntax, and it asks to kill a running cargo process first."
+  (with-current-buffer (or buffer (current-buffer))
+    (if (not (and (rustic-format-on-save-p)
+                  (bound-and-true-p lsp-managed-mode)
+                  (lsp-feature? "textDocument/formatting")
+                  ;; The server doesn't know the options of Rustic.
+                  (eq rustic-format-on-save-method 'rustic-format-file)
+                  (string-empty-p rustic-rustfmt-args)
+                  (null rustic-rustfmt-config-alist)
+                  (not (eq rustic-cargo-clippy-trigger-fix 'on-save))))
+        (apply rustic-function (and buffer (list buffer)))
+      (lsp-format-buffer)
+      (when (and buffer (buffer-modified-p))
+        (save-buffer)))))
+
 (defun spacemacs//rust-setup-lsp-dap ()
   "Setup DAP integration.
 The adapters load `dap-mode', so leave them until the first debug command."

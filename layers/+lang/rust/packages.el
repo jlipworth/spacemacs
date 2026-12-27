@@ -107,7 +107,10 @@
       (require 'rustic-flycheck)
       ;; Runs cargo in every new buffer of a crate, for checkers that
       ;; don't support `rustic-mode'.
-      (remove-hook 'flycheck-mode-hook #'rustic-flycheck-setup))))
+      (remove-hook 'flycheck-mode-hook #'rustic-flycheck-setup))
+    (when (eq rust-backend 'lsp)
+      (dolist (function '(rustic-before-save-hook rustic-maybe-format-after-save))
+        (advice-add function :around #'spacemacs//rust-format-with-lsp)))))
 
 (defun rust/post-init-smartparens ()
   (with-eval-after-load 'smartparens
