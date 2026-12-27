@@ -487,3 +487,40 @@
         (should (equal '("NEXT" nil)
                        (after "#+TODO: NEXT WAIT | FIN\n* FIN P [/]\n** FIN a\n"
                               "FIN a" "WAIT")))))))
+
+(ert-deftest spacemacs-org-src-blocks-run-only-fontification-hooks ()
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (defvar calls nil)
+      (defun highlight-numbers-mode () (push 'numbers calls))
+      (defun rainbow-delimiters-mode () (push 'delimiters calls))
+      (define-derived-mode xx-mode prog-mode "XX"
+        (setq font-lock-defaults '((("foo" . 'bold)))))
+      (defun broken-mode () (error "No such program"))
+      (add-hook 'prog-mode-hook (lambda () (push 'other calls)))
+      (add-hook 'prog-mode-hook #'highlight-numbers-mode)
+      (add-hook 'xx-mode-hook (lambda () (push 'lsp calls)))
+      (with-temp-buffer
+        (insert "#+begin_src xx\nfoo\n#+end_src\n#+begin_src xx\nfoo\n#+end_src\n"
+                "#+begin_src broken\nfoo\n#+end_src\n"
+                "#+begin_src no-such-language\nfoo\n#+end_src\n")
+        (org-mode)
+        (font-lock-ensure)
+        (goto-char (point-min))
+        (dotimes (_ 2)
+          (search-forward "\nfoo")
+          (should (memq 'bold (ensure-list
+                               (get-text-property (1- (point)) 'face))))))
+      ;; Neither other hooks nor functions missing from the mode's hooks run.
+      (should (equal calls '(numbers)))
+      ;; Visiting a file of that language is not affected.
+      (setq calls nil)
+      (with-temp-buffer
+        (xx-mode)
+        (should (memq 'lsp calls))
+        (should (memq 'other calls))))))
