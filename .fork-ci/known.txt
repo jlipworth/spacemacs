@@ -49,7 +49,6 @@
 ^\[mu4e\] (package does not load: helm-mu|command does not load: SPC \S+ helm-mu(-contacts)?): \(file-missing "Cannot open load file" "No such file or directory" "mu4e"\)$  # comes with the mail program, not from an archive
 ^\[mu4e\] key bound to a missing command: SPC .*: mu4e \(  # comes with the mail program, not from an archive
 ^\[spotify\] (package|command) does not load: .*spotify.*: \(error \"Platform not supported\"\)$  # needs a running desktop
-^\[default[^]]*\] error during: .*helm--execute-persistent-action-timer  # #161
 ^\[csharp\] reload adds a layer: (auto-completion|lsp|syntax-checking)$  # #174
 ^\[(javascript|react|svelte|typescript|vue)\] reload adds a layer: tern$  # #174
 ^\[typescript\] reload adds a layer: tide$  # #174
