@@ -28,11 +28,11 @@
   (nth 2 (cl-find-if (lambda (it) (equal (list mode key) (seq-take it 2)))
                      html-test--keys)))
 
-(ert-deftest html-scss-mode-comes-with-emacs ()
-  (should (equal '(scss-mode :location built-in)
-                 (cl-find 'scss-mode html-packages :key #'car-safe)))
+;; Lazy installation does not configure built-in packages.
+(ert-deftest html-scss-lsp-hook-needs-no-package ()
+  (should-not (cl-find 'scss-mode html-packages :key (lambda (it) (car (ensure-list it)))))
   (let ((scss-enable-lsp t) scss-mode-hook)
-    (html/init-scss-mode)
+    (load (concat html-test--layer "config.el") nil t)
     (should (memq #'spacemacs//setup-lsp-for-web-mode-buffers scss-mode-hook))))
 
 (ert-deftest html-lsp-depends-on-the-file-extension ()

@@ -43,3 +43,8 @@
 
 (defvar html-enable-leex-support nil
   "If non nil, enable support for `.leex' files.")
+
+;; `scss-mode' is part of css-mode.el.  The hook is here because lazy
+;; installation does not configure built-in packages.
+(when scss-enable-lsp
+  (add-hook 'scss-mode-hook #'spacemacs//setup-lsp-for-web-mode-buffers t))
