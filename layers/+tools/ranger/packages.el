@@ -59,6 +59,9 @@
         (dirvish-override-dired-mode 1)))
     :config
     (ranger//apply-override-dired)
+    ;; Dirvish only knows the layouts of perspective.el. Without this all
+    ;; layouts share one session, and quitting it kills buffers of other layouts.
+    (setq dirvish--scopes (plist-put dirvish--scopes :persp #'get-current-persp))
     ;; Add icons attribute based on dotspacemacs-default-icons-font.
     ;; We don't override dirvish-attributes or dirvish-mode-line-format
     ;; to respect user customizations via M-x customize.
