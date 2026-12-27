@@ -99,4 +99,19 @@
       (require 'org)
       (should (featurep 'rustic-babel)))))
 
+(ert-deftest rust-flycheck-does-not-run-cargo-metadata ()
+  "Flycheck has the clippy checker once, and no hook that calls cargo."
+  (skip-unless (rust-test--rustic-p))
+  (rust-test--run-isolated
+   '(progn
+      (require 'use-package)
+      (test-load-layer)
+      (rust/init-rustic)
+      (require 'rustic)
+      (require 'flycheck)
+      (rust/init-rustic)
+      (should (flycheck-valid-checker-p 'rustic-clippy))
+      (should (= 1 (cl-count 'rustic-clippy flycheck-checkers)))
+      (should-not (memq 'rustic-flycheck-setup flycheck-mode-hook)))))
+
 ;;; rust-utest.el ends here

@@ -78,7 +78,7 @@
       "tt" 'rustic-cargo-current-test)
 
     (with-eval-after-load 'flycheck
-      (push 'rustic-clippy flycheck-checkers))
+      (add-to-list 'flycheck-checkers 'rustic-clippy))
 
     (with-eval-after-load 'lsp-mode
       (spacemacs/set-leader-keys-for-major-mode 'rustic-mode
@@ -104,7 +104,10 @@
     (with-eval-after-load 'org
       (require 'rustic-babel))
     (with-eval-after-load 'flycheck
-      (require 'rustic-flycheck))))
+      (require 'rustic-flycheck)
+      ;; Runs cargo in every new buffer of a crate, for checkers that
+      ;; don't support `rustic-mode'.
+      (remove-hook 'flycheck-mode-hook #'rustic-flycheck-setup))))
 
 (defun rust/post-init-smartparens ()
   (with-eval-after-load 'smartparens
