@@ -340,7 +340,7 @@
       "C" 'forge-checkout-pullreq
       "b" 'forge-browse-topic
       "D" 'forge-delete-comment
-      "d" 'forge-post-toggle-draft
+      "d" 'forge-topic-toggle-draft
       "e" 'forge-edit-post
       "m" 'forge-topic-set-marks
       "M" 'forge-create-mark
