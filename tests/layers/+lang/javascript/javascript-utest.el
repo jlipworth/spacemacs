@@ -28,7 +28,7 @@
                 (require 'cl-lib)
                 (require 'ert)
                 (require 'use-package)
-                (defvar test-keys nil)
+                (defvar test-keys nil "Bindings of each major mode.")
                 (defvar spacemacs-js2-mode-map (make-sparse-keymap))
                 (defvar spacemacs-rjsx-mode-map (make-sparse-keymap))
                 (defvar spacemacs--prettier-modes nil)
@@ -36,8 +36,9 @@
                 (defun configuration-layer/layer-used-p (layer) (eq layer 'lsp))
                 (defun configuration-layer/package-used-p (&rest _) nil)
                 (defun spacemacs/declare-prefix-for-mode (&rest _) nil)
-                (defun spacemacs/set-leader-keys-for-major-mode (_mode &rest keys)
-                  (setq test-keys (append keys test-keys)))
+                (defun spacemacs/set-leader-keys-for-major-mode (mode &rest keys)
+                  (setf (alist-get mode test-keys)
+                        (append keys (alist-get mode test-keys))))
                 (defun test-executable (name)
                   (let ((file (expand-file-name name ,state)))
                     (make-directory (file-name-directory file) t)
@@ -245,16 +246,25 @@ first.  In the subprocess, `servers' has the result."
         (with-temp-buffer (funcall mode)))
       (should-not (featurep 'js2-refactor))
       (should-not (featurep 'js-doc))
-      (let ((commands (cl-remove-if-not
-                       (lambda (command)
-                         (and (symbolp command)
-                              (string-match-p "\\`js\\(?:2r\\|-doc\\)-"
-                                              (symbol-name command))))
-                       test-keys)))
-        (should (> (length commands) 30))
-        (dolist (command commands)
+      (let (all)
+        ;; The keys of js2-mode work in rjsx-mode too, which may add some.
+        (pcase-dolist (`(,mode . ,count) '((js2-mode . 31) (rjsx-mode . 0)))
+          (let ((commands (cl-remove-if-not
+                           (lambda (command)
+                             (and (symbolp command)
+                                  (string-match-p "\\`js\\(?:2r\\|-doc\\)-"
+                                                  (symbol-name command))))
+                           (alist-get mode test-keys))))
+            (ert-info ((symbol-name mode))
+              (should (>= (length commands) count)))
+            (setq all (append commands all))))
+        ;; Usable before their packages are loaded, and defined there.
+        (dolist (command all)
           (ert-info ((symbol-name command))
-            (should (fboundp command))
+            (should (commandp command))))
+        (should-not (featurep 'js2-refactor))
+        (dolist (command all)
+          (ert-info ((symbol-name command))
             (autoload-do-load (symbol-function command) command)
             (should (commandp command)))))
       (should (featurep 'js2-refactor))
@@ -289,5 +299,179 @@ first.  In the subprocess, `servers' has the result."
       (setq javascript-import-tool 'import-js)
       (load ,(concat javascript-test--layers-dir "+lang/javascript/layers.el") nil t)
       (should (memq 'import-js layers)))))
+
+(defun javascript-test--with-js2 (form)
+  "Run FORM with the real hooks and `javascript-test--visit' defined."
+  `(progn
+     (load ,(concat javascript-test--layers-dir "../core/core-versions.el") nil t)
+     (defvar dotspacemacs-scroll-bar-while-scrolling nil)
+     (load ,(concat javascript-test--layers-dir "../core/core-hooks.el") nil t)
+     (load ,(concat javascript-test--layers-dir
+                    "+spacemacs/spacemacs-defaults/funcs.el")
+           nil t)
+     (add-hook 'hack-local-variables-hook #'spacemacs//run-local-vars-mode-hook)
+     (load "js2-mode-autoloads" nil t)
+     (defun javascript-test--visit (name &optional content)
+       "Visit a file NAME with CONTENT, as the user does."
+       (let ((file (expand-file-name name user-emacs-directory))
+             (enable-local-variables :safe))
+         (write-region (or content "") nil file nil 'silent)
+         (set-buffer (find-file-noselect file))))
+     ,form))
+
+(ert-deftest javascript-buffers-start-the-selected-backend ()
+  (javascript-test--run-isolated
+   (javascript-test--with-js2
+    '(let (calls)
+       (defalias 'spacemacs//tide-setup (lambda () (push '(tide) calls)))
+       (defalias 'spacemacs/tern-setup-tern (lambda () (push '(tern) calls)))
+       (defalias 'spacemacs//javascript-select-lsp-server #'ignore)
+       (defalias 'lsp-deferred
+         (lambda ()
+           (push (list 'lsp (bound-and-true-p lsp-diagnostics-provider)) calls)))
+       (defalias 'configuration-layer/layer-used-p
+         (lambda (layer) (memq layer '(lsp tern))))
+       ;; `tern' is started only when the program is installed.
+       (setq exec-path (list user-emacs-directory)
+             make-backup-files nil)
+       (javascript/init-js2-mode)
+       (pcase-dolist (`(,file ,backend ,linter ,expected)
+                      '(("a.js" lsp t ((lsp nil))) ("a.cjs" lsp nil ((lsp :none)))
+                        ("a.mjs" tide t ((tide))) ("b.js" tern t nil)))
+         (ert-info (file)
+           (setq calls nil
+                 javascript-backend backend
+                 javascript-lsp-linter linter)
+           (javascript-test--visit file)
+           (should (eq major-mode 'js2-mode))
+           (should (equal calls expected))))
+       (test-executable "tern")
+       (setq calls nil)
+       (javascript-test--visit "c.js")
+       (should (equal calls '((tern))))
+       ;; A file or directory can choose another backend.
+       (setq calls nil
+             javascript-backend 'lsp)
+       (javascript-test--visit "d.js" "// -*- javascript-backend: tide; -*-\n")
+       (should (equal calls '((tide))))))))
+
+(ert-deftest javascript-format-on-save-and-format-key-use-the-selected-tool ()
+  (dolist (case '((prettier prettier-js) (web-beautify web-beautify-js)))
+    (ert-info ((symbol-name (car case)))
+      (javascript-test--run-isolated
+       (javascript-test--with-js2
+        `(let (calls)
+           (defalias 'prettier-js
+             (lambda () (interactive) (push 'prettier-js calls)))
+           (defalias 'web-beautify-js
+             (lambda () (interactive) (push 'web-beautify-js calls)))
+           (defvar spacemacs--web-beautify-modes nil)
+           (setq javascript-backend 'none
+                 javascript-fmt-tool ',(car case)
+                 javascript-fmt-on-save t
+                 make-backup-files nil)
+           (javascript/init-js2-mode)
+           (javascript-test--visit "a.js")
+           (insert "const a = 1;\n")
+           (save-buffer)
+           (should (equal calls '(,(cadr case))))
+           ;; Other buffers are not formatted.
+           (javascript-test--visit "a.txt")
+           (insert "a")
+           (save-buffer)
+           (should (equal calls '(,(cadr case))))
+           (javascript/pre-init-prettier-js)
+           (javascript/pre-init-web-beautify)
+           (should (equal (list spacemacs--prettier-modes
+                                spacemacs--web-beautify-modes)
+                          ',(if (eq (car case) 'prettier)
+                                '((js2-mode) nil)
+                              '(nil ((js2-mode . web-beautify-js)))))))))))
+  (javascript-test--run-isolated
+   '(progn
+      (setq javascript-fmt-tool 'eslint)
+      (should-error (spacemacs/javascript-format)))))
+
+(ert-deftest javascript-repl-choice-decides-the-buffer-setup ()
+  (dolist (repl '(skewer nodejs))
+    (ert-info ((symbol-name repl))
+      (javascript-test--run-isolated
+       (javascript-test--with-js2
+        `(progn
+           (defalias 'spacemacs/register-repl #'ignore)
+           (defmacro spacemacs|hide-lighter (&rest _) nil)
+           (load "skewer-mode-autoloads" nil t)
+           (load "nodejs-repl-autoloads" nil t)
+           (setq javascript-backend 'none
+                 javascript-repl ',repl)
+           (javascript/init-js2-mode)
+           (javascript/init-skewer-mode)
+           (javascript/init-nodejs-repl)
+           (javascript-test--visit "a.js")
+           (should (eq (bound-and-true-p skewer-mode) ,(eq repl 'skewer)))
+           (should (eq (plist-get (alist-get 'js2-mode test-keys) "'" #'equal)
+                       ',(if (eq repl 'skewer)
+                             'spacemacs/skewer-start-repl
+                           'nodejs-repl)))))))))
+
+(ert-deftest javascript-buffers-set-up-eslint-errors-and-imenu ()
+  (javascript-test--run-isolated
+   (javascript-test--with-js2
+    '(progn
+       (require 'flycheck)
+       (defalias 'spacemacs/enable-flycheck #'ignore)
+       (defalias 'configuration-layer/layer-used-p
+         (lambda (layer) (eq layer 'syntax-checking)))
+       (test-executable "eslint_d")
+       (setq javascript-backend 'none
+             exec-path (list user-emacs-directory))
+       (javascript/init-js2-mode)
+       (javascript/post-init-flycheck)
+       (javascript/post-init-imenu)
+       (javascript-test--visit "a.js")
+       (should (equal flycheck-javascript-eslint-executable
+                      (expand-file-name "eslint_d" user-emacs-directory)))
+       (should-not next-error-function)
+       (should js2-imenu-extras-mode)))))
+
+(ert-deftest javascript-skewer-evaluates-what-the-user-selected ()
+  (javascript-test--run-isolated
+   '(let (calls)
+      (dolist (command '(skewer-load-buffer skewer-eval-defun skewer-repl
+                         evil-insert-state))
+        (defalias command (lambda () (push command calls))))
+      (defalias 'skewer-eval (lambda (text &rest _) (push text calls)))
+      (with-temp-buffer
+        (insert "a();\nb();\nc();\n")
+        (goto-char 6)
+        (push-mark 10 t t)
+        (call-interactively #'spacemacs/skewer-eval-region)
+        (should (equal calls '("b();")))
+        (pcase-dolist (`(,command . ,expected)
+                       '((spacemacs/skewer-eval-region-and-focus . "b();")
+                         (spacemacs/skewer-load-buffer-and-focus . skewer-load-buffer)
+                         (spacemacs/skewer-eval-defun-and-focus . skewer-eval-defun)))
+          (setq calls nil)
+          (call-interactively command)
+          (should (equal (reverse calls)
+                         (list expected 'skewer-repl 'evil-insert-state))))))))
+
+(ert-deftest javascript-completion-of-tide-is-only-used-with-tide ()
+  (javascript-test--run-isolated
+   (javascript-test--with-js2
+    '(let (calls)
+       (dolist (name '(spacemacs//tide-setup lsp-deferred
+                       spacemacs//javascript-select-lsp-server))
+         (defalias name #'ignore))
+       (defalias 'spacemacs//tide-setup-company
+         (lambda (&rest modes) (push modes calls)))
+       (javascript/init-js2-mode)
+       (javascript/post-init-company)
+       (setq javascript-backend 'lsp)
+       (javascript-test--visit "a.js")
+       (should-not calls)
+       (setq javascript-backend 'tide)
+       (javascript-test--visit "b.js")
+       (should (equal calls '((js2-mode))))))))
 
 ;;; javascript-utest.el ends here
