@@ -299,7 +299,10 @@
       "tA" 'overseer-test-debug
       "tq" 'overseer-test-quiet
       "tv" 'overseer-test-verbose
-      "th" 'overseer-help)))
+      "th" 'overseer-help)
+    :config
+    ;; Loading Overseer adds its function again.
+    (remove-hook 'emacs-lisp-mode-hook 'overseer-enable-mode)))
 
 (defun emacs-lisp/post-init-evil ()
   (add-hook 'emacs-lisp-mode-hook #'spacemacs//define-elisp-comment-text-object))

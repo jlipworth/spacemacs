@@ -53,6 +53,29 @@
       (emacs-lisp-test--with-file "foo-test.el")
       (should (equal calls '("foo-test.el"))))))
 
+(ert-deftest emacs-lisp-overseer-mode-is-enabled-once-per-buffer ()
+  (let* ((dir (make-temp-file "emacs-lisp-test" t))
+         (load-path (cons dir load-path))
+         (emacs-lisp-mode-hook '(overseer-enable-mode))
+         (calls 0))
+    (unwind-protect
+        (cl-letf (((symbol-function 'overseer-enable-mode)
+                   (lambda () (overseer-mode)))
+                  ((symbol-function 'overseer-mode)
+                   (lambda (&rest _)
+                     (require 'overseer)
+                     (cl-incf calls))))
+          ;; Like the package, the stub adds its function when it is loaded.
+          (with-temp-file (expand-file-name "overseer.el" dir)
+            (insert "(add-hook 'emacs-lisp-mode-hook 'overseer-enable-mode)\n"
+                    "(provide 'overseer)\n"))
+          (emacs-lisp/init-overseer)
+          (dotimes (i 3)
+            (emacs-lisp-test--with-file "foo-test.el")
+            (should (= calls (1+ i)))))
+      (setq features (delq 'overseer features))
+      (delete-directory dir t))))
+
 (ert-deftest emacs-lisp-overseer-commands-are-autoloaded ()
   (let ((emacs-lisp-mode-hook nil)
         keys)
