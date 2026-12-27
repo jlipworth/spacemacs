@@ -331,4 +331,24 @@
         (should-error (spacemacs/utop-eval-buffer) :type 'user-error)
         (should-not utop-initial-command)))))
 
+(ert-deftest ocaml-dune-errors-are-found-after-colored-progress ()
+  (let ((buffer (generate-new-buffer "*dune*")) process)
+    (unwind-protect
+        (with-current-buffer buffer
+          (spacemacs//ocaml-dune-compilation-mode)
+          (setq process (make-pipe-process :name "dune" :buffer buffer :noquery t))
+          (let ((progress "Done: 54% (13/24, 11 left) (jobs: 4)"))
+            (compilation-filter process progress)
+            ;; Longer than the first lines, which then start before the place
+            ;; where Emacs looks for new output.
+            (compilation-filter
+             process (concat "\r" (make-string (length progress) ?\s) "\r"
+                             "\e[1mnote\e[0m\n\e[1mFile \"a b.ml\", line 2, characters 2-14\e[0m:\n")))
+          (should-not (string-match-p "\e" (buffer-string)))
+          (goto-char (point-min))
+          (compilation-next-error 1)
+          (should (looking-at "File \"a b\\.ml\"")))
+      (when process (delete-process process))
+      (kill-buffer buffer))))
+
 ;;; ocaml-utest.el ends here

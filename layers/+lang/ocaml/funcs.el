@@ -846,9 +846,31 @@ The default extension is exe.  Dune reports names, not enabled link modes."
     (add-hook 'compilation-finish-functions #'spacemacs//ocaml-dune-finished nil t))
   buffer)
 
+(defvar compilation-filter-start)
+(defvar ansi-color-context-region)
+
+(defvar-local spacemacs--ocaml-dune-last-line nil
+  "Marker at the start of the last line of output so far.")
+
+(defun spacemacs//ocaml-dune-color-filter ()
+  "Translate the color codes of Dune in new output.
+Dune shows its progress in the last line and then replaces it.  This moves the
+new text before `compilation-filter-start', so start at the line instead."
+  (require 'ansi-color)
+  (let* ((compilation-filter-start
+          (or spacemacs--ocaml-dune-last-line compilation-filter-start))
+         (stopped (cadr ansi-color-context-region)))
+    (when (and stopped (marker-position stopped))
+      (set-marker stopped compilation-filter-start))
+    (ansi-color-compilation-filter)
+    (setq spacemacs--ocaml-dune-last-line
+          (copy-marker (save-excursion (goto-char (point-max)) (pos-bol))))))
+
 (defun spacemacs//ocaml-dune-compilation-mode ()
   "Set up a Dune compilation buffer, including on `recompile'."
   (compilation-mode)
+  ;; Dune colors its output, and the codes would hide the error locations.
+  (add-hook 'compilation-filter-hook #'spacemacs//ocaml-dune-color-filter nil t)
   ;; Tuareg and compile.el exclude spaces and commas even inside quotes.
   ;; Leave ordinary paths to Tuareg's more detailed diagnostic rule.
   (setq-local compilation-error-regexp-alist
