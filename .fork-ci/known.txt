@@ -11,7 +11,7 @@
 ^\[phoenix\] key bound to a missing command: .*: alchemist-phoenix-(find-channels|find-controllers|find-models|find-static|find-templates|find-views|find-web|router|routes) \(  # #137
 ^\[rcirc\] package does not load: helm-rcirc: \(error .* failed to provide feature ‘helm-rcirc’\"\)$  # #137
 ^\[rcirc\] package does not load: rcirc-color: \(wrong-number-of-arguments #<subr min> 0\)$  # #137
-^\[(rcirc|all)\] (reload|first start) error: (Error \(use-package\): rcirc/:config: (Wrong number of arguments: #<subr min>, 0|Wrong type argument: number-or-marker-p, nil) ?)+$  # #137
+^\[(rcirc|all)\] (startup|reload|first start) error: (Error \(use-package\): rcirc/:config: (Wrong number of arguments: #<subr min>, 0|Wrong type argument: number-or-marker-p, nil) ?)+$  # #137
 ^\[rcirc\] compiler: layers/\+chat/rcirc/funcs\.el: ‘when’ with empty body$  # #137
 ^\[jabber\] reload error: (Error \(use-package\): jabber/:config: Symbol’s value as variable is void: jabber-roster-mode-map ?)+$  # #137
 ^\[extempore\] reload error: (Error \(use-package\): extempore-mode/:config: Invalid face: extempore-sb-blink-face ?)+$  # #137
@@ -46,7 +46,7 @@
 ^\[lsp\] package does not load: lsp-origami: \(error \"Invalid face box\" :line-width 1 :color unspecified\)$  # there are no colors in batch mode
 ^\[mu4e\] (startup|reload) error: Could not activate `mu4e'\.   # comes with the mail program, not from an archive
 ^\[all\] (startup|reload|first start) error: Could not activate `mu4e'\.   # comes with the mail program, not from an archive
-^\[mu4e\] (package does not load: helm-mu|command does not load: SPC \S+ helm-mu(-contacts)?): \(file-missing "Cannot open load file" "No such file or directory" "mu4e"\)$  # comes with the mail program, not from an archive
+^\[mu4e\] (package does not load: (helm-mu|mu4e-alert)|command does not load: SPC \S+ helm-mu(-contacts)?): \(file-missing "Cannot open load file" "No such file or directory" "mu4e"\)$  # comes with the mail program, not from an archive
 ^\[mu4e\] key bound to a missing command: SPC .*: mu4e \(  # comes with the mail program, not from an archive
 ^\[spotify\] (package|command) does not load: .*spotify.*: \(error \"Platform not supported\"\)$  # needs a running desktop
 ^\[default[^]]*\] error during: .*helm--execute-persistent-action-timer  # #161
@@ -59,3 +59,10 @@
 ^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] key bound to a missing command: SPC .*: copilot-chat-transient \(  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] reload error: (Error \(use-package\): copilot-chat/:config: Symbol’s value as variable is void: copilot-chat-prompt-mode-map ?)+$  # copilot-chat left MELPA on 2026-12-26
+^\[haskell\] mode does not start: haskell-(literate-)?mode: \(void-function dante-mode\)$  # #209
+^\[(clojure|all)\] (startup|reload|first start) error: (Error \(use-package\): sayid/:config: Symbol’s value as variable is void: sayid-traced-mode-map ?)+$  # #210
+^\[clojure\] key bound to a missing command: SPC .*: sayid-(eval-last-sexp|inner-trace-fn|outer-trace-fn|remove-trace-fn) \(  # #210
+^\[org\] key bound twice: SPC m \[org-mode\] (rf: org-roam-node-find \(\S+\), verb-send-request-on-point|ru: org-roam-ui-mode \(\S+\), verb-export-request-on-point-curl) \(\S+\)$  # #213
+^\[react\] mode does not start: rjsx-mode: \(void-function spacemacs/tern-setup-tern\)$  # #174
+^\[typescript\] mode does not start: typescript-mode: \(void-function spacemacs//tide-setup\)$  # #174
+^\[ruby\] mode does not start: enh-ruby-mode: \(file-missing "Searching for program" "No such file or directory" "ruby"\)$  # Ruby is not installed in the CI images

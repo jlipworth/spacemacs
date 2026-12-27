@@ -34,6 +34,11 @@ NOT_GROUPED = {
 }
 # Completion frameworks exclude each other; each has a session of its own.
 ALONE = {"ivy", "compleseus"}
+# Many layers do more when these are enabled: such layers are checked with them, too.
+TOGETHER = ["lsp", "dap", "auto-completion", "syntax-checking"]
+# These always enable lsp. With it, others do not install the packages of their
+# default backend, so these are not installed before the others are checked.
+BRING_LSP = {"lsp", "dap", "dart", "harper", "scala"}
 GROUPS = 8
 
 
@@ -54,16 +59,17 @@ class Report:
         self.passed += 1
         print(f"  ok    {what}" + (f"  ({seconds:.0f}s)" if seconds else ""), flush=True)
 
-    def fail(self, what, detail="", crash=False):
-        """Report a finding. No entry of known.txt can accept a CRASH."""
+    def fail(self, what, detail="", crash=False, where=""):
+        """Report a finding. No entry of known.txt can accept a CRASH.
+        WHERE is only printed: an entry holds for every way to start a layer."""
         text = f"{what}: {detail}" if detail else what
         for pattern in () if crash else self.known:
             if re.search(pattern, text):
                 self.used.add(pattern)
                 self.notes.append(f"known: {text[:300]}")
                 return
-        self.failures.append(text)
-        print(f"  FAIL  {text}", flush=True)
+        self.failures.append(text + where)
+        print(f"  FAIL  {text}{where}", flush=True)
 
     def note(self, text):
         self.notes.append(text)
@@ -211,6 +217,11 @@ class Runtime:
         if self.reuse:
             report.note("packages of a kept runtime were reused")
             return True
+        # Packages of an earlier installation stay. All are reusable if every one was complete.
+        installed = self.dir / "installed"
+        earlier = (self.emacsd / "elpa").exists()
+        complete = installed.exists() or not earlier
+        installed.unlink(missing_ok=True)
         for attempt in (1, 2):
             failed_before = self.server.failed if self.server else 0
             code, out, secs = self.run(
@@ -222,7 +233,8 @@ class Runtime:
             if code == 0 and any(r["check"] == "done" for r in results) and not missing:
                 self.report_first_start(report, results)
                 report.ok(f"install {len(layers)} layers", secs)
-                (self.dir / "installed").touch()
+                if complete:
+                    installed.touch()
                 return True
             why = [line for line in out.splitlines() if re.search(
                 r"error|fail|unable|could not|timed? ?out|unavailable", line, re.I) and "Cannot load" not in line]
@@ -234,7 +246,7 @@ class Runtime:
             if attempt == 1:
                 print("  downloads failed, trying once more", flush=True)
                 self.server.refresh()
-                for name in ("elpa", ".cache"):
+                for name in () if earlier else ("elpa", ".cache"):
                     shutil.rmtree(self.emacsd / name, ignore_errors=True)
         self.report_first_start(report, results)
         for result in missing:
@@ -263,6 +275,14 @@ def optional_layers():
     return {n: d for n, d in all_layers().items()
             if d.parent.name not in ("+distributions", "+spacemacs")
             and n not in NOT_GROUPED and n not in ALONE}
+
+
+def changed_by_others(layers):
+    """Those of LAYERS which TOGETHER or the options in profiles/together.eld change."""
+    options = re.findall(r"^\s*(\S+) t\b", (HERE / "profiles/together.eld").read_text(), re.M)
+    pattern = re.compile("|".join([r"\b(?:lsp|dap|company|flycheck)\b", *map(re.escape, options)]))
+    return [n for n in layers if any(pattern.search(re.sub(r"(?m)^\s*;.*", "", f.read_text()))
+                                     for f in all_layers()[n].glob("*.el"))]
 
 
 def group_of(layer):
@@ -306,29 +326,45 @@ def cmd_layers(args):
     title = "layers" + (f" group {args.group}" if args.group is not None else "")
     report = Report(title)
     with Runtime(args) as rt:
-        real = [n for n in names if n != "distribution"]
-        if not rt.install(real, report):
-            return report.finish(f".fork-ci/run layers {' '.join(names)}")
-        # Together first (as installed), then every layer alone.
-        work = [("+".join(["all"]), real)] if len(real) > 1 else []
-        work += [(n, [] if n == "distribution" else [n]) for n in names]
-        with cf.ThreadPoolExecutor(jobs()) as pool:
-            futures = {pool.submit(check_layer, rt, n, ls): n for n, ls in work}
-            for future in cf.as_completed(futures):
-                name, (code, out, secs) = futures[future], future.result()
-                results = parse(out)
-                before = len(report.failures)
-                for r in results:
-                    if r["check"] == "note":
-                        report.note(f"[{name}] {r['detail']}")
-                    elif r["check"] != "done":
-                        report.fail(f"[{name}] {r['check']}", r["detail"], crash=r["check"].startswith("timeout"))
-                if code or not any(r["check"] == "done" for r in results):
-                    report.fail(f"[{name}] start", f"exit {code}: " + tail(out), crash=True)
-                elif len(report.failures) == before:
-                    report.ok(f"[{name}]", secs)
+        first = [n for n in names if n not in BRING_LSP]
+        real = [n for n in first if n != "distribution"]
+        if first:
+            if not rt.install(real, report):
+                return report.finish(f".fork-ci/run layers {' '.join(names)}")
+            # Together first (as installed), then every layer alone.
+            work = [("all", real)] if len(real) > 1 else []
+            work += [(n, [] if n == "distribution" else [n]) for n in first]
+            check_layers(rt, report, work)
+        again = changed_by_others([n for n in names if n != "distribution"])
+        if again and rt.install(list(dict.fromkeys(again + TOGETHER)), report, "together"):
+            work = [(n, [n]) for n in names if n in BRING_LSP]
+            if work and len(names) > 1:
+                work.insert(0, ("all", [n for n in names if n != "distribution"]))
+            check_layers(rt, report, work)
+            check_layers(rt, report, [(n, [n, *(x for x in TOGETHER if x != n)]) for n in again], "together")
     failed = sorted({m.group(1) for f in report.failures if (m := re.match(r"\[([^\]]+)\]", f))} - {"all"})
-    return report.finish(f".fork-ci/run layers {' '.join(failed) or f'--group {args.group}'}", names)
+    again = failed or args.names or ([] if args.group is None else [f"--group {args.group}"])
+    return report.finish(" ".join([".fork-ci/run layers", *again]), names)
+
+
+def check_layers(rt, report, work, profile=""):
+    """Start and check every (name, layers) of WORK."""
+    where = " (with lsp, dap, completion, checkers and options)" if profile else ""
+    with cf.ThreadPoolExecutor(jobs()) as pool:
+        futures = {pool.submit(check_layer, rt, n, ls, profile): n for n, ls in work}
+        for future in cf.as_completed(futures):
+            name, (code, out, secs) = futures[future], future.result()
+            results = parse(out)
+            before = len(report.failures)
+            for r in results:
+                if r["check"] == "note":
+                    report.note(f"[{name}] {r['detail']}")
+                elif r["check"] != "done":
+                    report.fail(f"[{name}] {r['check']}", r["detail"], crash=r["check"].startswith("timeout"), where=where)
+            if code or not any(r["check"] == "done" for r in results):
+                report.fail(f"[{name}] start", f"exit {code}: " + tail(out), crash=True, where=where)
+            elif len(report.failures) == before:
+                report.ok(f"[{name}]{where}", secs)
 
 
 def tail(out, n=12):
@@ -337,10 +373,10 @@ def tail(out, n=12):
     return " | ".join(l.strip()[:200] for l in (errors[-3:] or lines[-n:]))
 
 
-def check_layer(rt, name, layers):
+def check_layer(rt, name, layers, profile=""):
     return rt.run(["emacs", "--batch", "-l", LISP / "start.el", "-l", LISP / "check-layer.el"],
                   timeout=300, home=rt.new_home(), SPACEMACSDIR=rt.dotdir,
-                  CI_LAYERS=" ".join(layers), CI_LAYER=name)
+                  CI_LAYERS=" ".join(layers), CI_LAYER=name, CI_PROFILE=profile)
 
 
 def cmd_mirror(args):

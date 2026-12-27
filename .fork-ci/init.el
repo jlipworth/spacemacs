@@ -14,7 +14,7 @@
 (defun dotspacemacs/layers ()
   (setq-default
    dotspacemacs-distribution (or (plist-get ci-profile :distribution) 'spacemacs)
-   dotspacemacs-install-packages 'used-only
+   dotspacemacs-install-packages 'used-but-keep-unused
    dotspacemacs-enable-lazy-installation nil
    dotspacemacs-ask-for-lazy-installation nil
    dotspacemacs-configuration-layers

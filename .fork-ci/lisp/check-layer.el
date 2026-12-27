@@ -140,6 +140,17 @@
 
 ;;;; Every major mode of the layer starts, with all its hooks
 
+;; Emacs only logs errors of `MODE-local-vars-hook', where layers set up their
+;; backends.
+(defun ci-check-local-vars (mode)
+  "Report the errors logged since the start of MODE."
+  (with-current-buffer "*Messages*"
+    (goto-char (point-max))
+    (let ((end (point)))
+      (search-backward (format "Starting %s\n" mode))
+      (while (re-search-forward "^File local-variables error: \\(.*?\\)\\(?: \\[[0-9]+ times\\]\\)?$" end t)
+        (ci-report "mode does not start" (format "%s: %s" mode (match-string 1)))))))
+
 (let (modes)
   (dolist (binding ci-bindings)
     (cond ((not (symbolp (car binding)))
@@ -156,10 +167,12 @@
                (or (get mode 'derived-mode-parent) (autoloadp (symbol-function mode))))
       (let ((file (expand-file-name (format "sample-%s" mode) temporary-file-directory)))
         (ci-try "mode does not start" mode
+          (message "Starting %s" mode)
           (with-current-buffer (generate-new-buffer " *ci*")
             (setq buffer-file-name file)
             (unwind-protect
                 (progn (funcall mode) (font-lock-ensure))
+              (ci-check-local-vars mode)
               (set-buffer-modified-p nil)
               (let ((kill-buffer-query-functions nil)) (kill-buffer)))))))))
 

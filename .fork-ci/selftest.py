@@ -68,11 +68,17 @@ def break_layer(root):
         ";;; keybindings.el -*- lexical-binding: t; -*-\n"
         "(spacemacs/set-leader-keys-for-major-mode 'toml-mode \"zz\" 'ci-self-missing \"zy\" 'forward-char)\n"
         "(spacemacs/set-leader-keys-for-major-mode 'toml-mode \"zy\" 'backward-char)\n"
-        "(add-hook 'toml-mode-hook #'ci-self-hook)\n"
-        "(add-hook 'toml-ts-mode-hook #'ci-self-hook)\n"
+        # An error in the first hook would keep Emacs from running the second one.
+        "(if (configuration-layer/layer-used-p 'lsp)\n"
+        "    (add-hook 'toml-mode-local-vars-hook (lambda () (error \"backend is broken\")))\n"
+        "  (add-hook 'toml-mode-hook #'ci-self-hook)\n"
+        "  (add-hook 'toml-ts-mode-hook #'ci-self-hook))\n"
+        "(when (configuration-layer/layer-used-p 'lsp) (spacemacs-buffer/error \"with lsp is broken\"))\n"
+        "(when (bound-and-true-p terraform-auto-format-on-save) (spacemacs-buffer/error \"an option is broken\"))\n"
         "(spacemacs-buffer/error \"startup is broken\")\n")
     return ["key bound to a missing command: SPC m [toml-mode] zz", "key bound twice: SPC m [toml-mode] zy",
             "called with 2 arguments", "hook is broken", "startup is broken",
+            "backend is broken", "with lsp is broken", "an option is broken",
             "file does not compile: layers/+lang/toml/funcs.el", "package does not load: ci-self-gone",
             "[distribution] package used after a reload, but not installed: ci-self-late", "first start is broken"]
 
