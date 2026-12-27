@@ -33,6 +33,17 @@
 (defun syntax-checking/init-flycheck ()
   (use-package flycheck
     :defer t
+    :commands (flycheck-buffer
+               flycheck-clear
+               flycheck-copy-errors-as-kill
+               flycheck-describe-checker
+               flycheck-disable-checker
+               flycheck-explain-error-at-point
+               flycheck-get-error-list-window
+               flycheck-list-errors
+               flycheck-select-checker
+               flycheck-set-checker-executable
+               flycheck-verify-setup)
     :spacediminish (" ⓢ" " s")
     :init
     (spacemacs|add-transient-hook prog-mode-hook
