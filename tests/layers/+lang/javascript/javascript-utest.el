@@ -195,4 +195,16 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
       (should (featurep 'js2-refactor))
       (should (featurep 'js-doc)))))
 
+(ert-deftest javascript-module-files-open-in-typescript-mode ()
+  (javascript-test--run-isolated
+   '(progn
+      (typescript/init-typescript-mode)
+      (dolist (file '(("a.mts" . typescript-mode) ("a.cts" . typescript-mode)))
+        (with-temp-buffer
+          (setq buffer-file-name (expand-file-name (car file) user-emacs-directory))
+          (set-auto-mode)
+          (should (eq major-mode (cdr file)))
+          (set-buffer-modified-p nil)
+          (setq buffer-file-name nil))))))
+
 ;;; javascript-utest.el ends here

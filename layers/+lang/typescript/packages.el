@@ -140,6 +140,7 @@
 (defun typescript/init-typescript-mode ()
   (use-package typescript-mode
     :defer t
+    :mode "\\.[cm]ts\\'"
     :init
     (spacemacs/typescript-safe-local-variables '(lsp tide))
     (spacemacs/typescript-mode-init 'typescript-mode-local-vars-hook)
