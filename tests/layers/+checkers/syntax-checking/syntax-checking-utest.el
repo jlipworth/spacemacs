@@ -134,4 +134,24 @@
     (should (= 1 syntax-checking-test-checks))
     (should-not timers)))
 
+(ert-deftest syntax-checking-annotations-follow-flycheck-mode ()
+  (syntax-checking-test--load-flycheck)
+  (should (memq 'flycheck-annotate-mode flycheck-mode-hook)))
+
+(ert-deftest syntax-checking-annotations-yield-to-lsp-ui-at-point ()
+  (syntax-checking-test--load-flycheck)
+  (with-temp-buffer
+    (setq-local lsp-ui-sideline-mode t
+                lsp-ui-sideline-show-diagnostics t)
+    (run-hooks 'lsp-ui-sideline-mode-hook)
+    (should-not flycheck-annotate-current-line-style)
+    (setq-local lsp-ui-sideline-mode nil)
+    (run-hooks 'lsp-ui-sideline-mode-hook)
+    (should (eq flycheck-annotate-current-line-style 'below))
+    ;; lsp-ui is on, but does not show errors
+    (setq-local lsp-ui-sideline-mode t
+                lsp-ui-sideline-show-diagnostics nil)
+    (run-hooks 'lsp-ui-sideline-mode-hook)
+    (should (eq flycheck-annotate-current-line-style 'below))))
+
 ;;; syntax-checking-utest.el ends here

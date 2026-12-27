@@ -77,6 +77,10 @@ to =nil=.
                                    syntax-checking-enable-tooltips nil)))
 #+END_SRC
 
+In buffers with =lsp-ui-sideline-mode=, that mode shows the errors of the current
+line, and only the other lines are annotated. To annotate the current line as
+well, set =lsp-ui-sideline-show-diagnostics= to =nil=.
+
 ** Error List Pop-up
 By default, the =flycheck-error-list-mode= is displayed in a pop window to the
 bottom of the frame, with 30% of the frame's height.
