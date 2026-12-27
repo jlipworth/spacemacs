@@ -154,8 +154,9 @@
           (setq buffer-file-name nil)
           (should (equal (nth 2 case) merlin-error-after-save)))))))
 
-(ert-deftest ocaml-iedit-uses-the-iedit-state-from-normal-and-visual-state ()
-  (dolist (case '((t normal t) (t visual t) (t emacs nil) (t nil nil)
+(ert-deftest ocaml-iedit-uses-the-iedit-state-in-all-but-emacs-state ()
+  (dolist (case '((t normal t) (t visual t) (t insert t) (t replace t)
+                  (t hybrid t) (t emacs nil) (t nil nil)
                   (nil normal nil) (nil visual nil)))
     (with-temp-buffer
       (let (iedit-state)
