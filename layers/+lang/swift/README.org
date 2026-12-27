@@ -85,7 +85,7 @@ Then validate that your lsp server is available under the given path if you are 
 Unless configured by the user, the REPL will be invoked using the command
 
 #+BEGIN_SRC sh
-  xcrun swift
+  xcrun swift repl
 #+END_SRC
 
 You can launch the REPL directly from emacs with using the key binding ~SPC m s s~ (or ~C-c C-z~).
@@ -96,14 +96,14 @@ The universal prefix ~SPC u~ (~C-u~) may be used to modify command invocation.
 
 | Key bindings | Description                                                  |
 |--------------+--------------------------------------------------------------|
-| ~SPC m '~    | =swift-mode-run-repl= will run or switch to an existing REPL |
-| ~SPC m s s~  | =swift-mode-run-repl= will run or switch to an existing REPL |
+| ~SPC m '~    | =swift-mode:run-repl= will run or switch to an existing REPL |
+| ~SPC m s s~  | =swift-mode:run-repl= will run or switch to an existing REPL |
 | ~SPC m s b~  | Send the current buffer to the repl                          |
 | ~SPC m s r~  | Send the current region to the repl                          |
 
 ** In REPL Mode
 
-| Key bindings | Description                 |
-|--------------+-----------------------------|
-| ~SPC m s s~  | swift-repl-mode-switch-back |
-| ~C-c C-z~    | swift-repl-mode-switch-back |
+| Key bindings | Description                      |
+|--------------+----------------------------------|
+| ~SPC m s s~  | Switch back to the source buffer |
+| ~C-c C-z~    | Switch back to the source buffer |
