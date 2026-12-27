@@ -29,6 +29,15 @@
     (or (not (fboundp 'evil-mc-get-cursor-count))
       (eq (evil-mc-get-cursor-count) 1))))
 
+(defun spacemacs//evil-mc-record-escape (&rest _)
+  "Record the command chosen by `evil-escape' for the other cursors.
+`evil-mc' records a command before `evil-escape' replaces it, so the other
+cursors would insert the first key of the escape sequence."
+  (when (and (evil-mc-recording-command-p)
+             (not (eq this-command (evil-mc-get-command-name))))
+    (evil-mc-clear-recording-command)
+    (evil-mc-begin-command-save)))
+
 (defun spacemacs/evil-mc-paste-after (&optional count register)
   "Disable paste transient state if there is more than 1 cursor."
   (interactive "*P")

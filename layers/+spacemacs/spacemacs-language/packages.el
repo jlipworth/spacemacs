@@ -36,15 +36,11 @@
   (use-package google-translate
     :commands (spacemacs/set-google-translate-languages)
     :init
-    ;; fix search fail ',ttk'
-    ;; (see https://github.com/atykhonov/google-translate/issues/52#issuecomment-727920888)
-    (with-eval-after-load 'google-translate-tk
-      (defun google-translate--search-tkk () "Search TKK." (list 430675 2721866130)))
-
     (defun spacemacs/set-google-translate-languages (&optional override-p)
-      "Set source language for google translate.
-For instance pass En as source for English."
-      (interactive "P")
+      "Set the source and target languages for google translate.
+For instance pass En as source for English.
+Without OVERRIDE-P, only query the languages without a default."
+      (interactive (list t))
       (autoload 'google-translate-read-args "google-translate-default-ui")
       (let* ((langs (google-translate-read-args override-p nil))
              (source-language (car langs))
@@ -58,7 +54,11 @@ For instance pass En as source for English."
     (defun spacemacs/set-google-translate-target-language ()
       "Set the target language for google translate."
       (interactive)
-      (spacemacs/set-google-translate-languages nil))
+      (require 'google-translate-default-ui)
+      (setq google-translate-default-target-language
+            (google-translate-read-target-language "Translate to: "))
+      (message "Set google translate target language to %s"
+               google-translate-default-target-language))
 
     (spacemacs/set-leader-keys
       "xgL" 'spacemacs/set-google-translate-languages

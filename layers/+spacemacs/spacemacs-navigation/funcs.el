@@ -77,7 +77,7 @@ This function has to handle both possible values of `evil-search-module':
   ;; would suffice here. However, the function in itself only
   ;; makes sense if there is a symbol at point, hence the `when-let*'.
   (when-let* ((symbol (thing-at-point 'symbol t))
-              (regexp (concat "\\_<" symbol "\\_>")))
+              (regexp (concat "\\_<" (regexp-quote symbol) "\\_>")))
     (setq isearch-string regexp
           isearch-regexp regexp
           evil-ex-search-pattern (evil-ex-make-search-pattern regexp))
@@ -116,8 +116,8 @@ property of the transient state would not execute it early enough.)"
     ;; `evil-ex-search-unbounded-word-forward', i. e. move to
     ;; the next or previous symbol.
     (user-error "No symbol found at point"))
-  (unless (bound-and-true-p auto-highlight-symbol-mode)
-    (setq-local spacemacs//ahs-was-disabled t))
+  (setq-local spacemacs//ahs-was-disabled
+              (not (bound-and-true-p auto-highlight-symbol-mode)))
   (auto-highlight-symbol-mode)
   (ahs-highlight-now))
 
@@ -309,9 +309,9 @@ in the window where the Symbol Highlight Transient State was closed."
          (color (cddr keyword))
          (x/y (format "[%s/%s]" (+ count 1) (+ count (length after)))))
     (concat
-     (propertize (format " %s " scope) 'face color))
-    (propertize (format " %s " x/y) 'face
-                `(:foreground "#ffffff" :background "#000000"))))
+     (propertize (format " %s " scope) 'face color)
+     (propertize (format " %s " x/y) 'face
+                 `(:foreground "#ffffff" :background "#000000")))))
 
 (defun spacemacs//symbol-overlay-ts-doc ()
   (spacemacs//transient-state-make-doc

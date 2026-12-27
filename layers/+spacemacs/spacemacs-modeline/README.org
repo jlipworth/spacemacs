@@ -17,8 +17,8 @@ This layer adds various mode-lines to Spacemacs.
   - The active major mode
   - The current branch if the file is in version control
   - The current cursor position
-  - The system clock
-- Display of a small system monitor in a separate mode-line.
+  - The running org clock
+- Display of a small system monitor in the minibuffer.
 
 * Key bindings
 
@@ -29,7 +29,7 @@ This layer adds various mode-lines to Spacemacs.
 | ~SPC t m m~ | Display active minor modes in mode-line                |
 | ~SPC t m M~ | Display active major mode in mode-line                 |
 | ~SPC t m v~ | Display version control information in mode-line       |
-| ~SPC t m V~ | Display new mode-line version                          |
+| ~SPC t m V~ | Display new Spacemacs version in mode-line             |
 | ~SPC t m p~ | Display cursor position in mode-line                   |
-| ~SPC t m c~ | Display a clock in mode-line                           |
-| ~SPC t m s~ | Display a small system monitor in a separate mode-line |
+| ~SPC t m c~ | Display the running org clock in mode-line             |
+| ~SPC t m s~ | Display a small system monitor in the minibuffer       |

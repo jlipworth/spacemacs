@@ -74,7 +74,7 @@
     (spacemacs|add-toggle aggressive-indent-globally
       :mode global-aggressive-indent-mode
       :documentation "Always keep code indented globally."
-      :evil-leader "t C-I")
+      :evil-leader "t C-S-i")
     :config
     (add-hook 'diff-auto-refine-mode-hook 'spacemacs/toggle-aggressive-indent-off)
     (spacemacs|diminish aggressive-indent-mode " Ⓘ" " I")))
@@ -92,8 +92,7 @@
       "jl" 'evil-avy-goto-line
       "ju" 'spacemacs/avy-goto-url
       "jU" 'spacemacs/avy-open-url
-      "jw" 'evil-avy-goto-word-or-subword-1
-      "xo" 'spacemacs/avy-open-url)
+      "jw" 'evil-avy-goto-word-or-subword-1)
     :config
     (defun spacemacs/avy-goto-url ()
       "Use avy to go to an URL in the buffer."

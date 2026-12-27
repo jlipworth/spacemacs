@@ -46,7 +46,8 @@ There are 3 possible values:
   "When non-nil the treemacs window will not be manually resizable by default.")
 
 (defvar treemacs-use-icons-dired t
-  "When non-nil use `treemacs-icons-dired'")
+  "When non-nil use `treemacs-icons-dired'.
+Ignored when `ranger-override-dired' is `dirvish', which has its own icons.")
 
 (defvar treemacs-use-all-the-icons-theme nil
   "Enable the treemacs supported `all-the-icons' theme")

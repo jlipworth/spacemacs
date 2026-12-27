@@ -77,7 +77,6 @@
     :defer t
     :commands (helm-grep-git-1)
     :init
-    (spacemacs|diminish helm-ff-cache-mode)
     (spacemacs|add-transient-hook completing-read
       (lambda (&rest _args) (require 'helm))
       lazy-load-helm-for-completing-read)
@@ -110,8 +109,6 @@
     (spacemacs||set-helm-key "fF"   helm-find-files)
     (spacemacs||set-helm-key "fL"   helm-locate)
     (spacemacs||set-helm-key "fr"   helm-recentf)
-    (spacemacs||set-helm-key "hda"  helm-apropos)
-    (spacemacs||set-helm-key "hdF"  spacemacs/helm-faces)
     (spacemacs||set-helm-key "hi"   helm-info-at-point)
     (spacemacs||set-helm-key "hm"   helm-man-woman)
     (spacemacs||set-helm-key "iu"   helm-ucs)
@@ -129,7 +126,9 @@
     (spacemacs||set-helm-key "ss"   spacemacs/helm-occur)
     (spacemacs||set-helm-key "sS"   spacemacs/helm-occur-region-or-symbol)
     (evil-add-command-properties 'spacemacs/helm-occur :jump t)
+    (evil-add-command-properties 'lazy-helm/spacemacs/helm-occur :jump t)
     (evil-add-command-properties 'spacemacs/helm-occur-region-or-symbol :jump t)
+    (evil-add-command-properties 'lazy-helm/spacemacs/helm-occur-region-or-symbol :jump t)
     ;; search with grep
     (spacemacs||set-helm-key "sgb"  spacemacs/helm-buffers-do-grep)
     (spacemacs||set-helm-key
@@ -144,7 +143,6 @@
      "sgG" ("grep-search file w/ input" .
             spacemacs/helm-file-do-grep-region-or-symbol))
     ;; various key bindings
-    (spacemacs||set-helm-key "fel" helm-locate-library)
     (spacemacs||set-helm-key "hdx" spacemacs/describe-ex-command)
     (spacemacs||set-helm-key "swg" helm-google-suggest)
     (with-eval-after-load 'helm-files
@@ -163,30 +161,25 @@
                   (kbd "S-<return>") 'helm-buffer-switch-other-window))
     ;; Add minibuffer history with `helm-minibuffer-history'
     (define-key minibuffer-local-map (kbd "C-c C-l") 'helm-minibuffer-history)
-    ;; Delay this key bindings to override the defaults
-    (add-hook 'emacs-startup-hook
-              (lambda ()
-                (spacemacs||set-helm-key "hdb" describe-bindings)
-                (spacemacs||set-helm-key "hdc" describe-char)
-                (spacemacs||set-helm-key "hdf" describe-function)
-                (spacemacs||set-helm-key "hdk" describe-key)
-                (spacemacs||set-helm-key "hdl" spacemacs/describe-last-keys)
-                (spacemacs||set-helm-key "hdp" describe-package)
-                (spacemacs||set-helm-key "hdP" configuration-layer/describe-package)
-                (spacemacs||set-helm-key "hds" spacemacs/describe-system-info)
-                (spacemacs||set-helm-key "hdt" describe-theme)
-                (spacemacs||set-helm-key "hdv" describe-variable)
-                (spacemacs||set-helm-key "hI"  spacemacs/report-issue)
-                (spacemacs||set-helm-key "hn"  view-emacs-news)
-                (spacemacs||set-helm-key "hPs" profiler-start)
-                (spacemacs||set-helm-key "hPk" profiler-stop)
-                (spacemacs||set-helm-key "hPr" profiler-report)
-                (spacemacs||set-helm-key "hPw" profiler-report-write-profile)
-                ;; define the key binding at the very end in order to allow the user
-                ;; to overwrite any key binding
-                (unless (configuration-layer/layer-usedp 'amx)
+    ;; After the default key bindings, which are evaluated again on a dotfile
+    ;; reload, but before `dotspacemacs/user-config'.
+    (add-hook 'configuration-layer-post-load-hook #'spacemacs//helm-set-help-keys)
+    ;; This key has no default binding to replace.  Set it only at startup:
+    ;; installing a layer lazily does not call `dotspacemacs/user-config' again.
+    (unless (configuration-layer/layer-usedp 'amx)
+      (add-hook 'emacs-startup-hook
+                (lambda ()
                   (spacemacs/set-leader-keys
-                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching))))
+                    dotspacemacs-emacs-command-key 'spacemacs/helm-M-x-fuzzy-matching))
+                -10))
+    ;; Load Helm once Emacs is idle, so that the first Helm command does not
+    ;; have to.  Not in a daemon: Helm picks `helm-input-idle-delay' for the
+    ;; type of the current frame when it is loaded.
+    (unless (or noninteractive (daemonp))
+      (spacemacs/defer-until-after-user-config
+       (lambda ()
+         (run-with-idle-timer 2 nil #'spacemacs//helm-load-when-idle
+                              spacemacs--helm-idle-libraries))))
     ;; avoid duplicates in `helm-M-x' history.
     (setq history-delete-duplicates t)
     ;; bind for helm-themes
@@ -227,8 +220,7 @@
       (define-key helm-bookmark-map
                   (kbd "C-f") 'helm-bookmark-toggle-filename)
       (define-key helm-bookmark-map
-                  (kbd "S-<return>") 'helm-bookmark-run-jump-other-window)
-      (define-key helm-bookmark-map (kbd "C-/") 'helm-bookmark-help))
+                  (kbd "S-<return>") 'helm-bookmark-run-jump-other-window))
     (with-eval-after-load 'helm-bookmark
       (simpler-helm-bookmark-keybindings))
     (when (configuration-layer/package-used-p 'winum)
@@ -282,8 +274,6 @@
       "srB" '("rg-search buffers w/ input" .
               spacemacs/helm-buffers-do-rg-region-or-symbol)
       ;; current file scope
-      "ss"  'spacemacs/helm-file-smart-do-search
-      "sS"  'spacemacs/helm-file-smart-do-search-region-or-symbol
       "saa" 'helm-ag-this-file
       "saA" 'spacemacs/helm-file-do-ag-region-or-symbol
       ;; files scope
@@ -331,6 +321,8 @@
       (advice-add 'helm-ag--do-ag-propertize
                   :around
                   #'spacemacs//helm-ag-do-ag-propertize-inhibit-read-only))
+    (advice-add 'helm-ag--do-ag-candidate-process
+                :around #'spacemacs//helm-ag-pipe-output)
     (advice-add 'helm-ag--save-results :after 'spacemacs//gne-init-helm-ag)
     (evil-define-key 'normal helm-ag-map
       (kbd dotspacemacs-leader-key) spacemacs-default-map)

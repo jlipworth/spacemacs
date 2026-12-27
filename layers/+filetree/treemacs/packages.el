@@ -27,10 +27,14 @@
     golden-ratio
     treemacs
     (treemacs-evil :toggle (memq dotspacemacs-editing-style '(vim hybrid)))
-    (treemacs-icons-dired :toggle treemacs-use-icons-dired)
+    ;; dirvish draws its own icons
+    (treemacs-icons-dired
+     :toggle (and treemacs-use-icons-dired
+                  (not (eq (bound-and-true-p ranger-override-dired) 'dirvish))))
     (treemacs-all-the-icons :toggle treemacs-use-all-the-icons-theme)
     (treemacs-magit :requires magit)
-    (treemacs-persp :requires persp-mode)
+    (treemacs-persp :requires persp-mode
+                    :toggle (eq treemacs-use-scope-type 'Perspectives))
     treemacs-projectile
     winum
     ))
@@ -45,11 +49,15 @@
   (use-package treemacs
     :commands (treemacs-select-window
                treemacs-select-scope-type
-               treemacs--window-number-ten
                treemacs-current-visibility)
     :defer t
     :init
     (setq treemacs-follow-after-init t)
+    ;; treemacs sets this to 3 while loading if it finds Python, even if it
+    ;; was set before.
+    (when (boundp 'treemacs-collapse-dirs)
+      (eval-after-load 'treemacs-async
+        `(setq treemacs-collapse-dirs ,treemacs-collapse-dirs)))
     (add-hook 'treemacs-mode-hook
               #'spacemacs/treemacs-setup-width-lock)
     (spacemacs|spacebind
@@ -105,8 +113,7 @@
 (defun treemacs/init-treemacs-persp ()
   (use-package treemacs-persp
     :after treemacs persp-mode
-    :config (when (eq treemacs-use-scope-type 'Perspectives)
-              (treemacs-set-scope-type 'Perspectives))))
+    :config (treemacs-set-scope-type 'Perspectives)))
 
 (defun treemacs/init-treemacs-icons-dired ()
   (use-package treemacs-icons-dired
@@ -127,16 +134,8 @@
         ;; replace the which-key name
         (push '((nil . "winum-select-window-0-or-10") .
                 (nil . "treemacs-select-window"))
-              which-key-replacement-alist)
-        (with-eval-after-load 'treemacs
-          (dolist (n (number-sequence 1 5))
-            (add-to-list 'winum-ignored-buffers
-                         (format "%sFramebuffer-%s*"
-                                 (if (boundp 'treemacs-buffer-name-prefix)
-                                     treemacs-buffer-name-prefix
-                                   treemacs--buffer-name-prefix) n))))))))
+              which-key-replacement-alist)))))
 
 (defun treemacs/init-treemacs-magit ()
   (use-package treemacs-magit
-    :after treemacs magit
-    :defer t))
+    :after treemacs magit))

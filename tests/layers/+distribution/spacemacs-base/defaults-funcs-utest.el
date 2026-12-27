@@ -142,3 +142,105 @@
 (ert-deftest test-minibuffer-prompt-is-intangible ()
   (should (plist-get minibuffer-prompt-properties 'cursor-intangible))
   (should (memq 'cursor-intangible-mode minibuffer-setup-hook)))
+
+(defun test-paste-indent (text line keys)
+  "Return TEXT after typing KEYS on LINE, with the mark at the start."
+  (save-window-excursion
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (emacs-lisp-mode)
+      (evil-local-mode 1)
+      (evil-normal-state)
+      (insert text)
+      (goto-char (point-min))
+      (when mark-active (deactivate-mark))
+      (set-marker (mark-marker) (and (> line 0) (point)))
+      (forward-line line)
+      (execute-kbd-macro keys)
+      (buffer-string))))
+
+(ert-deftest test-paste-lines-indents-only-the-pasted-text ()
+  (let (kill-ring kill-ring-yank-pointer)
+    ;; No mark in the buffer.
+    (should (equal (test-paste-indent "(a)\n" 0 "yyp") "(a)\n(a)\n"))
+    ;; Text between the mark and the pasted line keeps its alignment.
+    (dolist (paste '("p" "P"))
+      (should (equal (test-paste-indent "(setq a 1\n         b 2)\n(b)\n" 2
+                                        (concat "yy" paste))
+                     "(setq a 1\n         b 2)\n(b)\n(b)\n")))
+    ;; The pasted lines are indented.
+    (should (equal (test-paste-indent "(b)\n(c)\n(progn\n  (a))\n" 0 "2yy2j2p")
+                   (concat "(b)\n(c)\n(progn\n"
+                           (apply #'concat (make-list 2 "  (b)\n  (c)\n"))
+                           "  (a))\n")))))
+
+(ert-deftest test-paste-from-register-indents-only-the-pasted-text ()
+  (let (kill-ring kill-ring-yank-pointer evil-last-paste)
+    ;; No mark in the buffer.
+    (should (equal (test-paste-indent "(a)\n" 0 "\"ayy\"ap") "(a)\n(a)\n"))
+    ;; A stale mark before misaligned text.
+    (should (equal (test-paste-indent "(setq a 1\n         b 2)\n(b)\n" 2
+                                      "\"ayy\"ap")
+                   "(setq a 1\n         b 2)\n(b)\n(b)\n"))
+    (should (equal (test-paste-indent "(b)\n(progn\n  (a))\n" 0 "\"ayyj\"ap")
+                   "(b)\n(progn\n  (b)\n  (a))\n"))))
+
+(ert-deftest test-paste-over-selection-and-blocks ()
+  (let (kill-ring kill-ring-yank-pointer)
+    ;; The text replacing a selection is indented,
+    (should (equal (test-paste-indent "(b)\n(progn\n  (a)\n  (c))\n" 0 "yyjjVp")
+                   "(b)\n(progn\n  (b)\n  (c))\n"))
+    ;; but not with a prefix argument.
+    (let ((paste (symbol-function 'evil-paste-after)))
+      (with-temp-buffer
+        (emacs-lisp-mode)
+        (evil-local-mode 1)
+        (insert "(b)\n(progn\n  (a)\n  (c))\n")
+        (goto-char (point-min))
+        (evil-yank-line (point) (line-beginning-position 2) 'line)
+        (forward-line 2)
+        (evil-visual-line)
+        (funcall paste '(4))
+        (should (equal (buffer-string) "(b)\n(progn\n(b)\n  (c))\n"))))
+    ;; Lines that receive a block keep their columns, also when the block comes
+    ;; from the expression register.
+    (dolist (paste (list "P" (vconcat "\"=P(get-register ?a)" [return])))
+      (should (equal (test-paste-indent "ab\nab\n      x\n      x\n" 0
+                                        (vconcat "\C-v" "j\"ayjj0ll" paste))
+                     "ab\nab\n  a    x\n  a    x\n")))))
+
+;; `yank-pop' deletes a rectangle of the wrong size after an Evil block that was
+;; not indented.
+(ert-deftest test-yank-pop-after-a-block-keeps-other-text ()
+  (let (kill-ring kill-ring-yank-pointer)
+    (with-temp-buffer
+      (insert "a\n")
+      (kill-new "t")
+      (evil-yank-rectangle 1 2)
+      (erase-buffer)
+      (emacs-lisp-mode)
+      (evil-local-mode 1)
+      (evil-emacs-state)
+      (insert "  foo\n  bar\n  baz\n")
+      (goto-char 3)
+      (let (last-command)
+        (yank)
+        (setq last-command 'yank)
+        (yank-pop))
+      (should (equal (buffer-string) "tfoo\n  bar\n  baz\n")))))
+
+(ert-deftest test-paste-reads-its-source-once ()
+  (let* (kill-ring kill-ring-yank-pointer
+         (reads 0)
+         (count-read (lambda (&rest _) (cl-incf reads))))
+    (advice-add 'current-kill :before count-read)
+    (advice-add 'evil-get-register :before count-read)
+    (unwind-protect
+        (dolist (keys '("p" "\"ap"))
+          (kill-new "(b)\n")
+          (evil-set-register ?a "(b)\n")
+          (setq reads 0)
+          (test-paste-indent "(a)\n" 0 keys)
+          (should (= reads 1)))
+      (advice-remove 'current-kill count-read)
+      (advice-remove 'evil-get-register count-read))))

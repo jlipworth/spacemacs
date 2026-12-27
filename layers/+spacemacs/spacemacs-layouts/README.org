@@ -9,8 +9,13 @@
   - [[#restrict-functions-to-the-current-layouts-buffers][Restrict functions to the current layout's buffers]]
   - [[#restrict-spc-tab-to-the-current-layouts-buffers][Restrict SPC-TAB to the current layout's buffers]]
   - [[#kill-buffers-when-killing-current-layout][Kill buffers when killing current layout]]
+  - [[#save-layouts-automatically][Save layouts automatically]]
+  - [[#layout-local-variables][Layout-local variables]]
 - [[#usage][Usage]]
 - [[#key-bindings][Key bindings]]
+  - [[#layouts][Layouts]]
+  - [[#workspaces][Workspaces]]
+  - [[#buffers-and-projects][Buffers and projects]]
 
 * Description
 This layer adds support for distinct layouts/workspaces to Spacemacs.
@@ -20,8 +25,10 @@ buffer grouping you wish. Layouts also restrict actions to the buffers in
 the current layout.
 
 ** Features:
-- Support for distinct layouts via =eyebrowse=
-- Integration with =helm= and =ivy= to search for buffers within layouts
+- Support for distinct layouts via =persp-mode=
+- Several workspaces (window configurations) in each layout via =eyebrowse=
+- Integration with =helm=, =ivy= and =compleseus= to search for buffers within
+  layouts
 
 * Install
 The =spacemacs-layouts= layer is included by default in the Spacemacs distribution.
@@ -38,7 +45,9 @@ layout's buffers.
 Default value of =spacemacs-layouts-restricted-functions= is:
 
 #+BEGIN_EXAMPLE
-  '(spacemacs/window-split-double-columns
+  '(switch-to-prev-buffer
+    switch-to-next-buffer
+    spacemacs/window-split-double-columns
     spacemacs/window-split-triple-columns
     spacemacs/window-split-grid)
 #+END_EXAMPLE
@@ -54,9 +63,8 @@ the top of =.spacemacs= like this:
                        spacemacs/window-split-grid))
 #+END_EXAMPLE
 
-Note that =spacemacs-layouts-restricted-functions= can only be changed in the
-=dotspacemacs-configuration-layers= variable. They can't be edited during the
-current Emacs session. A restart is required.
+To change the list during the current Emacs session use =setopt= or
+=customize-set-variable=, a plain =setq= has no effect.
 
 ** Restrict SPC-TAB to the current layout's buffers
 When the =spacemacs-layouts-restrict-spc-tab= variable is set to =t=, then
@@ -95,6 +103,38 @@ evaluating it like this:
 If this variable is not set, then ~SPC l x~ kills the current layout, the buffers
 remain open and listed in the default layout.
 
+The same setting applies when a buffer is removed from a layout with ~SPC b r~
+or ~SPC l r~. A buffer belongs to the layout in which its file was first opened.
+Visiting the open file from another layout does not add it there, use ~SPC b a~
+to keep it when the first layout is killed.
+
+The default layout contains all buffers and cannot be closed or killed.
+
+** Save layouts automatically
+Set =layouts-enable-autosave= to =t= to save all layouts every
+=layouts-autosave-delay= seconds, 900 by default. To restore the saved layouts on
+startup set =dotspacemacs-auto-resume-layouts= to =t=, or load them with ~SPC l L~.
+
+#+BEGIN_EXAMPLE
+  (spacemacs-layouts :variables
+                     layouts-enable-autosave t
+                     layouts-autosave-delay 300)
+#+END_EXAMPLE
+
+** Layout-local variables
+Some variables have a separate value in every layout, for example the window
+history of ~SPC w u~. To make more variables layout-local, pass them with their
+default values to =spacemacs/make-variable-layout-local= in
+=dotspacemacs/user-config=:
+
+#+BEGIN_SRC emacs-lisp
+  (spacemacs/make-variable-layout-local 'my-variable 1
+                                        'my-other-variable nil)
+#+END_SRC
+
+Set =layouts-enable-local-variables= to =nil= as a layer variable to turn this
+off.
+
 * Usage
 Layout 1 is the default layout and has global scope, so ~SPC b b~ lists all open
 buffers. All other layouts only show the buffers associated with that layout.
@@ -109,6 +149,7 @@ buffers. All other layouts only show the buffers associated with that layout.
 See key bindings for more layout commands.
 
 * Key bindings
+** Layouts
 
 | Key binding | Description                               |
 |-------------+-------------------------------------------|
@@ -160,3 +201,32 @@ See key bindings for more layout commands.
 | ~SPC l w~   | workspaces transient state                |
 | ~SPC l x~   | kill current layout                       |
 | ~SPC l X~   | kill other layout                         |
+
+** Workspaces
+
+| Key binding               | Description                                          |
+|---------------------------+------------------------------------------------------|
+| ~SPC l w ?~               | toggle hint in workspaces transient state            |
+| ~SPC l w 0~ .. ~9~        | switch to or create workspace and exit               |
+| ~SPC l w C-0~ .. ~C-9~    | switch to or create workspace                        |
+| ~SPC l w TAB~             | last workspace                                       |
+| ~SPC l w n~ or ~C-l~      | next workspace                                       |
+| ~SPC l w N~, ~p~ or ~C-h~ | previous workspace                                   |
+| ~SPC l w c~ or ~C~        | clone current workspace (~C~ stays in the state)     |
+| ~SPC l w s~ or ~S~        | new single window workspace (~S~ stays in the state) |
+| ~SPC l w d~               | close current workspace                              |
+| ~SPC l w R~               | rename current workspace                             |
+| ~SPC l w w~               | switch to workspace by number or name                |
+| ~SPC l w l~               | layouts transient state                              |
+| ~g t~                     | next workspace                                       |
+| ~g T~                     | previous workspace                                   |
+
+** Buffers and projects
+
+| Key binding | Description                                |
+|-------------+--------------------------------------------|
+| ~SPC b a~   | add a buffer to the current layout         |
+| ~SPC b r~   | remove a buffer from the current layout    |
+| ~SPC b B~   | switch to a buffer of any layout           |
+| ~SPC b W~   | go to the workspace that displays a buffer |
+| ~SPC p l~   | switch to a project in its own layout      |

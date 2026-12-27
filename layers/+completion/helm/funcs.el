@@ -23,8 +23,19 @@
 
 
 
-(defvar spacemacs--helm-popwin-mode nil
-  "Temp variable to store `popwin-mode''s value.")
+(defvar spacemacs--helm-display-state nil
+  "Saved (POPWIN-MODE . DISPLAY-BUFFER-ALIST) while Helm changes them.")
+
+(defun spacemacs//helm-load-when-idle (libraries)
+  "Load the first of LIBRARIES, and the others when Emacs is still idle.
+Input in between is handled first.  Stop when Helm is loaded."
+  (unless (featurep 'helm)
+    (let ((inhibit-message t))
+      (with-demoted-errors "Error loading Helm: %S"
+        (require (car libraries) nil t)))
+    (when (cdr libraries)
+      (run-with-idle-timer (time-add (or (current-idle-time) 2) 0.05) nil
+                           #'spacemacs//helm-load-when-idle (cdr libraries)))))
 
 (defun spacemacs//helm-cleanup ()
   "Cleanup some helm related states when quitting."
@@ -34,24 +45,29 @@
 
 (defun spacemacs//helm-prepare-display ()
   "Prepare necessary settings to make Helm display properly."
-  (setq spacemacs-display-buffer-alist display-buffer-alist)
+  ;; A value is already saved in a nested session, or if an earlier one failed
+  ;; before its cleanup.  Then the current settings are not the ones to restore.
+  (unless spacemacs--helm-display-state
+    (setq spacemacs--helm-display-state (cons popwin-mode display-buffer-alist)))
   ;; the only buffer to display is Helm, nothing else we must set this
   ;; otherwise Helm cannot reuse its own windows for copyinng/deleting
   ;; etc... because of existing popwin buffers in the alist
   (setq display-buffer-alist nil)
-  (setq spacemacs--helm-popwin-mode popwin-mode)
   (when popwin-mode
     (popwin-mode -1)))
 
 (defun spacemacs//helm-restore-display ()
-  ;; we must enable popwin-mode first then restore `display-buffer-alist'
-  ;; Otherwise, popwin keeps adding up its own buffers to
-  ;; `display-buffer-alist' and could slow down Emacs as the list grows
-  (when spacemacs--helm-popwin-mode
-    (popwin-mode))
-  (setq display-buffer-alist spacemacs-display-buffer-alist))
+  "Restore the settings saved by `spacemacs//helm-prepare-display'."
+  (when-let* ((state spacemacs--helm-display-state))
+    (setq spacemacs--helm-display-state nil)
+    ;; we must enable popwin-mode first then restore `display-buffer-alist'
+    ;; Otherwise, popwin keeps adding up its own buffers to
+    ;; `display-buffer-alist' and could slow down Emacs as the list grows
+    (when (car state)
+      (popwin-mode))
+    (setq display-buffer-alist (cdr state))))
 
-
+
 ;; REPLs integration
 
 (defun helm-available-repls ()
@@ -123,23 +139,32 @@ that buffer while applying faces and candidate numbers in
     (funcall func dir)))
 
 (defun spacemacs//helm-do-search-find-tool (base tools default-inputp)
-  "Create a cond form given a TOOLS string list and evaluate it."
-  (eval
-   `(cond
-     ,@(mapcar
-        (lambda (x)
-          `((executable-find ,x t)
-            ',(let ((func
-                     (intern
-                      (format (if default-inputp
-                                  "spacemacs/%s-%s-region-or-symbol"
-                                "spacemacs/%s-%s")
-                              base x))))
-                (if (fboundp func)
-                    func
-                  (intern (format "%s-%s"  base x))))))
-        tools)
-     (t 'helm-do-grep))))
+  "Return the command for BASE with the first usable tool in TOOLS.
+A tool is usable if it is installed and has a command for BASE.
+With DEFAULT-INPUTP, return the command that uses a default input."
+  (let ((func-format (if default-inputp
+                         "spacemacs/%s-%s-region-or-symbol"
+                       "spacemacs/%s-%s")))
+    (or (seq-some (lambda (tool)
+                    (and (executable-find tool t)
+                         (seq-find #'commandp
+                                   (list (intern (format func-format base tool))
+                                         (intern (format "%s-%s" base tool))))))
+                  tools)
+        (user-error "No usable search tool in %S" tools))))
+
+(defun spacemacs//helm-ag-pipe-output (orig-fn dir)
+  "Run the search process of ORIG-FN in DIR with its output in a pipe.
+Through a terminal the output arrives in chunks of about 1 kB, and Emacs
+waits and redisplays between them, so long results take many seconds.
+The input stays a terminal, otherwise the search tools read from it
+instead of searching DIR."
+  (cl-letf (((symbol-function 'start-file-process)
+             (lambda (name buffer &rest command)
+               (make-process :name name :buffer buffer :command command
+                             :connection-type '(pty . pipe)
+                             :file-handler t))))
+    (funcall orig-fn dir)))
 
 ;; Search in current file ----------------------------------------------
 
@@ -545,8 +570,31 @@ Ensure that helm is required before calling FUNC."
                   (symbol-name actual-func))
          (interactive)
          (require 'helm)
-         (command-execute ',actual-func))
+         ;; `command-execute' resets `current-prefix-arg' to `prefix-arg'.
+         (let ((prefix-arg current-prefix-arg))
+           (command-execute ',actual-func)))
        (spacemacs/set-leader-keys ,keys ',func-param))))
+
+(defun spacemacs//helm-set-help-keys ()
+  "Set the key bindings of Helm that replace default ones."
+  (spacemacs||set-helm-key "hda" helm-apropos)
+  (spacemacs||set-helm-key "hdb" describe-bindings)
+  (spacemacs||set-helm-key "hdc" describe-char)
+  (spacemacs||set-helm-key "hdf" describe-function)
+  (spacemacs||set-helm-key "hdF" spacemacs/helm-faces)
+  (spacemacs||set-helm-key "hdk" describe-key)
+  (spacemacs||set-helm-key "hdl" spacemacs/describe-last-keys)
+  (spacemacs||set-helm-key "hdp" describe-package)
+  (spacemacs||set-helm-key "hdP" configuration-layer/describe-package)
+  (spacemacs||set-helm-key "hds" spacemacs/describe-system-info)
+  (spacemacs||set-helm-key "hdT" describe-theme)
+  (spacemacs||set-helm-key "hdv" describe-variable)
+  (spacemacs||set-helm-key "hI"  spacemacs/report-issue)
+  (spacemacs||set-helm-key "hn"  view-emacs-news)
+  (spacemacs||set-helm-key "hPs" profiler-start)
+  (spacemacs||set-helm-key "hPk" profiler-stop)
+  (spacemacs||set-helm-key "hPr" profiler-report)
+  (spacemacs||set-helm-key "hPw" profiler-report-write-profile))
  ;; Find files tweaks
 
 (defun spacemacs//helm-find-files-edit (candidate)

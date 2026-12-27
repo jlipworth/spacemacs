@@ -50,15 +50,6 @@
     (candidate-number-limit)
     (action . (("Go to question" . helm-spacemacs-help//faq-goto-marker)))))
 
-(defun helm-spacemacs-help//faq-candidate (cand)
-  (let ((str (substring-no-properties (car cand))))
-    (when (string-match "\\`.*/\\([^/]*\\)/\\(.*\\)\\'" str)
-      (cons (concat (propertize
-                     (match-string 1 str)
-                     'face 'font-lock-type-face)
-                    ": " (match-string 2 str))
-            (cdr cand)))))
-
 (defun helm-spacemacs-help//get-faq-headings-list (sources)
   "Given the helm-org sources from FAQ.org.
 Return a list of all it's headings."

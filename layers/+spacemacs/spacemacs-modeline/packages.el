@@ -29,7 +29,7 @@
         (powerline :location (recipe
                               :fetcher github
                               :repo "jlipworth/powerline"
-                              :commit "32b417ca68383423f77e7afad2a97dc78cc62d4f")
+                              :commit "68ea117b52d1326cf395a6363f29d215aae3f7fb")
                    :toggle (or (spacemacs//enable-spaceline-p)
                                (eq (spacemacs/get-mode-line-theme-name)
                                    'vim-powerline)))
@@ -62,8 +62,6 @@
     :init
     (add-hook 'spacemacs-post-user-config-hook
               'spacemacs/spaceline-config-startup-hook)
-    (add-hook 'spacemacs-post-theme-change-hook
-              'spacemacs/customize-powerline-faces)
     (add-hook 'spacemacs-post-theme-change-hook 'powerline-reset)
     (spacemacs|add-toggle mode-line-responsive
       :status spaceline-responsive
@@ -100,7 +98,6 @@
           powerline-scale (or (spacemacs/mode-line-separator-scale) 1.5)
           spaceline-byte-compile nil)
     :config
-    (spacemacs/customize-powerline-faces)
     (setq spaceline-org-clock-p nil
           spaceline-highlight-face-func 'spacemacs/current-state-face)
     ;; unicode

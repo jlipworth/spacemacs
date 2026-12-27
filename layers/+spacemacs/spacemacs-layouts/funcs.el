@@ -240,27 +240,44 @@ ask the user if a new layout should be created."
   (call-interactively 'persp-rename)
   (spacemacs/layouts-transient-state/body))
 
+(defun spacemacs//kill-layouts (names &optional keep-buffers)
+  "Kill the layouts NAMES and, unless KEEP-BUFFERS is non-nil, their buffers.
+Skip the default layout: it cannot be removed, and it contains all buffers."
+  (dolist (name names)
+    (if (equal name persp-nil-name)
+        (message "The %s layout contains all buffers and cannot be closed" name)
+      (persp-kill name keep-buffers nil))))
+
+(defun spacemacs//read-layout (prompt)
+  "Read the name of a layout other than the default one with PROMPT."
+  (completing-read prompt (remove persp-nil-name (persp-names)) nil t))
+
 (defun spacemacs/layouts-ts-close ()
-  "Kill current perspective"
+  "Close the current layout without killing its buffers."
   (interactive)
-  (persp-kill-without-buffers (spacemacs//current-layout-name)))
+  (spacemacs//kill-layouts (list (spacemacs//current-layout-name)) t))
 
 (defun spacemacs/layouts-ts-close-other ()
   (interactive)
   (cond ((configuration-layer/layer-used-p 'helm)
          (spacemacs/helm-persp-close))
         ((configuration-layer/layer-used-p 'ivy)
-         (spacemacs/ivy-spacemacs-layout-close-other)))
+         (spacemacs/ivy-spacemacs-layout-close-other))
+        (t (spacemacs//kill-layouts (list (spacemacs//read-layout "Close layout: ")) t)))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/layouts-ts-kill ()
-  "Kill current perspective"
+  "Kill the current layout with its buffers."
   (interactive)
-  (persp-kill (spacemacs//current-layout-name)))
+  (spacemacs//kill-layouts (list (spacemacs//current-layout-name))))
 
 (defun spacemacs/layouts-ts-kill-other ()
   (interactive)
-  (call-interactively 'spacemacs/helm-persp-kill)
+  (cond ((configuration-layer/layer-used-p 'helm)
+         (spacemacs/helm-persp-kill))
+        ((configuration-layer/layer-used-p 'ivy)
+         (spacemacs/ivy-spacemacs-layout-kill-other))
+        (t (spacemacs//kill-layouts (list (spacemacs//read-layout "Kill layout: ")))))
   (spacemacs/layouts-transient-state/body))
 
 (defun spacemacs/move-element-left (element list)
@@ -464,13 +481,12 @@ just switch to it."
     :fuzzy-match t
     :action
     '(("Switch to perspective" . persp-switch)
-      ("Close perspective(s)" . (lambda (candidate)
-                                  (mapcar
-                                   'persp-kill-without-buffers
-                                   (helm-marked-candidates))))
-      ("Kill perspective(s)" . (lambda (candidate)
-                                 (mapcar 'persp-kill
-                                         (helm-marked-candidates)))))))
+      ("Close perspective(s)" . (lambda (_)
+                                  (spacemacs//kill-layouts
+                                   (helm-marked-candidates) t)))
+      ("Kill perspective(s)" . (lambda (_)
+                                 (spacemacs//kill-layouts
+                                  (helm-marked-candidates)))))))
 (defun spacemacs/helm-perspectives ()
   "Control Panel for perspectives. Has many actions.
 If match is found
@@ -509,10 +525,9 @@ perspectives does."
      :data (persp-names)
      :fuzzy-match t
      :action
-     '(("Close perspective(s)" . (lambda (candidate)
-                                   (mapcar
-                                    'persp-kill-without-buffers
-                                    (helm-marked-candidates))))))))
+     '(("Close perspective(s)" . (lambda (_)
+                                   (spacemacs//kill-layouts
+                                    (helm-marked-candidates) t)))))))
 
 (defun spacemacs/helm-persp-kill ()
   "Kills perspectives with all their buffers"
@@ -520,23 +535,22 @@ perspectives does."
   (helm
    :buffer "*Helm Kill Perspectives with all their buffers*"
    :sources (helm-build-in-buffer-source
-                (s-concat "Current Perspective: "
-                          (spacemacs//current-layout-name))
+                (concat "Current Perspective: "
+                        (spacemacs//current-layout-name))
               :data (persp-names)
               :fuzzy-match t
               :action
               '(("Kill perspective(s)" .
-                 (lambda (candidate)
-                   (mapcar 'persp-kill
-                           (helm-marked-candidates))))))))
+                 (lambda (_)
+                   (spacemacs//kill-layouts (helm-marked-candidates))))))))
 
 (defun spacemacs//helm-persp-switch-project-action (project)
   "Default action for `spacemacs/helm-persp-switch-project'."
   (spacemacs||switch-project-persp project
     (let ((projectile-completion-system 'helm)
           (helm-quit-hook (append helm-quit-hook
-                                  (lambda ()
-                                    (persp-kill-without-buffers project)))))
+                                  (list (lambda ()
+                                          (persp-kill-without-buffers project))))))
       ;; HACK Fixes the bug reported in
       ;; https://github.com/syl20bnr/spacemacs/issues/17074#issuecomment-3134120413.
       ;; `helm-projectile' is invoked as our `projectile-switch-project-action'.
@@ -557,8 +571,8 @@ Run PROJECT-ACTION on project."
       (let ((projectile-completion-system 'helm)
             (projectile-switch-project-action project-action)
             (helm-quit-hook (append helm-quit-hook
-                                    (lambda ()
-                                      (persp-kill-without-buffers project)))))
+                                    (list (lambda ()
+                                            (persp-kill-without-buffers project))))))
         (projectile-switch-project-by-name project)))))
 
 (defun spacemacs/helm-persp-switch-project (arg)
@@ -1008,20 +1022,27 @@ Accepts a list of VARIABLE, DEFAULT-VALUE pairs.
   (cl-loop for (symbol default-value) on vars by 'cddr
            do (add-to-list 'spacemacs--layout-local-variables (cons symbol default-value))))
 
-(defun spacemacs//load-layout-local-vars (persp-name &rest _)
-  "Load the layout-local values of variables for PERSP-NAME."
-  (let ((layout-local-vars (-filter 'boundp
-                                    (-map 'car
-                                          spacemacs--layout-local-variables))))
-    ;; save the current layout
-    (puthash (spacemacs//current-layout-name)
-             (--map (cons it (symbol-value it))
-                    layout-local-vars)
-             spacemacs--layout-local-map)
-    ;; load the default values into the new layout
-    (--each layout-local-vars
-      (set it (alist-get it spacemacs--layout-local-variables)))
-    ;; override with the previously bound values for the new layout
-    (--when-let (gethash persp-name spacemacs--layout-local-map)
-      (-each it
-        (-lambda ((var . val)) (set var val))))))
+(defun spacemacs//load-layout-local-vars (persp-name frame-or-window)
+  "Load the layout-local values of variables for PERSP-NAME.
+Do nothing unless FRAME-OR-WINDOW is the selected frame, whose layout the
+values belong to.
+
+See the hook `persp-before-switch-functions'."
+  (when (eq frame-or-window (selected-frame))
+    (let ((layout-local-vars (-filter 'boundp
+                                      (-map 'car
+                                            spacemacs--layout-local-variables))))
+      ;; save the current layout
+      (puthash (spacemacs//current-layout-name)
+               (--map (cons it (symbol-value it))
+                      layout-local-vars)
+               spacemacs--layout-local-map)
+      ;; load the default values into the new layout
+      (--each layout-local-vars
+        (set it (alist-get it spacemacs--layout-local-variables)))
+      ;; override with the previously bound values for the new layout, unless
+      ;; they belong to a killed layout with the same name
+      (--when-let (and (persp-with-name-exists-p persp-name)
+                       (gethash persp-name spacemacs--layout-local-map))
+        (-each it
+          (-lambda ((var . val)) (set var val)))))))

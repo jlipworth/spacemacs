@@ -247,13 +247,16 @@
     ;; Leave layout restoration to persp-mode.
     (with-eval-after-load 'frameset
       (add-to-list 'frameset-filter-alist '(persp . :never)))
-    (define-advice persp-activate (:before (&rest _) spacemacs//save-toggle-layout)
-      (setq spacemacs--last-selected-layout persp-last-persp-name))
+    (define-advice persp-activate (:before (persp &rest _) spacemacs//save-toggle-layout)
+      ;; Selecting the current layout again must not make it the last one too.
+      (unless (equal (safe-persp-name persp) persp-last-persp-name)
+        (setq spacemacs--last-selected-layout persp-last-persp-name)))
     (add-hook 'persp-mode-hook 'spacemacs//layout-autosave)
     (advice-add 'persp-load-state-from-file
                 :before 'spacemacs//layout-wait-for-modeline)
     (when layouts-enable-local-variables
-      (advice-add 'persp-switch :before #'spacemacs//load-layout-local-vars))
+      (add-hook 'persp-before-switch-functions
+                #'spacemacs//load-layout-local-vars))
     (spacemacs/declare-prefix "b" "persp-buffers")
     (spacemacs/set-leader-keys
       "ba"   'persp-add-buffer
