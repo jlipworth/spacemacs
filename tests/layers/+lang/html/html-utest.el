@@ -35,5 +35,23 @@
     (html/init-scss-mode)
     (should (memq #'spacemacs//setup-lsp-for-web-mode-buffers scss-mode-hook))))
 
+(ert-deftest html-lsp-depends-on-the-file-extension ()
+  (cl-letf* ((started nil)
+             ((symbol-function 'spacemacs//setup-lsp-for-web-mode-buffers)
+              (lambda () (setq started t))))
+    (pcase-dolist (`(,file ,buffer ,expected)
+                   '(("/w/index.html" "index.html" t)
+                     ("/w/a.b/index.html" "index.html<a.b>" t)
+                     ("/w/index.html" "index.html<2>" t)
+                     ("/w/index.html.erb" "index.html.erb" nil)
+                     (nil "index" nil)))
+      (setq started nil)
+      (with-temp-buffer
+        (rename-buffer buffer t)
+        (setq buffer-file-name file)
+        (spacemacs//setup-lsp-for-html-buffer)
+        (setq buffer-file-name nil))
+      (should (eq expected started)))))
+
 (provide 'html-utest)
 ;;; html-utest.el ends here
