@@ -48,19 +48,26 @@
     (spacemacs//lsp-layer-not-installed-message)))
 
 (defun spacemacs//rust-setup-lsp-dap ()
-  "Setup DAP integration."
-  (require 'dap-cpptools)
-  (require 'dap-lldb)
-  (require 'dap-gdb-lldb)
-  (dap-register-debug-template "Rust::GDB Run Configuration"
-                               (list :type "gdb"
-                                     :request "launch"
-                                     :name "GDB::Run"
-                                     :gdbpath "rust-gdb"
-                                     :target nil
-                                     :dap-compilation "cargo build"
-                                     :dap-compilation-dir "${workspaceFolder}"
-                                     :cwd "${workspaceFolder}")))
+  "Setup DAP integration.
+The adapters load `dap-mode', so leave them until the first debug command."
+  (with-eval-after-load 'dap-mode
+    (require 'dap-cpptools)
+    (require 'dap-lldb)
+    (require 'dap-gdb-lldb)
+    (dap-register-debug-template "Rust::GDB Run Configuration"
+                                 (list :type "gdb"
+                                       :request "launch"
+                                       :name "GDB::Run"
+                                       :gdbpath "rust-gdb"
+                                       :target nil
+                                       :dap-compilation "cargo build"
+                                       :dap-compilation-dir "${workspaceFolder}"
+                                       :cwd "${workspaceFolder}"))))
+
+(defun spacemacs//rust-load-dap (&rest _)
+  "Load `dap-mode' and the adapters.
+`lsp-rust-analyzer-debug' and the Debug lens refuse to run without them."
+  (require 'dap-mode))
 
 (defun spacemacs/lsp-rust-analyzer-reload-workspace ()
   "Reload workspaces to pick up changes in Cargo.toml."
