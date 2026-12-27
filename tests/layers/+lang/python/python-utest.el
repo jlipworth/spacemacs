@@ -860,3 +860,28 @@
       ;; 5. `nosetests-again' is autoloaded by `python/init-nose'.
       (python/init-nose)
       (should (autoloadp (symbol-function 'nosetests-again))))))
+
+(ert-deftest python-execute-file-runs-and-reports-the-exit-status ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      (let* ((file (expand-file-name "script" user-emacs-directory))
+             (python-shell-interpreter "sh")
+             (compilation-ask-about-save nil)
+             finished)
+        (write-region "echo output; exit 3\n" nil file)
+        (with-temp-buffer
+          (setq buffer-file-name file
+                default-directory user-emacs-directory)
+          (set-buffer-modified-p nil)
+          (add-hook 'compilation-finish-functions
+                    (lambda (_buffer message) (setq finished message)))
+          (let ((buf (spacemacs/python-execute-file nil))
+                (end (+ (float-time) 10)))
+            (should (eq (buffer-local-value 'major-mode buf) 'inferior-python-mode))
+            (while (and (get-buffer-process buf) (< (float-time) end))
+              (accept-process-output nil 0.05))
+            (should (string-search "code 3" finished))
+            (with-current-buffer buf
+              (should (string-match-p "^output$" (buffer-string))))
+            (setq buffer-file-name nil)))))))

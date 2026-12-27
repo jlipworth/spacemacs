@@ -1062,7 +1062,11 @@ Use `spacemacs/python-start-or-switch-repl' to return to the usual shell."
         (call-interactively 'compile)
       (let ((buf (compile compile-command t)))
         (with-current-buffer buf
-          (inferior-python-mode))
+          ;; The mode change clears the start time, which the compilation
+          ;; sentinel needs to report how the script ended.
+          (let ((start (bound-and-true-p compilation--start-time)))
+            (inferior-python-mode)
+            (setq-local compilation--start-time start)))
         buf))))
 
 (defun spacemacs/python-execute-file-focus (arg)

@@ -119,6 +119,11 @@ Possible values:
 (defvar spacemacs--python-poetry-modes nil
   "List of major modes where to add poetry support.")
 
+;; `inferior-python-mode' reads these, but python.el declares them without a
+;; value.  `spacemacs/python-execute-file' needs one.
+(defvar python-shell--interpreter nil)
+(defvar python-shell--interpreter-args nil)
+
 (defvar spacemacs--python-shell-interpreter-origin nil
   "Origin python-shell-interpreter value.")
 
