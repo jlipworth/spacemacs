@@ -2,7 +2,7 @@
 
 ;; Run in a fresh isolated batch Emacs: emacs -Q --batch -l ert -l FILE
 ;; -f ert-run-tests-batch-and-exit
-;; No installed packages are needed, stubs stand in for them.
+;; `smartparens' has to be on `load-path', stubs stand in for the rest.
 (require 'cl-lib)
 (require 'ert)
 
@@ -17,12 +17,35 @@
 
 (defmacro spacemacs|define-jump-handlers (&rest _))
 (defmacro evilified-state-evilify-map (&rest _))
-(defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+(defun spacemacs/declare-prefix-for-mode (&rest _))
+(defvar emacs-lisp-test--keys nil)
+(defun spacemacs/set-leader-keys-for-major-mode (mode &rest bindings)
+  (while bindings
+    (push (list mode (pop bindings) (pop bindings)) emacs-lisp-test--keys)))
 
 (dolist (file '("config.el" "funcs.el" "packages.el"))
   (load (expand-file-name (concat "layers/+lang/emacs-lisp/" file)
                           emacs-lisp-test--root)
         nil t))
+
+(defvar evil-intercept-maps nil)
+(defvar spacemacs-jump-handlers-inferior-emacs-lisp-mode nil)
+(defvar flycheck-emacs-lisp-load-path)
+
+(defun emacs-lisp-test--key (key)
+  "Return the command of the layer for KEY in `emacs-lisp-mode'."
+  (unless emacs-lisp-test--keys
+    (cl-letf (((symbol-function 'evil-set-custom-state-maps) #'ignore))
+      (let (emacs-lisp-mode-hook)
+        (emacs-lisp/init-emacs-lisp)
+        (emacs-lisp/init-debug)
+        (emacs-lisp/init-edebug)
+        (emacs-lisp/post-init-smartparens)))
+    ;; It has a test of its own.
+    (advice-remove 'edebug-mode 'spacemacs//edebug-mode))
+  (nth 2 (seq-find (lambda (binding)
+                     (equal (seq-take binding 2) (list 'emacs-lisp-mode key)))
+                   emacs-lisp-test--keys)))
 
 (defvar flycheck-mode)
 (defvar flycheck-mode-hook)
@@ -121,10 +144,202 @@
           (progn
             (cl-letf (((symbol-function 'ert)
                        (lambda (s &rest _) (setq selector s))))
-              (spacemacs/ert-run-tests-buffer))
+              (call-interactively (emacs-lisp-test--key "tb")))
             ;; ERT keeps the selector and evaluates it again for a rerun.
             (should (equal (mapcar #'ert-test-name (ert-select-tests selector t))
                            '(emacs-lisp-test-sample))))
         (ert-delete-test 'emacs-lisp-test-sample)))))
+
+;;; Format on save
+
+(ert-deftest emacs-lisp-format-on-save-follows-the-variable ()
+  (let ((text "(defun f ()\n(list 1\n2))  \n\n\n")
+        (formatted "(defun f ()\n  (list 1\n\t2))\n"))
+    (cl-flet ((saved (on-save for-buffer)
+                (let ((emacs-lisp-format-on-save on-save)
+                      emacs-lisp-mode-hook)
+                  (emacs-lisp/init-emacs-lisp)
+                  (emacs-lisp-test--with-file "a.el"
+                    (setq-local emacs-lisp-format-on-save for-buffer
+                                indent-tabs-mode t
+                                tab-width 8
+                                make-backup-files nil)
+                    (insert text)
+                    (search-backward "1")
+                    (save-buffer)
+                    (list (buffer-string) (char-after))))))
+      (should (equal (saved t t) (list formatted ?1)))
+      ;; Turned off for one file, or globally.
+      (should (equal (saved t nil) (list text ?1)))
+      (should (equal (saved nil nil) (list text ?1))))))
+
+;;; Evaluation
+
+(defvar emacs-lisp-test-inner)
+(defvar emacs-lisp-test-outer)
+
+(ert-deftest emacs-lisp-eval-current-form-takes-the-nearest-definition ()
+  (makunbound 'emacs-lisp-test-inner)
+  (setq emacs-lisp-test-outer nil)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (insert "(progn (setq emacs-lisp-test-outer t)\n"
+            "  (when t (setq emacs-lisp-test-inner (+ 1 2)) nil))\n")
+    (search-backward "2")
+    (let ((point (point)))
+      (call-interactively (emacs-lisp-test--key "eC"))
+      (should (= (point) point))))
+  (should (equal emacs-lisp-test-inner 3))
+  (should-not emacs-lisp-test-outer))
+
+(ert-deftest emacs-lisp-eval-commands-work-from-inside-the-form ()
+  (require 'smartparens)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (smartparens-mode 1)
+    (insert "(concat \"a)b\" \"c\") ; end\nemacs-lisp-test-inner\n")
+    (let (values)
+      (cl-letf (((symbol-function 'eval-last-sexp)
+                 (lambda (&rest _)
+                   (interactive)
+                   (let ((value (eval (elisp--preceding-sexp) t)))
+                     (push value values)
+                     value))))
+        ;; From inside a string, which has a parenthesis of its own.
+        (goto-char (point-min))
+        (search-forward "a)")
+        (let ((point (point)))
+          (call-interactively (emacs-lisp-test--key "ec"))
+          (should (= (point) point)))
+        (setq emacs-lisp-test-inner 7)
+        (search-forward "test-")
+        (call-interactively (emacs-lisp-test--key "es"))
+        (goto-char (point-min))
+        (forward-char 3)
+        (call-interactively (emacs-lisp-test--key "e;")))
+      (should (equal (reverse values) '("a)bc" 7 "a)bc"))))
+    (should (equal (buffer-string)
+                   (concat "(concat \"a)b\" \"c\") ; end\n"
+                           ";; \"a)bc\"\n"
+                           "emacs-lisp-test-inner\n")))))
+
+;;; Debugging
+
+(ert-deftest emacs-lisp-debug-expression-is-toggled-and-saved ()
+  (emacs-lisp-test--with-file "a.el"
+    (setq-local make-backup-files nil)
+    (let ((text "(defun emacs-lisp-test-traced ()\n  (list 1))\n"))
+      (insert text)
+      (search-backward "(list")
+      (unwind-protect
+          (cl-flet ((on-disk ()
+                      (with-temp-buffer
+                        (insert-file-contents
+                         (expand-file-name "a.el" dir))
+                        (buffer-string))))
+            (call-interactively (emacs-lisp-test--key "dt"))
+            (should (equal (on-disk) "(defun emacs-lisp-test-traced ()\n  (debug)\n  (list 1))\n"))
+            (should (string-match-p
+                     "(debug)"
+                     (format "%S" (symbol-function 'emacs-lisp-test-traced))))
+            (forward-line -1)
+            (spacemacs/elisp-toggle-debug-expr-and-eval-func)
+            (should (equal (on-disk) text))
+            (should (equal (emacs-lisp-test-traced) '(1))))
+        (fmakunbound 'emacs-lisp-test-traced)))))
+
+(ert-deftest emacs-lisp-edebug-instrumentation-is-toggled ()
+  (require 'edebug)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (insert "(defun emacs-lisp-test-debugged () 1)\n")
+    (backward-char 3)
+    (unwind-protect
+        (progn
+          (cl-flet ((instrumented-p ()
+                      (string-match-p
+                       "edebug-enter"
+                       (format "%S" (symbol-function
+                                     'emacs-lisp-test-debugged)))))
+            (call-interactively (emacs-lisp-test--key "df"))
+            (should (instrumented-p))
+            (call-interactively (emacs-lisp-test--key "dF"))
+            (should-not (instrumented-p))
+            (should (equal (emacs-lisp-test-debugged) 1))))
+      (fmakunbound 'emacs-lisp-test-debugged))))
+
+(ert-deftest emacs-lisp-edebug-uses-the-evilified-state ()
+  (require 'edebug)
+  (let (states)
+    (cl-letf (((symbol-function 'evil-set-custom-state-maps) #'ignore)
+              ((symbol-function 'spacemacs//support-evilified-buffer-p) #'always)
+              ((symbol-function 'evil-evilified-state)
+               (lambda () (push 'enter states)))
+              ((symbol-function 'evil-evilified-state-exit)
+               (lambda () (push 'leave states))))
+      (unwind-protect
+          (let (emacs-lisp-test--keys)
+            (emacs-lisp/init-edebug)
+            (with-temp-buffer
+              (emacs-lisp-mode)
+              (edebug-mode 1)
+              (edebug-mode -1)))
+        (advice-remove 'edebug-mode 'spacemacs//edebug-mode)))
+    (should (equal (reverse states) '(enter leave)))))
+
+(ert-deftest emacs-lisp-ielm-indents-from-its-prompt ()
+  (cl-letf (((symbol-function 'spacemacs/register-repl) #'ignore)
+            ((symbol-function 'configuration-layer/layer-used-p) #'ignore))
+    (let (emacs-lisp-test--keys)
+      (emacs-lisp/init-ielm)))
+  (require 'ielm)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    ;; The open parenthesis of the output is not part of the input.
+    (insert "(output\nELISP> (list 1\n2)")
+    (ielm-indent-line)
+    (should (= (current-indentation) (length "ELISP> (list ")))))
+
+(ert-deftest emacs-lisp-flycheck-finds-the-packages ()
+  (setq flycheck-emacs-lisp-load-path nil)
+  (emacs-lisp/post-init-flycheck)
+  (should (eq flycheck-emacs-lisp-load-path 'inherit)))
+
+;;; Help and navigation
+
+(defvar spacemacs-jump-handlers-emacs-lisp-mode)
+(defvar spacemacs-jump-handlers-lisp-interaction-mode)
+
+(ert-deftest emacs-lisp-help-and-jumps-depend-on-the-helpful-layer ()
+  (dolist (expected '((nil . elisp-slime-nav-describe-elisp-thing-at-point)
+                      (t . helpful-at-point)))
+    (let ((spacemacs-jump-handlers-emacs-lisp-mode nil)
+          (spacemacs-jump-handlers-lisp-interaction-mode nil)
+          emacs-lisp-mode-hook keys)
+      (cl-letf (((symbol-function 'configuration-layer/layer-used-p)
+                 (lambda (_) (car expected)))
+                ((symbol-function 'spacemacs/set-leader-keys-for-major-mode)
+                 (lambda (mode key command) (push (list mode key command) keys))))
+        (emacs-lisp/init-elisp-def)
+        (emacs-lisp/init-elisp-slime-nav))
+      (should (memq 'elisp-slime-nav-mode emacs-lisp-mode-hook))
+      (should (member (list 'emacs-lisp-mode "hh" (cdr expected)) keys))
+      (should (member (list 'lisp-interaction-mode "hh" (cdr expected)) keys))
+      ;; Slime-nav is tried first, then elisp-def.
+      (should (equal spacemacs-jump-handlers-emacs-lisp-mode
+                     '(elisp-slime-nav-find-elisp-thing-at-point elisp-def))))))
+
+(ert-deftest emacs-lisp-gG-finds-variables-and-functions ()
+  (let (found)
+    (cl-letf (((symbol-function 'find-variable-other-window)
+               (lambda (symbol) (push (list 'variable symbol) found)))
+              ((symbol-function 'find-function-at-point)
+               (lambda () (push (list 'function (function-called-at-point)) found))))
+      (dolist (text '("(list fill-column" "(list"))
+        (with-temp-buffer
+          (emacs-lisp-mode)
+          (insert text)
+          (call-interactively (emacs-lisp-test--key "gG")))))
+    (should (equal (reverse found) '((variable fill-column) (function list))))))
 
 ;;; emacs-lisp-utest.el ends here
