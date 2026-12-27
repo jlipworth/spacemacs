@@ -1306,7 +1306,8 @@ Setting `spacemacs-really-kill-emacs' non-nil overrides this advice."
    ((eq window-system 'mac)
     (set-frame-parameter
      nil 'fullscreen
-     (unless (frame-parameter nil 'fullscreen)) 'fullscreen))))
+     (unless (frame-parameter nil 'fullscreen)
+       'fullscreen)))))
 
 (defun spacemacs/toggle-frame-fullscreen-non-native ()
   "Toggle full screen using the `fullboth' frame parameter.
