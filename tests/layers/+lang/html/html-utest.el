@@ -53,8 +53,8 @@
         (setq buffer-file-name nil))
       (should (eq expected started)))))
 
-(defun html-test--fold (command text &optional line)
-  "Return TEXT after calling COMMAND on LINE."
+(defun html-test--fold (command text &optional line at)
+  "Return TEXT after calling COMMAND on LINE, or at the text AT."
   (with-temp-buffer
     (insert text)
     (let ((css-indent-offset 2)
@@ -63,6 +63,9 @@
       (setq indent-tabs-mode nil)
       (goto-char (point-min))
       (forward-line (or line 0))
+      (when at
+        (search-forward at)
+        (goto-char (match-beginning 0)))
       ;; Without the limit, a failure would never end.
       (cl-letf* ((joins 0)
                  (join (symbol-function 'delete-indentation))
@@ -72,6 +75,79 @@
                     (apply join args))))
         (funcall command)))
     (buffer-string)))
+
+(defun html-test--tokens (text)
+  "Return TEXT with normalized whitespace outside of strings and comments.
+It becomes one space, or nothing next to braces and semicolons."
+  (with-temp-buffer
+    (insert text)
+    (scss-mode)
+    (goto-char (point-min))
+    (while (re-search-forward "[ \t\n]+" nil t)
+      (let ((end (point)) (beg (match-beginning 0)))
+        (cond ((nth 8 (save-excursion (syntax-ppss beg)))
+               (goto-char (1+ beg)))
+              (t (delete-region beg end)
+                 (unless (or (memq (char-before) '(nil ?\n ?{ ?} ?\;))
+                             (memq (char-after) '(nil ?{ ?} ?\;)))
+                   (insert " "))))))
+    (buffer-string)))
+
+(defconst html-test--blocks
+  '("[data-v=\"{inside}\"] {color:red;}\n"
+    "a[b='}'] { content: \"};{:\"; top: 0 } b { left: 0; }\n"
+    "a { background: url(data:image/png;base64,x{y}); top: 0 }\n"
+    "a { background: url( \"x;{\" ) no-repeat; }\n"
+    "a { /* { ; : */ top: 0; /* } */ left: 0 }\n"
+    "a {\n  top: 0; // } ; {\n\n  left: 0; // don't\n  /* two\n  lines; } */\n  right: 0\n}\nb { }\n"
+    "@media (min-width: 1px) { a { top: 0; } b:hover { left: 0 } }\n"
+    "@media print {\n  a,\n  b > c {\n    margin: 0\n      auto;\n  }\n  d { top: 0 } e { left: 0; }\n}\n"
+    ".a { &:hover { top: 0; } width: calc(1px + #{$b}); #{$c}: 1; }\n"
+    ".a-#{$b} { top: map.get((a: 1, b: 2), b); }\n"
+    "a { b: c\\ ; content: \"x\\\n  y\"; }\n")
+  "Style sheets with braces and semicolons in unusual places.")
+
+(ert-deftest html-css-fold-keeps-the-meaning ()
+  "Call both commands at every position of every style sheet."
+  (dolist (text html-test--blocks)
+    (let ((tokens (html-test--tokens text)))
+      (dolist (command '(spacemacs/css-contract-statement
+                         spacemacs/css-expand-statement))
+        (dotimes (i (1+ (length text)))
+          (let ((result
+                 (with-temp-buffer
+                   (insert text)
+                   (scss-mode)
+                   (goto-char (1+ i))
+                   (let ((inhibit-message t))
+                     (condition-case nil (funcall command) (user-error nil)))
+                   (buffer-string))))
+            (should (equal (list command i tokens)
+                           (list command i (html-test--tokens result))))))))))
+
+(ert-deftest html-css-fold-block-at-point ()
+  (let ((expand #'spacemacs/css-expand-statement)
+        (two "a { top: 0; } b { left: 0; }\n"))
+    (should (equal "[data-v=\"{inside}\"] {\n  color:red;\n}\n"
+                   (html-test--fold
+                    expand "[data-v=\"{inside}\"] {color:red;}\n")))
+    (dolist (at '("a" "top" "} b"))
+      (should (equal "a {\n  top: 0;\n} b { left: 0; }\n"
+                     (html-test--fold expand two 0 at))))
+    (dolist (at '("b" "left" "}\n" "\n"))
+      (should (equal "a { top: 0; } b {\n  left: 0;\n}\n"
+                     (html-test--fold expand two 0 at)))))
+  (let ((contract #'spacemacs/css-contract-statement)
+        (text "@media print {\n  a {\n    top: 0;\n  }\n}\n"))
+    (should (equal "@media print {\n  a {top: 0;}\n}\n"
+                   (html-test--fold contract text 0 "top")))
+    (should (equal "@media print {a {top: 0;}}\n"
+                   (html-test--fold contract text)))))
+
+(ert-deftest html-css-fold-refuses-unclear-blocks ()
+  (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"))
+    (should-error (html-test--fold #'spacemacs/css-expand-statement text)
+                  :type 'user-error)))
 
 (ert-deftest html-css-contract-one-block ()
   (let ((next "b {\n  left: 0;\n}\n"))
