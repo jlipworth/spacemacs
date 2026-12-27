@@ -38,26 +38,6 @@
     (when (string-match-p "\\.html\\'" (buffer-name))
       (imp-visit-buffer))))
 
-;; Emacs does not know that a string can contain another one in #{...} (SCSS)
-;; or @{...} (Less).  It is wrong about everything after such a string.
-(defun spacemacs//css-parsed-p (end)
-  "Return non-nil if Emacs parses the strings before END correctly."
-  (save-excursion
-    (goto-char (point-min))
-    (let ((ok t))
-      (while (and ok (re-search-forward "[#@]{" end t))
-        (when-let* ((quote (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
-          ;; Accept only what cannot end the string or hide the "}".
-          (setq ok (and (looking-at
-                         (pcase quote
-                           (?\" "\\(?:[^\"'{}\\\n]\\|'[^\"'{}\\\n]*'\\)*}")
-                           (?\' "\\(?:[^\"'{}\\\n]\\|\"[^\"'{}\\\n]*\"\\)*}")
-                           ;; an URL without quotes, which also ends with ")"
-                           (_ "[^\"'){}\\\n]*}")))
-                        ;; comments
-                        (not (string-match-p "/[*/]" (match-string 0)))))))
-      ok)))
-
 ;; The "{" of #{...} and @{...} does not open a block.
 (defun spacemacs//css-block-open-p (pos)
   "Return non-nil if a block opens at POS, which is not in a string or comment."
@@ -93,8 +73,12 @@ or else the innermost block around point."
              (user-error "No CSS block here"))
             ((not (eq (and close (char-after close)) ?}))
              (user-error "The braces of this CSS block do not match"))
-            ((not (spacemacs//css-parsed-p close))
-             (user-error "Cannot tell where the strings before the end of this CSS block end"))
+            ;; Emacs does not know that "#{"a;b"}" is a single string.
+            ((progn (goto-char open)
+                    (cl-loop while (re-search-forward "[#@]{" close t)
+                             thereis (nth 3 (save-excursion
+                                              (syntax-ppss (1- (point)))))))
+             (user-error "This CSS block has interpolation in a string or URL"))
             ;; The space or newline belongs to the escape.
             ((progn (goto-char open)
                     (re-search-forward
