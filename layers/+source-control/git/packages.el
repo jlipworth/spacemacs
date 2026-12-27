@@ -191,6 +191,12 @@
       ("Y" magit-blame-copy-hash)
       ("B" magit-blame :exit t)
       ("Q" nil :exit t))
+    ;; `magit-list-repositories' does not load magit itself
+    (evilified-state-evilify-map magit-repolist-mode-map
+      :mode magit-repolist-mode
+      :eval-after-load magit-repos
+      :bindings
+      "gr" 'revert-buffer)
     (with-eval-after-load 'git-commit
       (add-hook 'git-commit-mode-hook 'display-fill-column-indicator-mode))
     (with-eval-after-load 'persp-mode
@@ -199,10 +205,6 @@
     :config
     ;; seems to be necessary at the time of release
     (require 'git-rebase)
-    ;; bind function keys
-    ;; (define-key magit-mode-map (kbd "<tab>") 'magit-section-toggle)
-    (evilified-state-evilify-map magit-repolist-mode-map
-      :mode magit-repolist-mode)
     ;; confirm/abort
     (when dotspacemacs-major-mode-leader-key
       (add-hook 'with-editor-mode-hook 'evil-normalize-keymaps)
