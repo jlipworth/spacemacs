@@ -355,9 +355,7 @@ Available PROPS:
                            (and (boundp binding-prop) (symbol-value binding-prop))
                          binding-prop)))
     (let* ((func (spacemacs//custom-layout-func-name name))
-           (body (spacemacs/mplist-get-values props :body))
-           (already-defined? (cdr (assoc binding
-                                         spacemacs--custom-layout-alist))))
+           (body (spacemacs/mplist-get-values props :body)))
       `(progn
          (defun ,func ()
            ,(format "Open custom perspective %s" name)
@@ -368,15 +366,14 @@ Available PROPS:
                (delete-other-windows)
                ,@body)))
          ;; Check for Clashes
-         (if ,already-defined?
-             (unless (equal ,already-defined? ,name)
+         (let ((defined (assoc ,binding spacemacs--custom-layout-alist)))
+           (unless (equal (cdr defined) ,name)
+             (when defined
                (spacemacs-buffer/message "Replacing existing binding \"%s\" for %s with %s"
-                                         ,binding ,already-defined? ,name)
+                                         ,binding (cdr defined) ,name)
                (setq spacemacs--custom-layout-alist
-                     (delete (assoc ,binding spacemacs--custom-layout-alist)
-                             spacemacs--custom-layout-alist))
-               (push '(,binding . ,name) spacemacs--custom-layout-alist))
-           (push '(,binding . ,name) spacemacs--custom-layout-alist))))))
+                     (delete defined spacemacs--custom-layout-alist)))
+             (push '(,binding . ,name) spacemacs--custom-layout-alist)))))))
 
 (defun spacemacs/select-custom-layout ()
   "Update the custom-perspectives transient-state and then activate it."
