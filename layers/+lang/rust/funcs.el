@@ -46,27 +46,6 @@
           (if lsp-use-upstream-bindings "wR" "bR") 'spacemacs/lsp-rust-analyzer-reload-workspace))
     (spacemacs//lsp-layer-not-installed-message)))
 
-(defun spacemacs//rust-format-with-lsp (rustic-function &optional buffer)
-  "Format with the language server when saving, or call RUSTIC-FUNCTION.
-Advice for `rustic-before-save-hook', and for `rustic-maybe-format-after-save',
-which formats BUFFER after a cargo command has saved it.
-
-Rustic runs rustfmt without the edition of the crate, so it fails on newer
-syntax, and it asks to kill a running cargo process first."
-  (with-current-buffer (or buffer (current-buffer))
-    (if (not (and (rustic-format-on-save-p)
-                  (bound-and-true-p lsp-managed-mode)
-                  (lsp-feature? "textDocument/formatting")
-                  ;; The server doesn't know the options of Rustic.
-                  (eq rustic-format-on-save-method 'rustic-format-file)
-                  (string-empty-p rustic-rustfmt-args)
-                  (null rustic-rustfmt-config-alist)
-                  (not (eq rustic-cargo-clippy-trigger-fix 'on-save))))
-        (apply rustic-function (and buffer (list buffer)))
-      (lsp-format-buffer)
-      (when (and buffer (buffer-modified-p))
-        (save-buffer)))))
-
 (defun spacemacs//rust-setup-lsp-dap ()
   "Setup DAP integration.
 The adapters load `dap-mode', so leave them until the first debug command."
@@ -103,6 +82,60 @@ The adapters load `dap-mode', so leave them until the first debug command."
   (when (member 'rust-analyzer (spacemacs//lsp-client-server-id))
     (lsp-rust-analyzer-reload-workspace)
     (message "Reloaded workspace")))
+
+
+;; rustfmt
+
+(defun spacemacs//rust-crate-edition ()
+  "Return the edition of the crate of the current buffer, nil if unknown."
+  (ignore-errors
+    (let ((manifest (expand-file-name
+                     "Cargo.toml"
+                     (locate-dominating-file default-directory "Cargo.toml")))
+          (cargo (rustic-cargo-bin))
+          (environment process-environment)
+          (path exec-path))
+      (with-temp-buffer
+        ;; Direnv and similar set these in the calling buffer.
+        (setq-local process-environment environment
+                    exec-path path)
+        (when (eql 0 (process-file cargo nil '(t nil) nil
+                                   "metadata" "--no-deps" "--format-version" "1"
+                                   "--manifest-path" (file-local-name manifest)))
+          (goto-char (point-min))
+          (let ((packages (alist-get 'packages
+                                     (json-parse-buffer :object-type 'alist)))
+                (remote (file-remote-p manifest)))
+            (alist-get 'edition
+                       (seq-find (lambda (package)
+                                   (file-equal-p
+                                    manifest
+                                    (concat remote
+                                            (alist-get 'manifest_path package))))
+                                 packages))))))))
+
+(defun spacemacs//rust-pass-edition (function &rest args)
+  "Call FUNCTION with ARGS, with the edition in `rustic-rustfmt-args'.
+Advice for `rustic-format-start-process'.  Without it rustfmt assumes the
+edition 2015 and fails on newer syntax.  An edition set by the user wins."
+  (let* ((edition (unless (or (string-match-p "--edition" rustic-rustfmt-args)
+                              (assq 'edition rustic-rustfmt-config-alist))
+                    (spacemacs//rust-crate-edition)))
+         (rustic-rustfmt-args (if edition
+                                  (concat rustic-rustfmt-args " --edition " edition)
+                                rustic-rustfmt-args)))
+    (apply function args)))
+
+(defun spacemacs//rust-format-beside-cargo (function)
+  "Call FUNCTION, but only let a running rustfmt prevent formatting.
+Advice for `rustic-before-save-hook', which asks to kill any running cargo
+process, for example the program started with `rustic-cargo-run'."
+  (if (eq rustic-cargo-clippy-trigger-fix 'on-save)
+      (funcall function)
+    (cl-letf (((symbol-function 'rustic-compilation-process-live)
+               (lambda (&rest _)
+                 (process-live-p (get-process rustic-format-process-name)))))
+      (funcall function))))
 
 
 ;; Misc
