@@ -76,9 +76,100 @@
         (should-not (assoc "dv" pairs)))
       ;; Loading `lsp-mode' registers major-mode DAP keys WITHOUT loading `dap-mode'/`dap-ui'.
       (let ((fake-lsp (expand-file-name "lsp-mode.el" temporary-file-directory)))
-        (with-temp-file fake-lsp (insert "(provide 'lsp-mode)\n"))
+        (with-temp-file fake-lsp (insert "(defvar lsp-mode-map (make-sparse-keymap))\n"
+                                         "(provide 'lsp-mode)\n"))
         (load fake-lsp nil t))
       (should-not (featurep 'dap-mode))
       (should-not (featurep 'dap-ui))
       (should (assq 'python-mode major-keys))
       (should (member '(python-mode "md" "debug") major-prefixes)))))
+
+(defconst dap-test--load-layer
+  `(progn
+     (dolist (package '("lsp-mode" "lsp-treemacs" "treemacs" "dap-mode"))
+       (load (concat package "-autoloads") nil t))
+     (defmacro spacemacs|add-toggle (name &rest props)
+       `(progn (defun ,(intern (format "spacemacs/toggle-%s-on" name)) ()
+                 ,(plist-get props :on))
+               (defun ,(intern (format "spacemacs/toggle-%s-off" name)) ()
+                 ,(plist-get props :off))))
+     (dolist (f '(spacemacs/declare-prefix spacemacs/set-leader-keys
+                  spacemacs/declare-prefix-for-mode
+                  spacemacs/set-leader-keys-for-major-mode))
+       (defalias f #'ignore))
+     (dolist (file '("funcs.el" "config.el" "packages.el"))
+       (load (expand-file-name file ,dap-test--layer-dir) nil t))
+     (dap/init-dap-mode)
+     (require 'lsp-mode)
+     (defun test-open (name)
+       "Visit a new file NAME like a buffer managed by LSP."
+       (let ((file (expand-file-name name temporary-file-directory)))
+         (write-region "one\ntwo\nthree\n" nil file nil 'quiet)
+         (set-buffer (find-file-noselect file))
+         (setq-local lsp-managed-mode t)
+         (run-hooks 'lsp-after-open-hook)
+         (current-buffer)))
+     (defun test-save-breakpoint (name position)
+       "Save a breakpoint for file NAME at POSITION."
+       (let ((table (make-hash-table :test 'equal)))
+         (puthash (expand-file-name name temporary-file-directory)
+                  (list (list :point position)) table)
+         (with-temp-file dap-breakpoints-file
+           (prin1 table (current-buffer)))))
+     (defun test-overlay-lines ()
+       (mapcar (lambda (o) (line-number-at-pos (overlay-start o)))
+               (seq-filter (lambda (o) (overlay-get o 'dap-ui-overlay))
+                           (overlays-in (point-min) (point-max))))))
+  "Form that loads the layer with stubs for the key binding functions.")
+
+(ert-deftest dap-lsp-does-not-enable-dap-by-itself ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (should-not lsp-enable-dap-auto-configure)
+      (test-open "a.txt")
+      (lsp-configure-buffer)
+      (should-not (featurep 'dap-mode)))))
+
+(ert-deftest dap-saved-breakpoints-load-dap-for-their-file-only ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-save-breakpoint "b.txt" 5)
+      (test-open "a.txt")
+      (should-not (featurep 'dap-mode))
+      (test-open "b.txt")
+      (should (featurep 'dap-mode))
+      (should (equal (test-overlay-lines) '(2))))))
+
+(ert-deftest dap-first-command-sets-up-open-buffers ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (let ((a (test-open "a.txt")))
+        (test-save-breakpoint "a.txt" 5)
+        (test-open "b.txt")
+        (should-not (featurep 'dap-mode))
+        (goto-char (point-min))
+        (call-interactively #'dap-breakpoint-toggle)
+        (should dap-ui-many-windows-mode)
+        (should (equal (test-overlay-lines) '(1)))
+        (with-current-buffer a
+          (should (equal (test-overlay-lines) '(2)))
+          (should (memq 'dap--buffer-killed kill-buffer-hook)))))))
+
+(ert-deftest dap-reloading-the-layer-keeps-breakpoints-in-place ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (goto-char 5)
+      (call-interactively #'dap-breakpoint-toggle)
+      (goto-char (point-min))
+      (insert "new\nnew\n")
+      (dap/init-dap-mode)
+      (should (equal (mapcar (lambda (breakpoint)
+                               (line-number-at-pos
+                                (dap-breakpoint-get-point breakpoint)))
+                             (gethash buffer-file-name (dap--get-breakpoints)))
+                     '(4))))))
