@@ -29,6 +29,8 @@
                 (load ,org-test--packages-file nil t)
                 ;; Package activation installs these autoloads, not ox-gfm.
                 (load "ox-gfm-autoloads" nil t)
+                ;; Or the version function of the built-in Org is used.
+                (load "org-autoloads" t t)
                 (should-not (featurep 'org))
                 (should-not (featurep 'ox))
                 (should-not (featurep 'ox-gfm))

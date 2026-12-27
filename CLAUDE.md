@@ -12,7 +12,7 @@ This repo is primarily Emacs Lisp and organized around Spacemacs layers.
 - `layers/` – feature/language layers
 - `doc/` – user/dev docs
 - `tests/` – ERT unit and functional tests
-- `.github/workflows/` – CI definitions
+- `.fork-ci/` – CI checks, the same locally: `.fork-ci/run --help`; `.woodpecker/` runs them
 
 ## Layer conventions
 
@@ -61,5 +61,6 @@ verify with `key-binding` while lsp-mode is on before calling a key unreachable.
 
 ```sh
 sh .claude/skills/syncing-with-upstream/scripts/isolated-core-tests.sh
-# Layer tests also require explicit runtime isolation; see AGENTS.md.
+.fork-ci/run tests helm     # test suites whose name contains a word, isolated
+.fork-ci/run layers python  # install, start and check a layer, isolated
 ```
