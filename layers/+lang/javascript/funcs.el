@@ -93,10 +93,6 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
 
 ;; js-doc
 
-(defun spacemacs/js-doc-require ()
-  "Lazy load js-doc"
-  (require 'js-doc))
-
 (defun spacemacs/js-doc-set-key-bindings (mode)
   "Setup the key bindings for `js2-doc' for the given MODE."
   (spacemacs/declare-prefix-for-mode mode "mrd" "documentation")
@@ -108,12 +104,6 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
     "rdt" 'js-doc-insert-tag
     "rdh" 'js-doc-describe-tag))
 
-;; js-refactor
-
-(defun spacemacs/js2-refactor-require ()
-  "Lazy load js2-refactor"
-  (require 'js2-refactor))
-
 
 ;; skewer
 
