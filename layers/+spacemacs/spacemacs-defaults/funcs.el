@@ -459,14 +459,25 @@ projectile cache and updates recentf list."
             (if new-filename new-filename
               (read-file-name
                (format "Rename %s to: " short-name)))))
+      ;; Into a directory, under the same name.
+      (when (directory-name-p new-filename)
+        (setq new-filename
+              (concat new-filename (file-name-nondirectory
+                                    (directory-file-name filename)))))
 
       ;; Rename filename to new-filename and error if new-filename already
       ;; exists. `dired-rename-file' handles renaming of directories and files.
       ;; It updates the name of all associated buffers.
-      (dired-rename-file filename new-filename nil)
+      (require 'dired-aux)
+      (defvar dired-overwrite-confirmed)
+      (let (dired-overwrite-confirmed)
+        (dired-rename-file filename new-filename nil))
 
       ;; Update recentf list.
       (when (fboundp 'recentf-add-file)
+        (when is-dir
+          (setq filename (file-name-as-directory filename)
+                new-filename (file-name-as-directory new-filename)))
         (seq-map
          (lambda (fp)
            (recentf-add-file
@@ -486,7 +497,7 @@ projectile cache and updates recentf list."
       (message "%s '%s' successfully renamed to '%s'"
                (if is-dir "Directory" "File")
                short-name
-               (file-name-nondirectory new-filename)))))
+               (file-name-nondirectory (directory-file-name new-filename))))))
 
 ;; originally from magnars
 (defun spacemacs/rename-buffer-visiting-a-file (&optional arg)
