@@ -109,6 +109,13 @@
     :config
     (spacemacs|diminish company-mode " ⓐ" " a")
 
+    ;; None of these backends completes in text modes.  Company would load them,
+    ;; and with them etags, xref and project, in every mode derived from
+    ;; `text-mode', even if the mode then sets its own backends like Org.
+    (defvar company-backends-text-mode-raw
+      (remove '(company-semantic company-dabbrev-code company-gtags
+                                 company-etags company-keywords)
+              spacemacs-default-company-backends))
     (spacemacs|add-company-backends :modes text-mode)
     ;; key bindings
     (defun spacemacs//company-complete-common-or-cycle-backward ()
