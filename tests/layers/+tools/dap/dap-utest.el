@@ -197,3 +197,15 @@
         (run-hook-with-args 'dap-terminated-hook two)
         (should-not dap-tooltip-mode)
         (should-not track-mouse)))))
+
+(ert-deftest dap-list-windows-use-the-evilified-state ()
+  (dap-test--run-isolated
+   `(let (evilified)
+      (defalias 'evil-evilified-state (lambda () (push (buffer-name) evilified)))
+      ,dap-test--load-layer
+      (require 'dap-mode)
+      (dolist (mode '(dap-ui-sessions-mode dap-ui-breakpoints-mode))
+        (with-current-buffer (get-buffer-create (symbol-name mode))
+          (funcall mode 1)))
+      (should (equal evilified '("dap-ui-breakpoints-mode"
+                                 "dap-ui-sessions-mode"))))))
