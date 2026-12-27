@@ -94,7 +94,17 @@
         "v" 'lsp-extend-selection
 
         "," 'lsp-rust-analyzer-rerun
-        "."  'lsp-rust-analyzer-run))))
+        "."  'lsp-rust-analyzer-run))
+    :config
+    ;; What `rustic-load-optional-libraries' loads, except for `rustic-babel',
+    ;; which needs all of Org, and `rustic-playground', which is autoloaded.
+    (mapc #'require '(rustic-compile rustic-popup rustic-cargo rustic-doc
+                      rustic-clippy rustic-comint rustic-rustfmt rustic-rustfix
+                      rustic-lsp rustic-expand rustic-spellcheck))
+    (with-eval-after-load 'org
+      (require 'rustic-babel))
+    (with-eval-after-load 'flycheck
+      (require 'rustic-flycheck))))
 
 (defun rust/post-init-smartparens ()
   (with-eval-after-load 'smartparens
