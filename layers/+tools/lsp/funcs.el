@@ -51,20 +51,25 @@ order chosen by the server."
                     (cl-substitute group 'company-capf company-backends))))))
 
 (defun spacemacs//lsp-require-client-packages ()
-  "Load `lsp-client-packages' without needless searches of the `load-path'.
-Override for `lsp--require-packages', which looks for more than 150 clients
-when the first server starts.  Most of them are in the directory of lsp-mode,
-and the optional ones that are not installed need no search at all."
+  "Load `lsp-client-packages' with a single pass over the `load-path'.
+Override for `lsp--require-packages', which searches the `load-path' for each
+of more than 150 clients when the first server starts, and searches all of it
+for those that are not installed."
   (when (and lsp-auto-configure (not lsp--client-packages-required))
-    (let ((directory (file-name-directory (locate-library "lsp-mode")))
-          (defaults (eval (car (get 'lsp-client-packages 'standard-value)) t)))
+    (let ((regexp (concat "\\`\\("
+                          (regexp-opt (mapcar #'symbol-name lsp-client-packages))
+                          "\\)" (regexp-opt (get-load-suffixes)) "\\'"))
+          (directories (make-hash-table :test #'equal)))
+      ;; As with `require', the first directory that has the client wins.
+      (dolist (directory (reverse load-path))
+        (setq directory (expand-file-name (or directory default-directory)))
+        (dolist (file (ignore-errors (directory-files directory nil regexp t)))
+          (puthash (replace-regexp-in-string regexp "\\1" file)
+                   directory directories)))
       (dolist (package lsp-client-packages)
-        (or (require package (expand-file-name (symbol-name package) directory) t)
-            (when (or (configuration-layer/package-used-p package)
-                      (package-installed-p package)
-                      ;; Added by the user, maybe not from a package.
-                      (not (memq package defaults)))
-              (require package nil t)))))
+        (let ((directory (gethash (symbol-name package) directories)))
+          (when directory
+            (require package (expand-file-name (symbol-name package) directory) t)))))
     (setq lsp--client-packages-required t)))
 
 
