@@ -38,17 +38,44 @@
     (when (string-match-p "\\.html\\'" (buffer-name))
       (imp-visit-buffer))))
 
-;; Point can be on any line of the block, including those of the braces.
+;; The "{" of #{...} (SCSS) and @{...} (Less) does not open a block.
+(defun spacemacs//css-block-open-p (pos)
+  "Return non-nil if a block opens at POS, which is not in a string or comment."
+  (and (eq (char-after pos) ?{)
+       (not (memq (char-before pos) '(?# ?@)))))
+
 (defun spacemacs//css-block-bounds ()
-  "Return the positions of the braces of the CSS block at the current line."
+  "Return the positions of the braces of the CSS block at point.
+That is the block whose selector is at point, if its \"{\" is on the same line,
+or else the innermost block around point."
   (save-excursion
-    (beginning-of-line)
-    (let ((open (if (re-search-forward "\\(?:^\\|[^#]\\){" (line-end-position) t)
-                    (1- (point))
-                  (nth 1 (syntax-ppss)))))
-      (if (and open (eq (char-after open) ?{))
-          (cons open (1- (scan-sexps open 1)))
-        (user-error "No CSS block here")))))
+    (when (and (eolp) (eq (char-before) ?}))
+      (backward-char))
+    (let* ((parents (nth 9 (syntax-ppss)))
+           (open (save-excursion
+                   (catch 'found
+                     (while (re-search-forward "[{};]" (line-end-position) t)
+                       (let* ((pos (1- (point)))
+                              (state (save-excursion (syntax-ppss pos))))
+                         (unless (nth 8 state)
+                           (cond ((spacemacs//css-block-open-p pos)
+                                  (throw 'found pos))
+                                 ((or (null (nth 1 state))
+                                      (spacemacs//css-block-open-p (nth 1 state)))
+                                  (throw 'found nil)))))))))
+           (open (or open
+                     (cl-find-if #'spacemacs//css-block-open-p parents
+                                 :from-end t)))
+           (close (and open (ignore-errors (1- (scan-sexps open 1))))))
+      (cond ((not open)
+             (user-error "No CSS block here"))
+            ((not (eq (and close (char-after close)) ?}))
+             (user-error "The braces of this CSS block do not match"))
+            ;; The space or newline belongs to the escape.
+            ((progn (goto-char open)
+                    (re-search-forward "\\\\[ \t\n]" close t))
+             (user-error "This CSS block has escaped spaces or newlines")))
+      (cons open close))))
 
 (defun spacemacs/css-expand-statement ()
   "Expand the CSS block at point to one line for each declaration."
@@ -63,7 +90,7 @@
         (goto-char (1+ open))
         (break-line)
         (while (search-forward ";" end t)
-          (let ((state (syntax-ppss)))
+          (let ((state (save-excursion (syntax-ppss (1- (point))))))
             ;; Skip strings, comments, URLs and nested blocks.
             (when (and (not (nth 8 state)) (eq (nth 1 state) open))
               (break-line))))
@@ -78,15 +105,18 @@
 
 (defun spacemacs/css-contract-statement ()
   "Contract the CSS block at point to one line.
-Lines that end with a comment are not joined with the next one."
+Newlines in or right after a comment to the end of the line are kept."
   (interactive)
   (pcase-let ((`(,open . ,close) (spacemacs//css-block-bounds)))
     (goto-char close)
-    (while (> (line-beginning-position) open)
-      (beginning-of-line)
-      (if (save-excursion (nth 4 (syntax-ppss (1- (point)))))
-          (forward-line -1)
-        (join-line)))
+    (while (search-backward "\n" open t)
+      (unless (save-excursion (nth 8 (syntax-ppss)))
+        (delete-region (progn (skip-chars-backward " \t") (point))
+                       (progn (skip-chars-forward " \t\n") (point)))
+        (unless (or (memq (char-before) '(?{ ?\n)) (eq (char-after) ?}))
+          (insert " ")
+          (backward-char))))
+    (goto-char open)
     (beginning-of-line)))
 
 (defun spacemacs//setup-lsp-for-web-mode-buffers ()
