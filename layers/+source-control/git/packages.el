@@ -250,7 +250,7 @@
   (spacemacs|use-package-add-hook code-review
     :post-config
     (use-package emojify
-      :hook (code-review-mode-hook . emojify-mode))))
+      :hook (code-review-mode . emojify-mode))))
 
 (defun git/init-magit-delta ()
   (use-package magit-delta
