@@ -142,4 +142,34 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
       (should (featurep 'dap-firefox))
       (should (featurep 'dap-chrome)))))
 
+(ert-deftest javascript-refactoring-and-doc-packages-load-with-their-commands ()
+  (javascript-test--run-isolated
+   '(progn
+      (load "js-doc-autoloads" nil t)
+      (load "js2-refactor-autoloads" nil t)
+      (javascript/init-js-doc)
+      (javascript/init-js2-refactor)
+      (react/post-init-js-doc)
+      (react/init-rjsx-mode)
+      (load "js2-mode" nil t)
+      (load "rjsx-mode" nil t)
+      (dolist (mode '(js2-mode rjsx-mode))
+        (with-temp-buffer (funcall mode)))
+      (should-not (featurep 'js2-refactor))
+      (should-not (featurep 'js-doc))
+      (let ((commands (cl-remove-if-not
+                       (lambda (command)
+                         (and (symbolp command)
+                              (string-match-p "\\`js\\(?:2r\\|-doc\\)-"
+                                              (symbol-name command))))
+                       test-keys)))
+        (should (> (length commands) 30))
+        (dolist (command commands)
+          (ert-info ((symbol-name command))
+            (should (fboundp command))
+            (autoload-do-load (symbol-function command) command)
+            (should (commandp command)))))
+      (should (featurep 'js2-refactor))
+      (should (featurep 'js-doc)))))
+
 ;;; javascript-utest.el ends here
