@@ -159,4 +159,4 @@ A transient-state is also defined, start it with ~SPC m .~ or ~, .~
 |-------------+----------------------------------|
 | ~SPC m g h~ | quickly navigate CSS rules       |
 | ~SPC m z c~ | fold css statement to one line   |
-| ~SPC m z o~ | unfold css statement to one line |
+| ~SPC m z o~ | unfold css statement             |
