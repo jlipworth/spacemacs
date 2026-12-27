@@ -56,6 +56,31 @@
       (delete-file script)
       (delete-directory state t))))
 
+(ert-deftest lsp-snippets-follow-server-completions ()
+  (lsp-test--run-isolated
+   '(let ((group '(company-capf :with company-yasnippet :separate)))
+      (require 'company)
+      (require 'lsp-mode)
+      (cl-flet ((backends-after (backends)
+                  (with-temp-buffer
+                    (setq-local company-backends (copy-sequence backends))
+                    ;; Every registered capability enables the mode again.
+                    (lsp-completion-mode 1)
+                    (lsp-completion-mode 1)
+                    company-backends)))
+        ;; lsp-mode adds the entry.
+        (should (equal (backends-after '(company-files))
+                       (list group 'company-files)))
+        ;; The entry exists and keeps its position.
+        (should (equal (backends-after '(company-bbdb company-capf company-files))
+                       (list 'company-bbdb group 'company-files)))
+        ;; A grouped entry of a language layer does not come first.
+        (should (equal (car (backends-after '((company-capf :with company-yasnippet))))
+                       group))
+        (setq auto-completion-enable-snippets-in-popup nil)
+        (should (equal (backends-after '(company-files))
+                       '(company-capf company-files)))))))
+
 (ert-deftest lsp-client-packages-are-loaded-without-searching ()
   (lsp-test--run-isolated
    '(let* ((directory (file-name-as-directory (make-temp-file "lsp-client-" t)))

@@ -25,6 +25,22 @@
   "Set jump handler for LSP with the given MODE."
   (add-to-list 'spacemacs-jump-handlers '(lsp-ui-peek-find-definitions :async t)))
 
+(defun spacemacs//lsp-show-snippets-in-company ()
+  "Show snippets after the completions of the language server.
+`lsp-completion-mode' makes sure that `company-backends' has a plain
+`company-capf', which hides any later entry that includes the snippets.
+Without `:separate' Company would sort all candidates by name and lose the
+order chosen by the server."
+  (when (and lsp-completion-mode
+             auto-completion-enable-snippets-in-popup
+             (memq 'company-capf (bound-and-true-p company-backends)))
+    (let ((group '(company-capf :with company-yasnippet :separate)))
+      (setq-local company-backends
+                  ;; lsp-mode adds its entry each time the mode is enabled.
+                  (if (member group company-backends)
+                      (remq 'company-capf company-backends)
+                    (cl-substitute group 'company-capf company-backends))))))
+
 (defun spacemacs//lsp-require-client-packages ()
   "Load `lsp-client-packages' without needless searches of the `load-path'.
 Override for `lsp--require-packages', which looks for more than 150 clients
