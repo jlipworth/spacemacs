@@ -164,6 +164,20 @@ first.  In the subprocess, `servers' has the result."
             (cons "bin/typescript-language-server" local) setup)
           (should (equal (mapcar #'car servers) '(ts-ls ts-ls ts-ls))))))))
 
+(ert-deftest javascript-links-into-the-project-are-not-run ()
+  (dolist (case '(("project/node_modules/typescript/bin/tsc" ts-ls)
+                  ;; A normal global installation, for example of Homebrew.
+                  ("lib/node_modules/typescript/bin/tsc" tsgo)))
+    (ert-info ((car case))
+      (javascript-test--run-isolated
+       `(progn
+          ,(javascript-test--selected-servers
+            (list (car case) "bin/typescript-language-server")
+            `(make-symbolic-link (expand-file-name ,(car case) user-emacs-directory)
+                                 (expand-file-name "bin/tsc" user-emacs-directory)))
+          (should (equal (mapcar #'car servers)
+                         ',(make-list 3 (cadr case)))))))))
+
 (ert-deftest javascript-dap-setup-commands-exist-before-dap-mode ()
   (javascript-test--run-isolated
    '(progn
