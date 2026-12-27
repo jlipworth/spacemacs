@@ -99,8 +99,11 @@
 (defun spacemacs/sql-send-line-and-next-and-focus ()
   "Send the current line to SQLi and switch to SQLi in `insert state'."
   (interactive)
-  (let ((sql-pop-to-buffer-after-send-region t))
-    (sql-send-line-and-next)))
+  ;; Switch only afterwards: `sql-send-line-and-next' moves point in whatever
+  ;; buffer is current once the line is sent.
+  (spacemacs/sql-send-line-and-next)
+  (pop-to-buffer sql-buffer)
+  (evil-insert-state))
 
 (defun spacemacs/sql-send-string ()
   "Send a string to SQLi and stays in the same region."
