@@ -33,7 +33,7 @@ have a runner of their own, and tests defined by macros still run together.
 |---|---|
 | `static` | invalid JSON, scripts and fork pins; broken links; undocumented layers; init functions that never run; layer files that do not load; the tests of `.forks` and `.upstream` |
 | `tests` | failing tests, and tests that exist but did not run; skipped ones are listed as notes |
-| `layers` | for all layers together and for each alone: packages that do not install or load, errors at startup and on `SPC f e R`, major modes that do not start, keys bound twice or to missing commands, compiler warnings that are always mistakes |
+| `layers` | for all layers together and for each alone: packages that do not install or load, errors at startup and on `SPC f e R`, major modes that do not start, keys bound twice or to missing commands, compiler warnings that are always mistakes. Layers which change with `lsp`, `dap`, `auto-completion` or `syntax-checking`, or have options in `profiles/together.eld`, are checked again with all of these |
 | `session` | keys that do nothing or raise an error in a real session, for each completion framework and editing style, in a terminal and in a graphical frame |
 
 ## Adding tests
@@ -47,6 +47,7 @@ Put `*-utest.el` or `*-ftest.el` under `tests/`; nothing else is needed.
 - Sessions are lists of keys and expectations in `session.py`.
 
 New layers need nothing: they are found and put into one of the parallel groups.
+Add options which are off by default to `profiles/together.eld`.
 
 ## Failures that are not the fault of a change
 
