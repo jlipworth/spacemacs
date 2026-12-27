@@ -536,17 +536,17 @@ It provides the following key bindings:
 | Key binding | Description                        |
 |-------------+------------------------------------|
 | ~SPC m u v~ | Open the main UV transient menu    |
-| ~SPC m u a~ | Add regular dependencies           |
+| ~SPC m u a~ | Open the menu to add dependencies  |
 | ~SPC m u d~ | Remove dependencies                |
 | ~SPC m u l~ | Lock project dependencies          |
 | ~SPC m u e~ | Edit pyproject.toml file           |
 | ~SPC m u b~ | Build the package                  |
-| ~SPC m u p~ | Publish the package                |
-| ~SPC m u n~ | Create a new Python project        |
 | ~SPC m u i~ | Initialize a new UV project        |
 | ~SPC m u r~ | Run commands in the UV environment |
 
-To enable UV support, add ~uv~ to your ~python-enable-tools~ list:
+UV support is enabled by default. The variable ~python-enable-tools~ lists the
+package managers to support, by default ~pip~, ~pipenv~, ~poetry~ and ~uv~. To
+use only some of them:
 
 #+BEGIN_SRC elisp
   (setq-default dotspacemacs-configuration-layers

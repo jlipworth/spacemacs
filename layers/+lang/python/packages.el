@@ -43,7 +43,11 @@
     pip-requirements
     (pipenv :toggle (memq 'pipenv python-enable-tools))
     (poetry :toggle (memq 'poetry python-enable-tools))
-    (pippel :toggle (memq 'pip python-enable-tools))
+    (pippel :toggle (memq 'pip python-enable-tools)
+            :location (recipe :fetcher github
+                              :repo "jlipworth/pippel"
+                              :commit "3da3b1ca0ce92ddf30f5dd6bd8969b96f510cb68"
+                              :files (:defaults "pippel.py")))
     (uv :toggle (memq 'uv python-enable-tools)
         :location (recipe :fetcher github :repo "borgstad/uv.el" :files ("*.el")))
     py-isort
@@ -302,6 +306,7 @@
 (defun python/init-uv ()
   (use-package uv
     :defer t
+    :commands uv-add ; has no autoload cookie
     :init
     (spacemacs/declare-prefix-for-mode 'python-mode
       "mu" "UV")
@@ -312,8 +317,6 @@
       "ul" 'uv-lock
       "ue" 'uv-edit-pyproject-toml
       "ub" 'uv-build
-      "up" 'uv-publish
-      "un" 'uv-new
       "ui" 'uv-init
       "ur" 'uv-run)))
 
