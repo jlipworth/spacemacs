@@ -48,19 +48,27 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
                (delete-process ,process))))
        (delete-directory root t))))
 
-(ert-deftest spacemacs-shell-pop-cd-deletes-a-half-typed-command ()
+(ert-deftest spacemacs-shell-pop-cd-executes-no-part-of-a-command ()
   (skip-unless (not (memq system-type '(windows-nt ms-dos))))
   (require 'shell-pop)
-  (shell-funcs-test--with-shell process
-    (let ((shell-pop-internal-mode "ansi-term")
-          (term-raw-map (make-sparse-keymap)))
-      (process-send-string process "touch half-typed ")
-      (require 'term)
-      (shell-pop--cd-to-cwd (concat root "b/"))
-      (process-send-string process "touch done\n")
-      (should (shell-funcs-test--wait
-               (lambda () (file-exists-p (concat root "b/done")))))
-      (should-not (directory-files (concat root "a") nil "^[^.]")))))
+  (require 'term)
+  ;; Without its comment sign or its open quote, the rest is executed.
+  (dolist (input (list (concat "# ; touch unexpected" (make-string 18 ?\C-b))
+                       "touch unexpected &&\necho \""))
+    (ert-info (input :prefix "Input: ")
+      (shell-funcs-test--with-shell process
+        (let ((shell-pop-internal-mode "ansi-term")
+              (term-raw-map (make-sparse-keymap)))
+          (process-send-string process input)
+          (sleep-for 0.3)
+          (shell-pop--cd-to-cwd (concat root "b/"))
+          (sleep-for 0.3)
+          (process-send-string process "\C-c")
+          (sleep-for 0.3)
+          (process-send-string process "touch done\n")
+          (should (shell-funcs-test--wait
+                   (lambda () (directory-files-recursively root "\\`done"))))
+          (should-not (directory-files-recursively root "\\`unexpected")))))))
 
 ;; `process-running-child-p' takes all of these for a shell at its prompt.
 (ert-deftest spacemacs-shell-pop-cd-interrupts-nothing ()
