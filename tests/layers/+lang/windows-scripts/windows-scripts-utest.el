@@ -45,6 +45,31 @@
                        binding))
         (should (commandp (cdr binding)))))))
 
+(ert-deftest windows-scripts-outline-folds-and-returns ()
+  (windows-scripts-test--with-file "a.bat" ":one\necho 1\n:two\necho 2\n"
+    (dotimes (_ 2)
+      (goto-char (point-min))
+      (should (eq (windows-scripts-test--leader "z") 'windows-scripts/bat-outline))
+      (windows-scripts/bat-outline)
+      (should (eq major-mode 'outline-mode))
+      (should-not (invisible-p (point-min)))
+      (should (invisible-p (save-excursion (search-forward "echo") (point))))
+      (should (eq (key-binding (kbd "SPC m z")) 'bat-mode))
+      (call-interactively (key-binding [return]))
+      (should (eq major-mode 'bat-mode))
+      (should-not (invisible-p (save-excursion (search-forward "echo") (point)))))
+    ;; Any other way out gives the key back too, with its own binding.
+    (dolist (own '(nil ignore))
+      (define-key evil-normal-state-local-map (kbd "SPC m z") own)
+      (windows-scripts/bat-outline)
+      (fundamental-mode)
+      (should (eq (lookup-key evil-normal-state-local-map (kbd "SPC m z")) own))
+      (should-not (invisible-p (save-excursion (goto-char (point-min))
+                                               (search-forward "echo")))))
+    ;; Other outline buffers keep their keys.
+    (should-not (lookup-key outline-mode-map [return]))
+    (should-not (lookup-key outline-mode-map [mouse-1]))))
+
 (ert-deftest windows-scripts-completed-label-is-separated-from-the-next-word ()
   (windows-scripts-test--with-file "a.bat" "call some.exe\n"
     (goto-char 6)
