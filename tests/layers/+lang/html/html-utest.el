@@ -243,9 +243,17 @@ semicolons and after comments to the end of the line."
 
 (ert-deftest html-css-fold-refuses-unclear-blocks ()
   (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"
-                  "a { b: \"#{\"a;b\"}\"; }\n"))
+                  "a { b: \"#{\"a;b\"}\"; }\n"
+                  "a { b: \"#{'}' + \"a;b\"}\"; }\n"
+                  "a { b: '#{\"}\" + 'a;b'}'; }\n"))
     (should-error (html-test--fold #'spacemacs/css-expand-statement text)
                   :type 'user-error)))
+
+(ert-deftest html-css-fold-accepts-other-quotes-in-interpolation ()
+  (dolist (value '("\"#{map.get($m, 'k')}\"" "'#{map.get($m, \"k\")}'"))
+    (should (equal (format "a {\n  b: %s;\n}\n" value)
+                   (html-test--fold #'spacemacs/css-expand-statement
+                                    (format "a { b: %s; }\n" value))))))
 
 (ert-deftest html-css-contract-one-block ()
   (let ((next "b {\n  left: 0;\n}\n"))
