@@ -2,7 +2,7 @@
 
 ;; Run in a fresh isolated batch Emacs: emacs -Q --batch -l ert -l FILE
 ;; -f ert-run-tests-batch-and-exit
-;; Flycheck is not needed.
+;; Flycheck and lsp-mode are not needed, a stub stands in for them.
 (require 'cl-lib)
 (require 'ert)
 
@@ -30,6 +30,38 @@
                           syntax-checking-test--root)
         nil t))
 
+(defvar flycheck-deferred-syntax-check)
+(defvar flycheck-annotate-current-line-style)
+(defvar lsp--buffer-deferred)
+(defvar lsp-diagnostics-provider)
+(defvar lsp-mode)
+(defvar lsp-ui-sideline-mode)
+(defvar lsp-ui-sideline-show-diagnostics)
+(defvar flycheck-mode-hook nil)
+(defvar lsp-ui-sideline-mode-hook nil)
+
+(defconst syntax-checking-test--flycheck
+  '(progn
+     (defvar syntax-checking-test-checks 0)
+     (defvar-local flycheck-deferred-syntax-check nil)
+     (defvar-local flycheck-mode nil)
+     (defvar flycheck-annotate-current-line-style 'below)
+     (defvar flycheck-error-list-mode-map (make-sparse-keymap))
+     (defun flycheck-redefine-standard-error-levels (&rest _))
+     (defun global-flycheck-annotate-mode (&rest _))
+     (define-minor-mode flycheck-annotate-mode "")
+     (defun flycheck-annotate--refresh ())
+     (defun flycheck-clean-deferred-check ()
+       (setq flycheck-deferred-syntax-check nil))
+     (defun flycheck-buffer-automatically (&rest _)
+       (setq syntax-checking-test-checks (1+ syntax-checking-test-checks)))
+     (defun flycheck-perform-deferred-syntax-check ()
+       (when flycheck-deferred-syntax-check
+         (flycheck-clean-deferred-check)
+         (flycheck-buffer-automatically)))
+     (provide 'flycheck))
+  "The parts of Flycheck that the layer uses.")
+
 (syntax-checking/init-flycheck)
 
 (defconst syntax-checking-test--undefined
@@ -41,5 +73,65 @@
 (ert-deftest syntax-checking-keys-work-before-flycheck-is-loaded ()
   (should syntax-checking-test--keys)
   (should-not syntax-checking-test--undefined))
+
+(defun syntax-checking-test--load-flycheck ()
+  (unless (featurep 'flycheck)
+    (eval syntax-checking-test--flycheck t)
+    (run-hook-with-args 'after-load-functions "flycheck.el")
+    (do-after-load-evaluation "flycheck.el")))
+
+(defmacro syntax-checking-test--with-lsp-buffer (&rest body)
+  "Run BODY in a buffer with a deferred check, in which LSP is to start.
+`timers' holds the timers that were started."
+  (declare (indent 0))
+  `(with-temp-buffer
+     (syntax-checking-test--load-flycheck)
+     (setq-local flycheck-deferred-syntax-check t
+                 flycheck-mode t
+                 lsp--buffer-deferred t)
+     (let ((syntax-checking-test-checks 0) timers)
+       (cl-letf (((symbol-function 'run-with-idle-timer)
+                  (lambda (_secs _repeat function &rest args)
+                    (push (cons function args) timers))))
+         ,@body))))
+(defvar syntax-checking-test-checks)
+
+(ert-deftest syntax-checking-first-check-waits-for-lsp ()
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    (should (= 0 syntax-checking-test-checks))
+    (should (= 1 (length timers)))
+    ;; LSP started: it reports the errors
+    (setq-local lsp-mode t)
+    (apply (car timers))
+    (should (= 0 syntax-checking-test-checks))
+    ;; later checks are not delayed
+    (setq flycheck-deferred-syntax-check t)
+    (flycheck-perform-deferred-syntax-check)
+    (should (= 1 syntax-checking-test-checks))))
+
+(ert-deftest syntax-checking-first-check-runs-without-a-server ()
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    (apply (car timers))
+    (should (= 1 syntax-checking-test-checks)))
+  ;; the buffer was killed in the meantime
+  (let (timer)
+    (syntax-checking-test--with-lsp-buffer
+      (flycheck-perform-deferred-syntax-check)
+      (setq timer (car timers)))
+    (apply timer)))
+
+(ert-deftest syntax-checking-first-check-is-immediate-unless-lsp-reports ()
+  (dolist (provider '(:none :flymake))
+    (syntax-checking-test--with-lsp-buffer
+      (setq-local lsp-diagnostics-provider provider)
+      (flycheck-perform-deferred-syntax-check)
+      (should (= 1 syntax-checking-test-checks))))
+  (syntax-checking-test--with-lsp-buffer
+    (setq-local lsp--buffer-deferred nil)
+    (flycheck-perform-deferred-syntax-check)
+    (should (= 1 syntax-checking-test-checks))
+    (should-not timers)))
 
 ;;; syntax-checking-utest.el ends here

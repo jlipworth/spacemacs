@@ -72,6 +72,8 @@
     :config
     (when syntax-checking-enable-tooltips
       (global-flycheck-annotate-mode))
+    (advice-add 'flycheck-perform-deferred-syntax-check
+                :before #'spacemacs//flycheck-let-lsp-start-first)
     ;; Custom fringe/margin indicator
     (pcase-let ((`(,bitmap . ,margin-str) syntax-checking-indication-symbol))
       (when (booleanp syntax-checking-use-original-bitmaps)
