@@ -103,7 +103,8 @@ SHELL is the SHELL function to use (i.e. when FUNC represents a terminal)."
          (,func ,shell)
        (shell-pop--set-shell-type
         'shell-pop-shell-type
-        (list ,name
+        ;; `shell-pop' only knows how to handle a comint shell as "shell".
+        (list ,(if (equal name "inferior-shell") "shell" name)
               ,(if (bound-and-true-p layouts-enable-local-variables)
                    `(concat "*" (spacemacs//current-layout-name) "-"
                             (if (file-remote-p default-directory)

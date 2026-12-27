@@ -92,3 +92,12 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
   (require 'esh-mode)
   (should (memq 'eshell-truncate-buffer
                 (default-value 'eshell-output-filter-functions))))
+
+(ert-deftest spacemacs-shell-pop-knows-the-inferior-shell ()
+  (require 'shell-pop)
+  (let (shell-pop-shell-type shell-pop-internal-mode shell-pop-internal-mode-buffer
+        shell-pop-internal-mode-func)
+    (cl-letf (((symbol-function 'shell-pop) #'ignore))
+      (spacemacs/shell-pop-inferior-shell nil)
+      (should (equal shell-pop-internal-mode "shell"))
+      (should (string-search "inferior-shell" shell-pop-internal-mode-buffer)))))
