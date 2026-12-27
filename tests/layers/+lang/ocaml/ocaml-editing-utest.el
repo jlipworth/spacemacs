@@ -141,6 +141,7 @@
 ;; compare the list with the extension there, despite its documentation.
 (ert-deftest ocaml-merlin-checks-on-save-except-in-lexers ()
   (dolist (case '(("lexer.mll" ("ml" "mli") nil) ("lexer.mll" t t) ("lexer.mll" nil nil)
+                  ("lexer.mll" ("ml" "mll") ("ml" "mll"))
                   ("demo.ml" ("ml" "mli") ("ml" "mli")) ("demo.mli" ("ml" "mli") ("ml" "mli"))))
     (with-temp-buffer
       (let ((ocaml-backend 'merlin)
