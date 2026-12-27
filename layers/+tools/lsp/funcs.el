@@ -25,6 +25,23 @@
   "Set jump handler for LSP with the given MODE."
   (add-to-list 'spacemacs-jump-handlers '(lsp-ui-peek-find-definitions :async t)))
 
+(defun spacemacs//lsp-require-client-packages ()
+  "Load `lsp-client-packages' without needless searches of the `load-path'.
+Override for `lsp--require-packages', which looks for more than 150 clients
+when the first server starts.  Most of them are in the directory of lsp-mode,
+and the optional ones that are not installed need no search at all."
+  (when (and lsp-auto-configure (not lsp--client-packages-required))
+    (let ((directory (file-name-directory (locate-library "lsp-mode")))
+          (defaults (eval (car (get 'lsp-client-packages 'standard-value)) t)))
+      (dolist (package lsp-client-packages)
+        (or (require package (expand-file-name (symbol-name package) directory) t)
+            (when (or (configuration-layer/package-used-p package)
+                      (package-installed-p package)
+                      ;; Added by the user, maybe not from a package.
+                      (not (memq package defaults)))
+              (require package nil t)))))
+    (setq lsp--client-packages-required t)))
+
 
 ;; Key bindings
 

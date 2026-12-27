@@ -53,6 +53,7 @@
           lsp-imenu-index-function #'lsp-imenu-create-categorized-index)
     ;; If you find something else should be ignored, you could also set them here
     :config
+    (advice-add 'lsp--require-packages :override #'spacemacs//lsp-require-client-packages)
     (if lsp-use-upstream-bindings
         (spacemacs/lsp-bind-upstream-keys)
       (spacemacs/lsp-bind-keys))
