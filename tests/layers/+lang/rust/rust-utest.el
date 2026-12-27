@@ -177,4 +177,23 @@
       (should (= 1 (cl-count 'rustic-clippy flycheck-checkers)))
       (should-not (memq 'rustic-flycheck-setup flycheck-mode-hook)))))
 
+(ert-deftest rust-no-backend-starts-no-client ()
+  "Rustic starts LSP only for the `lsp' backend, or if the user asks for it."
+  (rust-test--run-isolated
+   '(progn
+      (setq test-layers nil)
+      (test-load-layer)
+      (should-not rust-backend)
+      (should-not rustic-lsp-client)))
+  (rust-test--run-isolated
+   '(progn
+      (test-load-layer)
+      (should (eq rustic-lsp-client 'lsp-mode))))
+  (rust-test--run-isolated
+   '(progn
+      (setq test-layers nil)
+      (defvar rustic-lsp-client 'eglot)
+      (test-load-layer)
+      (should (eq rustic-lsp-client 'eglot)))))
+
 ;;; rust-utest.el ends here
