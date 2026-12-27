@@ -5,6 +5,14 @@
 (require 'json)
 (defvar ci-last-commands nil)
 (defvar ci-problems nil)
+(defvar ci-startup nil "Seconds, and the features loaded by then. What idle timers load later is no part of it.")
+;; Last of all: a timer could run while a startup hook waits for something.
+(add-hook 'window-setup-hook
+          (lambda () (setq ci-startup (cons (float-time (time-since before-init-time)) features))) 100)
+
+(defvar ci-unsaved "" "The text when `save-buffer' was called last.")
+(advice-add 'save-buffer :before
+            (lambda (&rest _) (setq ci-unsaved (buffer-substring-no-properties (point-min) (min (point-max) (+ (point-min) 3000))))))
 
 (defun ci-write-state (&rest _)
   (let* ((window (or (minibuffer-selected-window) (selected-window)))
@@ -27,9 +35,14 @@
                 :candidates (vconcat (mapcar #'substring-no-properties
                                              (take 50 (and (boundp 'company-candidates)
                                                            (buffer-local-value 'company-candidates (window-buffer window))))))
-                :errors (vconcat (mapcar (lambda (e) (or (flycheck-error-message e) ""))
+                :errors (vconcat (mapcar (lambda (e) (format "%s: %s" (flycheck-error-checker e) (flycheck-error-message e)))
                                          (and (boundp 'flycheck-current-errors)
                                               (buffer-local-value 'flycheck-current-errors (window-buffer window)))))
+                :modes (vconcat (mapcar #'symbol-name (append (buffer-local-value 'local-minor-modes (window-buffer window))
+                                                              global-minor-modes)))
+                :unsaved ci-unsaved
+                :startup (or (car ci-startup) :false)
+                :features (vconcat (mapcar #'symbol-name (cdr ci-startup)))
                 :messages (with-current-buffer "*Messages*"
                             (buffer-substring-no-properties (max (point-min) (- (point-max) 1500)) (point-max)))
                 :menu (if (bound-and-true-p hydra-curr-map) t :false)

@@ -13,7 +13,7 @@ everything is done by `.fork-ci/run`, which works the same on a laptop:
 ```
 
 Woodpecker runs more than `all`: each group of layers installed on its own, three
-versions of Emacs, `tests ocaml latex --tools`, `session default --gui` and
+versions of Emacs, `tests ocaml latex --tools`, `session default full --gui` and
 `session lsp`. `image-setup` lists the programs these need.
 
 It copies the checkout into a disposable HOME and refuses to start when the
@@ -35,6 +35,11 @@ have a runner of their own, and tests defined by macros still run together.
 | `tests` | failing tests, and tests that exist but did not run; skipped ones are listed as notes |
 | `layers` | for all layers together and for each alone: packages that do not install or load, errors at startup and on `SPC f e R`, major modes that do not start, keys bound twice or to missing commands, compiler warnings that are always mistakes. Layers which change with `lsp`, `dap`, `auto-completion` or `syntax-checking`, or have options in `profiles/together.eld`, are checked again with all of these |
 | `session` | keys that do nothing or raise an error in a real session, for each completion framework and editing style, in a terminal and in a graphical frame |
+| `session full` | with the layers and options in daily use together: heavy packages loaded at startup, and files whose mode, language server, Flycheck checker or format on save is not the expected one |
+
+`session full` needs no language servers or formatters: `stub.py` stands in for them.
+It notes how long the startup took, but never fails because of it. Change
+`profiles/full.eld` when the options in use change.
 
 ## Adding tests
 
