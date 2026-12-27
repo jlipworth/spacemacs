@@ -38,6 +38,13 @@
   (when (eq sql-backend 'lsp)
     (lsp-deferred)))
 
+(defun spacemacs//sql-indent-setup-syntax-cache ()
+  "Cache the syntax state more densely than by default.
+To indent a line, sql-indent asks for the syntax state of every earlier
+statement, from the last one to the first.  Each of these requests parses up to
+`syntax-ppss-max-span' characters."
+  (setq-local syntax-ppss-max-span 2000))
+
 (defun spacemacs//sql-product-completion-table ()
   "Return an alist of (PRODUCT-PRETTY-NAME . PRODUCT-SYMBOL)."
   (mapcar
@@ -99,8 +106,11 @@
 (defun spacemacs/sql-send-line-and-next-and-focus ()
   "Send the current line to SQLi and switch to SQLi in `insert state'."
   (interactive)
-  (let ((sql-pop-to-buffer-after-send-region t))
-    (sql-send-line-and-next)))
+  ;; Switch only afterwards: `sql-send-line-and-next' moves point in whatever
+  ;; buffer is current once the line is sent.
+  (spacemacs/sql-send-line-and-next)
+  (pop-to-buffer sql-buffer)
+  (evil-insert-state))
 
 (defun spacemacs/sql-send-string ()
   "Send a string to SQLi and stays in the same region."

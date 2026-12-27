@@ -61,6 +61,10 @@ Add `dap-cpptools' for the official Microsoft C/C++ Extension for VSCode.
 Add `dap-lldb' for the official LLDB project adapter.
 Add `dap-gdb-lldb' for the WebFreak Native Debug extension.")
 
+;; The default of `dap-lldb' is `buffer-file-name', i.e. the source file.
+(defvar dap-lldb-debugged-program-function #'spacemacs/c-c++-read-debugged-program
+  "Function that returns the program to debug with `dap-lldb'.")
+
 
 ;; rtags
 

@@ -66,13 +66,25 @@ Some functionality, like linting, rely on external binaries:
 #+END_SRC
 - *LSP supporting (sqls)*:
   - Install [[https://golang.org/dl/][Go]] lang and [[https://github.com/lighttiger2505/sqls][sqls]], then setting the variable =sql-backend= to ='lsp=.
-  - One of way to connect DB is setting variable =sql-lsp-sqls-workspace-config-path= to ='workspace= or ='root= and put json file at these directory.
+  - Without a database connection sqls completes only keywords. There are two ways
+    to connect. Use only one of them: a connection in the first file wins, and
+    the project files are then ignored.
+    - The same database everywhere: =~/.config/sqls/config.yml=, see the
+      documentation of sqls.
+    - A database per project: =.sqls/config.json= as below. With
+      =sql-lsp-sqls-workspace-config-path= set to ='root= it belongs into the root
+      directory of the project. With ='workspace= (default) it is searched only in
+      the directory of the SQL file that starts the server.
+  - All projects share one server, which reads the file once, when it starts. So
+    a second project uses the database of the first, until you restart the server
+    there with ~SPC m b r~.
+  - The file can contain passwords: don't commit it.
 
 #+BEGIN_SRC emacs-lisp
   (setq-default dotspacemacs-configuration-layers '(
     (sql :variables
          sql-backend 'lsp
-         sql-lsp-sqls-workspace-config-path 'workspace)))
+         sql-lsp-sqls-workspace-config-path 'root)))
 #+END_SRC
 
 #+BEGIN_SRC json
@@ -142,9 +154,9 @@ auto-indent by setting the variable =sql-auto-indent= to =nil=.
 
 | Key binding | Description                                          |
 |-------------+------------------------------------------------------|
-| ~SPC m b b~ | show the SQLi buffer name                            |
+| ~SPC m b b~ | show the SQLi buffer                                 |
 | ~SPC m b c~ | connect to a SQLi buffer from your saved buffer list |
-| ~SPC m b s~ | set the SQLi buffer                                  |
+| ~SPC m b s~ | set the SQLi buffer (~SPC m b i~ with =lsp=)         |
 | ~SPC m l a~ | List all objects                                     |
 | ~SPC m l t~ | list all objects in a table                          |
 
@@ -166,15 +178,15 @@ auto-indent by setting the variable =sql-auto-indent= to =nil=.
 
 ** SQLi buffer
 
-| Key binding | Description                                                  |
-|-------------+--------------------------------------------------------------|
-| ~SPC m b r~ | rename buffer (follow up in the SQL buffer with ~SPC m b s~) |
-| ~SPC m b S~ | save the current connection                                  |
+| Key binding | Description                                                |
+|-------------+------------------------------------------------------------|
+| ~SPC m b r~ | rename buffer (then set the SQLi buffer in the SQL buffer) |
+| ~SPC m b S~ | save the current connection                                |
 
 ** Code Formatting
 
 | Key binding | Description                                                  |
 |-------------+--------------------------------------------------------------|
-| ~SPC m = c~ | capitalize SQL keywords in region (if capitalize is enabled) |
+| ~SPC m c~   | capitalize SQL keywords in region (if capitalize is enabled) |
 | ~SPC m = =~ | ~sqlfmt~ whole buffer                                        |
-| ~SPC m = r~ | ~sqlfmt~ active region                                       |
+| ~SPC m = r~ | ~sqlfmt~ active region (with =lsp=: format with the server)  |

@@ -860,3 +860,46 @@
       ;; 5. `nosetests-again' is autoloaded by `python/init-nose'.
       (python/init-nose)
       (should (autoloadp (symbol-function 'nosetests-again))))))
+
+(ert-deftest python-execute-file-runs-and-reports-the-exit-status ()
+  (python-test--run-isolated
+   `(progn
+      (require 'python)
+      (let* ((file (expand-file-name "script" user-emacs-directory))
+             (python-shell-interpreter "sh")
+             (compilation-ask-about-save nil)
+             finished)
+        (write-region "echo output; exit 3\n" nil file)
+        (with-temp-buffer
+          (setq buffer-file-name file
+                default-directory user-emacs-directory)
+          (set-buffer-modified-p nil)
+          (add-hook 'compilation-finish-functions
+                    (lambda (_buffer message) (setq finished message)))
+          (let ((buf (spacemacs/python-execute-file nil))
+                (end (+ (float-time) 10)))
+            (should (eq (buffer-local-value 'major-mode buf) 'inferior-python-mode))
+            (while (and (get-buffer-process buf) (< (float-time) end))
+              (accept-process-output nil 0.05))
+            (should (string-search "code 3" finished))
+            (with-current-buffer buf
+              (should (string-match-p "^output$" (buffer-string))))
+            (setq buffer-file-name nil)))))))
+
+(ert-deftest python-pytest-needs-the-grammar-for-tree-sitter ()
+  (dolist (case '((t t t) (t nil nil) (nil t nil)))
+    (python-test--run-isolated
+     `(let ((native-comp-enable-subr-trampolines nil))
+        (push temporary-file-directory load-path)
+        (with-temp-file (expand-file-name "python-pytest.el" temporary-file-directory)
+          (insert "(defvar python-pytest-use-treesit t)
+(defun python-pytest--get-buffer ())
+(defun python-pytest--project-root ())
+(provide 'python-pytest)"))
+        (cl-letf (((symbol-function 'treesit-available-p) (lambda () t))
+                  ((symbol-function 'treesit-language-available-p)
+                   (lambda (language) (and (eq language 'python) ,(nth 1 case)))))
+          (setq python-pytest-use-treesit ,(nth 0 case))
+          (python/init-python-pytest)
+          (require 'python-pytest)
+          (should (eq python-pytest-use-treesit ,(nth 2 case))))))))

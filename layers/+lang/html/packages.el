@@ -38,7 +38,6 @@
         prettier-js
         pug-mode
         sass-mode
-        scss-mode
         slim-mode
         smartparens
         tagedit
@@ -87,13 +86,13 @@
       (add-hook 'css-mode-hook
                 #'spacemacs//setup-lsp-for-web-mode-buffers t))
 
-    (spacemacs/declare-prefix-for-mode 'css-mode "m=" "format")
-    (spacemacs/declare-prefix-for-mode 'css-mode "mg" "goto")
-    (spacemacs/declare-prefix-for-mode 'css-mode "mz" "foldz")
-
-    (spacemacs/set-leader-keys-for-major-mode 'css-mode
-      "zc" 'spacemacs/css-contract-statement
-      "zo" 'spacemacs/css-expand-statement)))
+    (dolist (mode '(css-mode less-css-mode scss-mode))
+      (spacemacs/declare-prefix-for-mode mode "m=" "format")
+      (spacemacs/declare-prefix-for-mode mode "mg" "goto")
+      (spacemacs/declare-prefix-for-mode mode "mz" "fold")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "zc" 'spacemacs/css-contract-statement
+        "zo" 'spacemacs/css-expand-statement))))
 
 (defun html/init-emmet-mode ()
   (use-package emmet-mode
@@ -114,7 +113,7 @@
 
 (defun html/post-init-flycheck ()
   (dolist (mode '(haml-mode
-                  less-mode
+                  less-css-mode
                   pug-mode
                   sass-mode
                   scss-mode
@@ -132,21 +131,27 @@
     :init (cl-loop for (mode . mode-hook) in '((css-mode . css-mode-hook)
                                                (scss-mode . scss-mode-hook))
                    do (add-hook mode-hook 'counsel-css-imenu-setup)
-                   (spacemacs/set-leader-keys-for-major-mode mode "gh" 'counsel-css))))
+                   (spacemacs/set-leader-keys-for-major-mode mode "gh" 'counsel-css)
+                   ;; lsp uses "gh" as a prefix
+                   (when (or css-enable-lsp scss-enable-lsp)
+                     (spacemacs/set-leader-keys-for-major-mode mode "gR" 'counsel-css)))))
 
 (defun html/init-helm-css-scss ()
   (use-package helm-css-scss
     :defer t
     :init
     (dolist (mode '(css-mode scss-mode))
-      (spacemacs/set-leader-keys-for-major-mode mode "gh" 'helm-css-scss))))
+      (spacemacs/set-leader-keys-for-major-mode mode "gh" 'helm-css-scss)
+      ;; lsp uses "gh" as a prefix
+      (when (or css-enable-lsp scss-enable-lsp)
+        (spacemacs/set-leader-keys-for-major-mode mode "gR" 'helm-css-scss)))))
 
 (defun html/init-impatient-mode ()
   (use-package impatient-mode
     :defer t
     :init
     (dolist (mode '(web-mode css-mode))
-      (spacemacs/set-leader-keys-for-major-mode 'web-mode "I" 'spacemacs/impatient-mode))))
+      (spacemacs/set-leader-keys-for-major-mode mode "I" 'spacemacs/impatient-mode))))
 
 (defun html/init-less-css-mode ()
   (use-package less-css-mode
@@ -171,18 +176,6 @@
   (use-package sass-mode
     :defer t
     :mode ("\\.sass\\'" . sass-mode)))
-
-(defun html/init-scss-mode ()
-  (use-package scss-mode
-    :defer t
-    :init
-    (when scss-enable-lsp
-      (add-hook 'scss-mode-hook #'spacemacs//setup-lsp-for-web-mode-buffers t))
-    :config
-    ;; Workaround for old scss-mode from melpa, can be removed when we switch to the build in version in emacs 30 and later
-    (with-eval-after-load 'flymake
-      (require 'flymake-proc nil t))
-    :mode ("\\.scss\\'" . scss-mode)))
 
 (defun html/init-slim-mode ()
   (use-package slim-mode
@@ -230,6 +223,11 @@
       "rr" 'web-mode-element-rename
       "rw" 'web-mode-element-wrap
       "z" 'web-mode-fold-or-unfold)
+    ;; lsp hides "gb" and "gs"
+    (when html-enable-lsp
+      (spacemacs/set-leader-keys-for-major-mode 'web-mode
+        "gB" 'web-mode-element-beginning
+        "gn" 'web-mode-element-sibling-next))
     ;; TODO element close would be nice but broken with evil.
     :mode
     (("\\.phtml\\'"      . web-mode)
@@ -251,8 +249,8 @@
 
 (defun html/post-init-yasnippet ()
   (spacemacs/add-to-hooks 'spacemacs/load-yasnippet '(css-mode-hook
-                                                      jade-mode
-                                                      slim-mode)))
+                                                      pug-mode-hook
+                                                      slim-mode-hook)))
 (defun html/pre-init-web-beautify ()
   (when (eq web-fmt-tool 'web-beautify)
     (add-to-list 'spacemacs--web-beautify-modes (cons 'css-mode 'web-beautify-css))

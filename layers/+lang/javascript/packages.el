@@ -52,6 +52,10 @@
   (add-hook 'js2-mode-local-vars-hook #'spacemacs//javascript-setup-company))
 
 (defun javascript/pre-init-dap-mode ()
+  ;; The adapters load with `dap-mode', but are installed before its first use.
+  (autoload 'dap-js-setup "dap-js" nil t)
+  (autoload 'dap-firefox-setup "dap-firefox" nil t)
+  (autoload 'dap-chrome-setup "dap-chrome" nil t)
   (when (eq javascript-backend 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'js2-mode))
   (add-hook 'js2-mode-local-vars-hook #'spacemacs//javascript-setup-dap))
@@ -97,8 +101,7 @@
 (defun javascript/init-js-doc ()
   (use-package js-doc
     :defer t
-    :init (spacemacs/js-doc-set-key-bindings 'js2-mode)
-    (add-hook 'js2-mode-hook 'spacemacs/js-doc-require)))
+    :init (spacemacs/js-doc-set-key-bindings 'js2-mode)))
 
 (defun javascript/init-js2-mode ()
   (use-package js2-mode
@@ -132,8 +135,37 @@
 (defun javascript/init-js2-refactor ()
   (use-package js2-refactor
     :defer t
+    :commands (js2r-add-to-globals-annotation
+               js2r-arguments-to-object
+               js2r-contract-array
+               js2r-contract-function
+               js2r-contract-object
+               js2r-expand-array
+               js2r-expand-function
+               js2r-expand-object
+               js2r-extract-function
+               js2r-extract-method
+               js2r-extract-var
+               js2r-forward-barf
+               js2r-forward-slurp
+               js2r-inject-global-in-iife
+               js2r-inline-var
+               js2r-introduce-parameter
+               js2r-kill
+               js2r-localize-parameter
+               js2r-log-this
+               js2r-move-line-down
+               js2r-move-line-up
+               js2r-rename-var
+               js2r-split-string
+               js2r-split-var-declaration
+               js2r-ternary-to-if
+               js2r-toggle-function-expression-and-declaration
+               js2r-unwrap
+               js2r-var-to-this
+               js2r-wrap-buffer-in-iife
+               js2r-wrap-in-for-loop)
     :init
-    (add-hook 'js2-mode-hook 'spacemacs/js2-refactor-require)
     ;; prefixes
     (spacemacs/declare-prefix-for-mode 'js2-mode "mr3" "ternary")
     (spacemacs/declare-prefix-for-mode 'js2-mode "mra" "add/args")

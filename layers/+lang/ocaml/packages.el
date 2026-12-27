@@ -169,7 +169,7 @@
     :defer t
     :init
     (spacemacs/set-leader-keys-for-minor-mode 'merlin-mode
-      "re" 'merlin-iedit-occurrences)))
+      "re" 'spacemacs/ocaml-iedit-occurrences)))
 
 (defun ocaml/post-init-imenu ()
   (add-hook 'merlin-mode-hook #'merlin-use-merlin-imenu))

@@ -302,3 +302,41 @@
       (spacemacs/ess-bind-keys-for-julia)
       (should-not (member '(ess-julia-mode "mD" "devtools") prefixes))
       (should-not (member '(ess-julia-mode "md" "debug") prefixes)))))
+
+(ert-deftest ess-help-key-does-not-depend-on-the-default-backend ()
+  "A project can select the `ess' backend while the default is `lsp'."
+  (ess-test--run-isolated
+   `(let ((bindings nil))
+      (defmacro spacemacs|define-jump-handlers (&rest _) nil)
+      (defun configuration-layer/layer-used-p (_layer) t)
+      (defun evil-set-initial-state (_mode _state) nil)
+      (defun spacemacs/register-repl (_feature _fn &optional _tag) nil)
+      (defun spacemacs/declare-prefix-for-mode (_mode _prefix _name) nil)
+      (defun spacemacs/set-leader-keys-for-major-mode (mode &rest kvs)
+        (push (cons mode kvs) bindings))
+      (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
+      (should (eq ess-r-backend 'lsp))
+      (ess/init-ess)
+      (require 'ess-r-mode)
+      (should (member '(ess-r-mode "hh" ess-display-help-on-object) bindings)))))
+
+(ert-deftest ess-loads-before-org-starts-an-r-session ()
+  (ess-test--run-isolated
+   `(progn
+      (defmacro spacemacs|define-jump-handlers (&rest _) nil)
+      (defmacro spacemacs|use-package-add-hook (&rest _) nil)
+      (defun configuration-layer/layer-used-p (_layer) nil)
+      (load ,(expand-file-name "config.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" ess-test--layer-dir) nil t)
+      (load ,(expand-file-name "packages.el" ess-test--layer-dir) nil t)
+      (ess/pre-init-org)
+      (require 'ob-R)
+      (should-not (featurep 'ess-custom))
+      (org-babel-R-initiate-session "none" nil)
+      (should-not (featurep 'ess-custom))
+      ;; Starting R itself is not needed: loading ESS is what failed.
+      (with-eval-after-load 'ess-r-mode
+        (fset 'run-ess-r (lambda (&rest _) (throw 'started t))))
+      (should (catch 'started (org-babel-R-initiate-session "*R*" nil))))))

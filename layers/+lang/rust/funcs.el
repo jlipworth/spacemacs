@@ -42,25 +42,39 @@
   (if (configuration-layer/layer-used-p 'lsp)
       (progn
         (lsp-deferred)
-        (spacemacs/declare-prefix-for-mode 'rustic-mode "ms" "switch")
         (spacemacs/set-leader-keys-for-major-mode 'rustic-mode
           (if lsp-use-upstream-bindings "wR" "bR") 'spacemacs/lsp-rust-analyzer-reload-workspace))
     (spacemacs//lsp-layer-not-installed-message)))
 
 (defun spacemacs//rust-setup-lsp-dap ()
-  "Setup DAP integration."
-  (require 'dap-cpptools)
-  (require 'dap-lldb)
-  (require 'dap-gdb-lldb)
-  (dap-register-debug-template "Rust::GDB Run Configuration"
-                               (list :type "gdb"
-                                     :request "launch"
-                                     :name "GDB::Run"
-                                     :gdbpath "rust-gdb"
-                                     :target nil
-                                     :dap-compilation "cargo build"
-                                     :dap-compilation-dir "${workspaceFolder}"
-                                     :cwd "${workspaceFolder}")))
+  "Setup DAP integration.
+The adapters load `dap-mode', so leave them until the first debug command."
+  (with-eval-after-load 'dap-mode
+    (require 'dap-cpptools)
+    (require 'dap-lldb)
+    (require 'dap-gdb-lldb)
+    (dap-register-debug-template "Rust::GDB Run Configuration"
+                                 (list :type "gdb"
+                                       :request "launch"
+                                       :name "GDB::Run"
+                                       :gdbpath "rust-gdb"
+                                       :target nil
+                                       :dap-compilation "cargo build"
+                                       :dap-compilation-dir "${workspaceFolder}"
+                                       :cwd "${workspaceFolder}"))
+    (dap-register-debug-template "Rust::LLDB Run Configuration"
+                                 (list :type "lldb-vscode"
+                                       :request "launch"
+                                       :name "LLDB::Run"
+                                       :program "${workspaceFolder}/target/debug/${workspaceFolderBasename}"
+                                       :dap-compilation "cargo build"
+                                       :dap-compilation-dir "${workspaceFolder}"
+                                       :cwd "${workspaceFolder}"))))
+
+(defun spacemacs//rust-load-dap (&rest _)
+  "Load `dap-mode' and the adapters.
+`lsp-rust-analyzer-debug' and the Debug lens refuse to run without them."
+  (require 'dap-mode))
 
 (defun spacemacs/lsp-rust-analyzer-reload-workspace ()
   "Reload workspaces to pick up changes in Cargo.toml."
@@ -68,6 +82,36 @@
   (when (member 'rust-analyzer (spacemacs//lsp-client-server-id))
     (lsp-rust-analyzer-reload-workspace)
     (message "Reloaded workspace")))
+
+
+;; rustfmt
+
+(defun spacemacs//rust-format-beside-cargo (function)
+  "Call FUNCTION, but don't ask to kill a running cargo process.
+Advice for `rustic-before-save-hook'.  Only if Emacs waits for rustfmt:
+otherwise the result would replace what is typed meanwhile."
+  (if (or (not (eq rustic-format-on-save-method 'rustic-format-file))
+          (file-remote-p (or buffer-file-name default-directory))
+          (eq rustic-cargo-clippy-trigger-fix 'on-save)
+          (process-live-p (get-process rustic-format-process-name)))
+      (funcall function)
+    (cl-letf (((symbol-function 'rustic-compilation-process-live) #'ignore))
+      (funcall function))))
+
+(defun spacemacs//rust-format-stop-on-quit (function)
+  "Call FUNCTION, and stop the rustfmt process it started if the user quits.
+Advice for `rustic-before-save-hook'.  Otherwise the result would replace what
+is typed after quitting."
+  (let ((old (get-process rustic-format-process-name))
+        done)
+    (unwind-protect
+        (prog1 (funcall function)
+          (setq done t))
+      (unless done
+        (when-let* ((new (get-process rustic-format-process-name)))
+          (unless (eq new old)
+            (set-process-sentinel new #'ignore)
+            (delete-process new)))))))
 
 
 ;; Misc

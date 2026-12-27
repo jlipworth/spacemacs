@@ -88,9 +88,9 @@
     (with-eval-after-load 'ess-r-mode
       (spacemacs/ess-bind-keys-for-r)
       (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
-      (unless (eq ess-r-backend 'lsp)
-        (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
-          "hh" #'ess-display-help-on-object)))
+      ;; `lsp-mode' shadows this key in the buffers where it is active.
+      (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
+        "hh" #'ess-display-help-on-object))
     (with-eval-after-load 'ess-inf
       (spacemacs/ess-bind-keys-for-inferior))))
 
@@ -116,4 +116,7 @@
 
 (defun ess/pre-init-org ()
   (spacemacs|use-package-add-hook org
-    :post-config (add-to-list 'org-babel-load-languages '(R . t))))
+    :post-config (add-to-list 'org-babel-load-languages '(R . t)))
+  (with-eval-after-load 'ob-R
+    (advice-add 'org-babel-R-initiate-session
+                :before #'spacemacs//ess-load-for-babel-session)))

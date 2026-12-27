@@ -274,17 +274,35 @@
 (defun emacs-lisp/init-overseer ()
   (use-package overseer
     :defer t
-    :init (spacemacs/set-leader-keys-for-major-mode 'emacs-lisp-mode
-            "ta" 'overseer-test
-            "tt" 'overseer-test-run-test
-            "tb" 'overseer-test-this-buffer
-            "tf" 'overseer-test-file
-            "tg" 'overseer-test-tags
-            "tp" 'overseer-test-prompt
-            "tA" 'overseer-test-debug
-            "tq" 'overseer-test-quiet
-            "tv" 'overseer-test-verbose
-            "th" 'overseer-help)))
+    :commands (overseer-help
+               overseer-test
+               overseer-test-debug
+               overseer-test-file
+               overseer-test-prompt
+               overseer-test-quiet
+               overseer-test-run-test
+               overseer-test-tags
+               overseer-test-this-buffer
+               overseer-test-verbose)
+    :init
+    ;; The autoloads of Overseer add a function to this hook that loads the
+    ;; package in every Emacs Lisp buffer to look for test files.
+    (remove-hook 'emacs-lisp-mode-hook 'overseer-enable-mode)
+    (add-hook 'emacs-lisp-mode-hook #'spacemacs//overseer-enable-mode-maybe)
+    (spacemacs/set-leader-keys-for-major-mode 'emacs-lisp-mode
+      "ta" 'overseer-test
+      "tt" 'overseer-test-run-test
+      "tb" 'overseer-test-this-buffer
+      "tf" 'overseer-test-file
+      "tg" 'overseer-test-tags
+      "tp" 'overseer-test-prompt
+      "tA" 'overseer-test-debug
+      "tq" 'overseer-test-quiet
+      "tv" 'overseer-test-verbose
+      "th" 'overseer-help)
+    :config
+    ;; Loading Overseer adds its function again.
+    (remove-hook 'emacs-lisp-mode-hook 'overseer-enable-mode)))
 
 (defun emacs-lisp/post-init-evil ()
   (add-hook 'emacs-lisp-mode-hook #'spacemacs//define-elisp-comment-text-object))
@@ -310,15 +328,13 @@
   (use-package flycheck-package
     :defer t
     :init
-    (spacemacs|add-transient-hook emacs-lisp-mode-hook
-      emacs-lisp//flycheck-package-setup)))
+    (add-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-package-setup)))
 
 (defun emacs-lisp/init-flycheck-elsa ()
   (use-package flycheck-elsa
     :defer t
     :init
-    (spacemacs|add-transient-hook emacs-lisp-mode-hook
-      emacs-lisp//flycheck-elsa-setup)))
+    (add-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-elsa-setup)))
 
 (defun emacs-lisp/post-init-ggtags ()
   (add-hook 'emacs-lisp-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))

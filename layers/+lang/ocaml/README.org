@@ -145,6 +145,8 @@ Press ~SPC m T i~ to toggle hint display. For other hints, add
 With the =syntax-checking= layer enabled, [[https://github.com/flycheck/flycheck-ocaml][flycheck-ocaml]] reports Merlin
 diagnostics in files it supports. Other files, including standalone
 sources outside a Dune project, keep Merlin's own error reporting.
+Lexers (=.mll=) are not checked, because Merlin reads them as plain OCaml.
+Build the project with ~SPC m c b~ to see their errors.
 To use Merlin directly throughout, exclude =flycheck-ocaml=.
 
 #+BEGIN_SRC emacs-lisp
@@ -253,6 +255,9 @@ Press ~SPC m T i~ for a snapshot of inferred types. The hints disappear
 on the next edit. These commands
 use =refactoring-extract-region= and =inlay-hints= in recent Merlin
 versions. Run =ocamlmerlin single -commands-help= to check availability.
+
+Press ~SPC m r e~ to edit all occurrences of an identifier in the buffer
+together and ~Esc~ to finish.
 
 | Key binding | Description                                         |
 |-------------+-----------------------------------------------------|

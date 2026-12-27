@@ -65,18 +65,9 @@ To choose a formatter, set the layer variable =web-fmt-tool=:
   (html :variables web-fmt-tool 'web-beautify)
 #+END_SRC
 
-Formatter can be chosen on a per project basis using directory local variables
-(files named =.dir-locals.el= at the root of a project), an example to use the
-=prettier= formatter:
-
-#+BEGIN_SRC elisp
-  ;;; Directory Local Variables
-  ;;; For more information see (info "(emacs) Directory Variables")
-
-  ((html-mode (web-fmt-tool . prettier)))
-#+END_SRC
-
-*Note:* you can easily add a directory local variable with ~SPC f v d~.
+The formatter is bound to ~SPC m = =~ when Emacs starts, so it cannot be changed
+with directory local variables. =web-beautify= is only bound in HTML and CSS
+buffers, =prettier= also in SCSS and Less buffers.
 
 ** Activate leex support
 To activate support for ~.leex~ files set below config variable to a
@@ -88,17 +79,13 @@ non-nil value.
 
 * Backends
 ** Language Server Protocol
-For css files, you have to install =vscode-css-languageserver-bin=
+The servers for HTML and for CSS, SCSS and Less are in the same package:
 
 #+BEGIN_SRC sh
-  npm i -g vscode-css-languageserver-bin
+  npm install -g vscode-langservers-extracted
 #+END_SRC
 
-For html files, you will need to install =vscode-html-languageserver-bin=
-
-#+BEGIN_SRC sh
-  npm install -g vscode-html-languageserver-bin
-#+END_SRC
+LSP only starts in web-mode buffers of files with the extension =.html=.
 
 Don't forget to set the corresponding layer variables mentioned above to =t=
 
@@ -114,12 +101,21 @@ in the browser. For other buffers, a list of available views can be found on
 For more information visit the [[https://github.com/skeeto/impatient-mode/blob/master/README.md][help page on GitHub.]]
 
 * Key bindings
+With LSP, its own bindings replace some keys of this layer. Use these instead:
+
+| Without LSP | With LSP    | Description                            |
+|-------------+-------------+----------------------------------------|
+| ~SPC m g b~ | ~SPC m g B~ | go to the beginning of current element |
+| ~SPC m g s~ | ~SPC m g n~ | go to next sibling                     |
+| ~SPC m g h~ | ~SPC m g R~ | quickly navigate CSS rules             |
+
+~SPC m r r~ then renames with LSP, which also changes both tags of an element.
+
 ** Web mode
 
 | Key binding | Description                                               |
 |-------------+-----------------------------------------------------------|
-| ~SPC m g p~ | quickly navigate CSS rules using =helm=                   |
-| ~SPC m e h~ | highlight DOM errors                                      |
+| ~SPC m E l~ | show DOM errors                                           |
 | ~SPC m I~   | open live view in browser                                 |
 | ~SPC m g b~ | go to the beginning of current element                    |
 | ~SPC m g c~ | go to the first child element                             |
@@ -128,6 +124,7 @@ For more information visit the [[https://github.com/skeeto/impatient-mode/blob/m
 | ~SPC m h p~ | show xpath of the current element                         |
 | ~SPC m r c~ | clone the current element                                 |
 | ~SPC m r d~ | delete the current element (does not delete the children) |
+| ~SPC m r k~ | delete the current element and its children               |
 | ~SPC m r r~ | rename current element                                    |
 | ~SPC m r w~ | wrap current element                                      |
 | ~SPC m z~   | fold/unfold current element                               |
@@ -158,5 +155,6 @@ A transient-state is also defined, start it with ~SPC m .~ or ~, .~
 | Key binding | Description                      |
 |-------------+----------------------------------|
 | ~SPC m g h~ | quickly navigate CSS rules       |
+| ~SPC m I~   | open live view in browser (CSS)  |
 | ~SPC m z c~ | fold css statement to one line   |
-| ~SPC m z o~ | unfold css statement to one line |
+| ~SPC m z o~ | unfold css statement             |

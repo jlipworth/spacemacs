@@ -59,12 +59,6 @@
     ('rtags (spacemacs//c-c++-setup-rtags-flycheck))
     ('ycmd (spacemacs//c-c++-setup-ycmd-flycheck))))
 
-(defun spacemacs//c-c++-setup-format ()
-  "Conditionally setup format based on backend."
-  (pcase c-c++-backend
-    ('lsp-clangd (spacemacs//c-c++-setup-clang-format))
-    ('lsp-ccls (spacemacs//c-c++-setup-clang-format))))
-
 (defun spacemacs//c-c++-setup-semantic ()
   "Conditionally setup semantic based on backend."
   (pcase c-c++-backend
@@ -78,10 +72,10 @@
 
 (defun spacemacs//c-c++-setup-lsp-clangd ()
   "Setup LSP clangd."
-  ;; extensions
-  (spacemacs/lsp-define-extensions
-   "c-c++" "lsp-clangd"
-   'clangd-other-file "textDocument/switchSourceHeader" 'buffer-file-name)
+  ;; key bindings
+  (dolist (mode c-c++-modes)
+    (spacemacs/set-leader-keys-for-major-mode mode
+      "go" 'lsp-clangd-find-other-file))
   (setq-local lsp-disabled-clients '(ccls))
   (lsp-deferred))
 
@@ -170,8 +164,17 @@
   (lsp-deferred))
 
 (defun spacemacs//c-c++-setup-lsp-dap ()
-  "Setup DAP integration."
-  (mapc #'require c-c++-dap-adapters))
+  "Setup DAP integration.
+The adapters load `dap-mode', so leave them until the first debug command."
+  (eval-after-load 'dap-mode `(mapc #'require ',c-c++-dap-adapters)))
+
+(defun spacemacs/c-c++-read-debugged-program ()
+  "Read the file name of the program to debug, starting at the project root."
+  (interactive)
+  (expand-file-name
+   (read-file-name "Program to debug: "
+                   (or (projectile-project-root) default-directory)
+                   nil t)))
 
 
 ;; eglot

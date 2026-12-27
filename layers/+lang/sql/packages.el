@@ -24,6 +24,7 @@
 (setq sql-packages
       '(
         company
+        flycheck
         org
         sql
         (sql-indent :location elpa :toggle sql-auto-indent)
@@ -54,7 +55,8 @@
       ;; sqli buffer
       "bb" 'sql-show-sqli-buffer
       "bc" 'sql-connect
-      "bs" 'sql-set-sqli-buffer
+      ;; lsp-mode binds "bs" to `lsp-workspace-shutdown'
+      (if (eq sql-backend 'lsp) "bi" "bs") 'sql-set-sqli-buffer
 
       ;; dialects
       "hk" 'spacemacs/sql-highlight
@@ -98,7 +100,9 @@
 (defun sql/init-sql-indent ()
   (use-package sql-indent
     :defer t
-    :init (add-hook 'sql-mode-hook 'sqlind-minor-mode)
+    :init
+    (add-hook 'sql-mode-hook 'sqlind-minor-mode)
+    (add-hook 'sqlind-minor-mode-hook 'spacemacs//sql-indent-setup-syntax-cache)
     :config (spacemacs|hide-lighter sqlind-minor-mode)))
 
 (defun sql/init-sqlfmt ()
@@ -126,6 +130,9 @@
 
 (defun sql/post-init-company ()
   (spacemacs//sql-setup-company))
+
+(defun sql/post-init-flycheck ()
+  (spacemacs/enable-flycheck 'sql-mode))
 
 (defun sql/pre-init-org ()
   (spacemacs|use-package-add-hook org

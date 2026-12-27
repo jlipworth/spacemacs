@@ -38,29 +38,103 @@
     (when (string-match-p "\\.html\\'" (buffer-name))
       (imp-visit-buffer))))
 
+;; The "{" of #{...} and @{...} does not open a block.
+(defun spacemacs//css-block-open-p (pos)
+  "Return non-nil if a block opens at POS, which is not in a string or comment."
+  (and (eq (char-after pos) ?{)
+       (not (memq (char-before pos) '(?# ?@)))))
+
+(defun spacemacs//css-block-bounds ()
+  "Return the positions of the braces of the CSS block at point.
+That is the block whose selector is at point, if its \"{\" is on the same line,
+or else the innermost block around point."
+  (save-excursion
+    (when (and (eolp) (eq (char-before) ?}))
+      (backward-char))
+    (let* ((parents (nth 9 (syntax-ppss)))
+           (open (save-excursion
+                   (catch 'found
+                     (while (re-search-forward "[{};]" (line-end-position) t)
+                       (let* ((pos (1- (point)))
+                              (state (save-excursion (syntax-ppss pos))))
+                         ;; Skip strings, comments and escapes.
+                         (unless (or (nth 8 state) (nth 5 state))
+                           (cond ((spacemacs//css-block-open-p pos)
+                                  (throw 'found pos))
+                                 ((eq (char-after pos) ?{))
+                                 ((or (null (nth 1 state))
+                                      (spacemacs//css-block-open-p (nth 1 state)))
+                                  (throw 'found nil)))))))))
+           (open (or open
+                     (cl-find-if #'spacemacs//css-block-open-p parents
+                                 :from-end t)))
+           (close (and open (ignore-errors (1- (scan-sexps open 1))))))
+      (cond ((not open)
+             (user-error "No CSS block here"))
+            ((not (eq (and close (char-after close)) ?}))
+             (user-error "The braces of this CSS block do not match"))
+            ;; Emacs does not know that "#{"a;b"}" is a single string.
+            ;; Look at the selector too.
+            ((progn (goto-char open)
+                    (beginning-of-line)
+                    (cl-loop while (re-search-forward "[#@]{" close t)
+                             thereis (nth 3 (save-excursion
+                                              (syntax-ppss (1- (point)))))))
+             (user-error "This CSS block has interpolation in a string or URL"))
+            ;; The space or newline belongs to the escape.
+            ((progn (goto-char open)
+                    (re-search-forward
+                     "\\\\\\(?:[ \t\n]\\|[[:xdigit:]]\\{1,6\\}[ \t]*\n\\)"
+                     close t))
+             (user-error "This CSS block has escaped spaces or newlines")))
+      (cons open close))))
+
 (defun spacemacs/css-expand-statement ()
-  "Expand CSS block"
+  "Expand the CSS block at point to one line for each declaration."
   (interactive)
   (save-excursion
-    (end-of-line)
-    (search-backward "{")
-    (forward-char 1)
-    (while (or (eobp) (not (looking-at "}")))
-      (let ((beg (point)))
-        (newline)
-        (search-forward ";")
-        (indent-region beg (point))
-        ))
-    (newline)))
+    (pcase-let* ((`(,open . ,close) (spacemacs//css-block-bounds))
+                 (end (copy-marker close t)))
+      (cl-flet ((break-line ()
+                  (unless (looking-at-p "[ \t]*\\(?:$\\|/[/*]\\)")
+                    (delete-horizontal-space)
+                    (newline))))
+        (goto-char (1+ open))
+        (break-line)
+        (while (search-forward ";" end t)
+          (let ((state (save-excursion (syntax-ppss (1- (point))))))
+            ;; Skip strings, comments, URLs, escapes and nested blocks.
+            (when (and (not (nth 8 state))
+                       (not (nth 5 state))
+                       (eq (nth 1 state) open))
+              (break-line))))
+        (goto-char end)
+        (skip-chars-backward " \t")
+        (unless (bolp)
+          (break-line))
+        ;; lsp would format this part of the file with the server.
+        (let (indent-region-function)
+          (goto-char open)
+          (forward-line)
+          (indent-region (point) (1+ end))))
+      (set-marker end nil))))
 
 (defun spacemacs/css-contract-statement ()
-  "Contract CSS block"
+  "Contract the CSS block at point to one line.
+Newlines in or right after a comment to the end of the line are kept."
   (interactive)
-  (end-of-line)
-  (search-backward "{")
-  (while (not (looking-at "}"))
-    (join-line -1))
-  (beginning-of-line))
+  (pcase-let ((`(,open . ,close) (spacemacs//css-block-bounds)))
+    (goto-char close)
+    (while (search-backward "\n" open t)
+      (unless (save-excursion (nth 8 (syntax-ppss)))
+        (delete-region (progn (skip-chars-backward " \t") (point))
+                       (progn (skip-chars-forward " \t\n") (point)))
+        (unless (or (looking-back "\\(?:^\\|[^\\]\\){\\|\n" (- (point) 2))
+                    (eq (char-after) ?}))
+          (insert " ")
+          (backward-char))))
+    (goto-char open)
+    (beginning-of-line)))
 
 (defun spacemacs//setup-lsp-for-web-mode-buffers ()
   "Start lsp-mode and configure for buffer."
@@ -69,13 +143,10 @@
     (message "`lsp' layer is not installed, please add `lsp' layer to your dotfile.")))
 
 (defun spacemacs//setup-lsp-for-html-buffer ()
-  "If buffer extension is html then turn on lsp."
-  (let ((buffer-extension (save-match-data
-                            ;; regex to capture extension part from file.html or file.html<whaterver>
-                            (when (string-match "\\.\\([^.<]*\\)<*[^.]*$" (buffer-name))
-                              (match-string 1 (buffer-name))))))
-    (when (string= buffer-extension "html")
-      (spacemacs//setup-lsp-for-web-mode-buffers))))
+  "Turn on lsp if the buffer visits a file with the extension html."
+  (when (and buffer-file-name
+             (string= (file-name-extension buffer-file-name) "html"))
+    (spacemacs//setup-lsp-for-web-mode-buffers)))
 
 (defun spacemacs//web-setup-transient-state ()
   (defvar spacemacs--web-ts-full-hint-toggle nil

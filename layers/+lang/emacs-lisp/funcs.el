@@ -126,7 +126,7 @@ Requires smartparens because all movement is done using `sp-forward-symbol'."
           (sp-up-sexp)))
       (sp-up-sexp arg)
       (let ((ret-val (format ";; %S" (call-interactively 'eval-last-sexp))))
-        (goto-char (point-at-eol))
+        (goto-char (line-end-position))
         (open-line 1)
         (forward-line 1)
         (insert ret-val)))))
@@ -176,21 +176,38 @@ definition is unknown."
   (save-buffer)
   (load-file (buffer-file-name))
   (let ((cbuf (current-buffer)))
-    (ert '(satisfies (lambda (test)
-                       (eq cbuf (spacemacs//find-ert-test-buffer test)))))))
+    ;; Insert the buffer itself: ERT evaluates the selector again when it
+    ;; reruns the tests, where `cbuf' is no longer bound.
+    (ert `(satisfies (lambda (test)
+                       (eq ,cbuf (spacemacs//find-ert-test-buffer test)))))))
+
+(defun spacemacs//overseer-enable-mode-maybe ()
+  "Enable `overseer-mode' in test files.
+Unlike `overseer-enable-mode' this doesn't load Overseer in other buffers."
+  (when (and buffer-file-name
+             (string-match-p "-test\\.el\\'" buffer-file-name))
+    (overseer-mode)))
 
 
-;; setup flycheck, but not for `lisp-interaction-mode'
+;; setup flycheck
 ;;
-;; `lisp-interaction-mode' is commonly used as the major-mode for the *scratch*
-;; buffer created upon startup, but the flycheck-package and flycheck-elsa
-;; linters are meaningless in such a buffer.  In fact, they are meaningless for
-;; non-file-backed buffers, so just check that.
+;; The flycheck-package and flycheck-elsa linters are meaningless in buffers
+;; without a file, such as *scratch*.  Set them up once, when Flycheck is first
+;; enabled in an Emacs Lisp file: it is off in Emacs Lisp by default, and
+;; flycheck-package loads the large package-lint.
+
+(defun emacs-lisp//flycheck-file-p ()
+  "Return non-nil if Flycheck is enabled in a buffer visiting an elisp file."
+  (and flycheck-mode buffer-file-name (derived-mode-p 'emacs-lisp-mode)))
 
 (defun emacs-lisp//flycheck-package-setup ()
-  (when buffer-file-name
+  "Set up flycheck-package once, for the first Emacs Lisp file to check."
+  (when (emacs-lisp//flycheck-file-p)
+    (remove-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-package-setup)
     (flycheck-package-setup)))
 
 (defun emacs-lisp//flycheck-elsa-setup ()
-  (when buffer-file-name
+  "Set up flycheck-elsa once, for the first Emacs Lisp file to check."
+  (when (emacs-lisp//flycheck-file-p)
+    (remove-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-elsa-setup)
     (flycheck-elsa-setup)))

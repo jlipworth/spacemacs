@@ -35,6 +35,12 @@
   (when (eq typescript-backend 'tide)
     (spacemacs//tide-setup-company 'typescript-mode 'typescript-tsx-mode)))
 
+(defun spacemacs//typescript-setup-dap ()
+  "Conditionally setup typescript DAP integration."
+  ;; currently DAP is only available using LSP
+  (when (eq typescript-backend 'lsp)
+    (spacemacs//javascript-setup-lsp-dap)))
+
 (defun spacemacs//typescript-setup-eldoc ()
   "Conditionally setup eldoc based on backend."
   (pcase typescript-backend
@@ -50,6 +56,7 @@
       (progn
         (unless typescript-lsp-linter
           (setq-local lsp-diagnostics-provider :none))
+        (spacemacs//javascript-select-lsp-server)
         (lsp-deferred))
     (message (concat "`lsp' layer is not installed, "
                      "please add `lsp' layer to your dotfile."))))

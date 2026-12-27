@@ -191,7 +191,17 @@ To use an LSP server with JavaScript, add it as a =javascript-backend= to your
 #+END_SRC
 
 *** TypeScript
-You have to install =typescript-language-server= (recommended) or
+TypeScript 7 has its own language server, so installing it globally is enough:
+
+#+BEGIN_SRC sh
+  npm i -g typescript
+#+END_SRC
+
+To use the older TypeScript version of a project instead, install
+=typescript-language-server= and set
+=lsp-clients-typescript-prefer-use-project-ts-server= to =t=.
+
+With older TypeScript versions you have to install =typescript-language-server= (recommended) or
 =javascript-typescript-langserver= language server packages via
 
 #+BEGIN_SRC sh
@@ -215,7 +225,11 @@ Or, if you'd rather use a locally-installed =flow-bin= from your project's
 node_modules directory, see the [[#node-modules][node-add-modules-path setting]].
 
 *** Debugger (dap integration)
-To install the debug adapter you may run =M-x dap-firefox-setup= or
+To debug Node.js programs in JavaScript or TypeScript, run =M-x dap-js-setup=
+once. It downloads Microsoft's [[https://github.com/microsoft/vscode-js-debug][vscode-js-debug]]. Then set a breakpoint, start
+~SPC m d d d~ and choose =Node Run Current File=.
+
+To install a browser debug adapter you may run =M-x dap-firefox-setup= or
 =M-x dap-chrome-setup= if you are using Linux or download it manually from
 [[https://marketplace.visualstudio.com/items?itemName=hbenl.vscode-firefox-debug][Firefox Debug Adapter]] or [[https://marketplace.visualstudio.com/items?itemName=msjsdiag.debugger-for-chrome][Chrome Debug Adapter]] and adjust
 =dap-firefox-debug-path= or =dap-chrome-debug-path=. For usage instructions
@@ -333,7 +347,6 @@ parse warnings:
 |-------------+---------------------------------------------------------------------------------|
 | ~SPC m n i~ | Run the =npm install= command in the project root                               |
 | ~SPC m n r~ | Show a list of available npm scripts, and execute the selected one              |
-| ~SPC m n c~ | Run the =npm clean= command in the project root                                 |
 | ~SPC m n s~ | Prompt for the name of an npm package, install it and save to =dependencies=    |
 | ~SPC m n d~ | Prompt for the name of an npm package, install it and save to =devDependencies= |
 | ~SPC m n n~ | Initialize new project                                                          |

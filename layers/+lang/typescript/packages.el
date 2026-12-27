@@ -25,6 +25,7 @@
       '(
         add-node-modules-path
         company
+        dap-mode
         eldoc
         emmet-mode
         flycheck
@@ -42,6 +43,14 @@
 
 (defun typescript/post-init-company ()
   (spacemacs/add-to-hooks #'spacemacs//typescript-setup-company
+                          '(typescript-mode-local-vars-hook
+                            typescript-tsx-mode-local-vars-hook)))
+
+(defun typescript/pre-init-dap-mode ()
+  (when (eq typescript-backend 'lsp)
+    (add-to-list 'spacemacs--dap-supported-modes 'typescript-mode)
+    (add-to-list 'spacemacs--dap-supported-modes 'typescript-tsx-mode))
+  (spacemacs/add-to-hooks #'spacemacs//typescript-setup-dap
                           '(typescript-mode-local-vars-hook
                             typescript-tsx-mode-local-vars-hook)))
 
@@ -131,6 +140,7 @@
 (defun typescript/init-typescript-mode ()
   (use-package typescript-mode
     :defer t
+    :mode "\\.[cm]ts\\'"
     :init
     (spacemacs/typescript-safe-local-variables '(lsp tide))
     (spacemacs/typescript-mode-init 'typescript-mode-local-vars-hook)

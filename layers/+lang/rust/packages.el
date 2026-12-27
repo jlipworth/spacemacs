@@ -34,7 +34,11 @@
 (defun rust/pre-init-dap-mode ()
   (when (eq rust-backend 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'rustic-mode)
-    (add-hook 'rustic-mode-local-vars-hook #'spacemacs//rust-setup-dap)))
+    (add-hook 'rustic-mode-local-vars-hook #'spacemacs//rust-setup-dap)
+    ;; Commands to install the adapters, which are only loaded with `dap-mode'.
+    (autoload 'dap-cpptools-setup "dap-cpptools" nil t)
+    (autoload 'dap-gdb-lldb-setup "dap-gdb-lldb" nil t)
+    (advice-add 'lsp-rust-analyzer-debug :before #'spacemacs//rust-load-dap)))
 
 (defun rust/post-init-flycheck ()
   (spacemacs/enable-flycheck 'rustic-mode))
@@ -77,7 +81,7 @@
       "tt" 'rustic-cargo-current-test)
 
     (with-eval-after-load 'flycheck
-      (push 'rustic-clippy flycheck-checkers))
+      (add-to-list 'flycheck-checkers 'rustic-clippy))
 
     (with-eval-after-load 'lsp-mode
       (spacemacs/set-leader-keys-for-major-mode 'rustic-mode
@@ -93,7 +97,22 @@
         "v" 'lsp-extend-selection
 
         "," 'lsp-rust-analyzer-rerun
-        "."  'lsp-rust-analyzer-run))))
+        "."  'lsp-rust-analyzer-run))
+    :config
+    ;; What `rustic-load-optional-libraries' loads, except for `rustic-babel',
+    ;; which needs all of Org, and `rustic-playground', which is autoloaded.
+    (mapc #'require '(rustic-compile rustic-popup rustic-cargo rustic-doc
+                      rustic-clippy rustic-comint rustic-rustfmt rustic-rustfix
+                      rustic-lsp rustic-expand rustic-spellcheck))
+    (with-eval-after-load 'org
+      (require 'rustic-babel))
+    (with-eval-after-load 'flycheck
+      (require 'rustic-flycheck)
+      ;; Runs cargo in every new buffer of a crate, for checkers that
+      ;; don't support `rustic-mode'.
+      (remove-hook 'flycheck-mode-hook #'rustic-flycheck-setup))
+    (advice-add 'rustic-before-save-hook :around #'spacemacs//rust-format-beside-cargo)
+    (advice-add 'rustic-before-save-hook :around #'spacemacs//rust-format-stop-on-quit)))
 
 (defun rust/post-init-smartparens ()
   (with-eval-after-load 'smartparens

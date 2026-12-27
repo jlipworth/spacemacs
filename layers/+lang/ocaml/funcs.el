@@ -349,7 +349,14 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
                 (configuration-layer/package-used-p 'merlin))
        (merlin-mode 1)
        (when (bound-and-true-p merlin-mode)
-         (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate))))
+         (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate)
+         ;; Merlin reads a lexer as plain OCaml and finds false errors. Its
+         ;; check on save ignores the extensions in this variable, so turn
+         ;; it off here unless the user asked for it.
+         (when (and (equal "mll" (file-name-extension (buffer-file-name (buffer-base-buffer))))
+                    (listp merlin-error-after-save)
+                    (not (member "mll" merlin-error-after-save)))
+           (setq-local merlin-error-after-save nil)))))
     ((or 'lsp 'eglot)
      (cond
       ((not (configuration-layer/layer-used-p ocaml-backend))
@@ -377,7 +384,10 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
   "Enable Flycheck for Merlin.  LSP clients manage their own diagnostics."
   (when (and (derived-mode-p 'tuareg-mode)
              (bound-and-true-p merlin-mode)
-             (bound-and-true-p syntax-checking-enable-by-default))
+             (bound-and-true-p syntax-checking-enable-by-default)
+             ;; Merlin helps inside the actions of a lexer, but reads the
+             ;; whole file as OCaml and reports syntax errors in any lexer.
+             (not (equal "mll" (file-name-extension (or buffer-file-name "")))))
     ;; flycheck-ocaml declines some files (e.g. outside a Dune project).
     ;; Its predicate checks for duplicate diagnostics, so probe with
     ;; Merlin's own checker off before handing the buffer to Flycheck.
@@ -551,6 +561,20 @@ Never send just the inner binding of a module or part of a recursive group."
   (spacemacs//ocaml-move-phrase nil))
 
 ;;; Merlin refactoring and type hints
+
+(defun spacemacs/ocaml-iedit-occurrences ()
+  "Edit all occurrences of the identifier at point until ESC is pressed."
+  (interactive)
+  ;; For commands, Evil puts point after the selection, on the next token.
+  (when (eq (bound-and-true-p evil-state) 'visual)
+    (evil-exit-visual-state))
+  (merlin-iedit-occurrences)
+  ;; Without its own Evil state, iedit stays active after ESC and later
+  ;; edits of one occurrence still change all of them.
+  (when (and (bound-and-true-p iedit-mode)
+             (not (memq (bound-and-true-p evil-state) '(nil emacs)))
+             (fboundp 'evil-iedit-state))
+    (evil-iedit-state)))
 
 (defun spacemacs//ocaml-check-extracted-comments (start end text)
   "Reject a replacement of START through END with TEXT if it loses comments."
@@ -1423,8 +1447,16 @@ When BREAK-AT-POINT is non-nil (a prefix argument), set a breakpoint at point."
         (ocamldebug-break arg)
       (let* ((file (if in-debugger (car ocamldebug-last-frame) buffer-file-name))
              (root (buffer-local-value 'default-directory debugger))
-             (path (and file (spacemacs//ocaml-dune-relative-name file root)))
-             (module (cdr (assoc path modules)))
+             ;; ROOT has its true name. Resolve only the directory of FILE if
+             ;; needed, since Dune lists a linked source under its own name.
+             (module (and file
+                          (cl-some (lambda (dir)
+                                     (cdr (assoc (spacemacs//ocaml-dune-relative-name
+                                                  (expand-file-name (file-name-nondirectory file) dir)
+                                                  root)
+                                                 modules)))
+                                   (let ((dir (file-name-directory (expand-file-name file))))
+                                     (list dir (file-truename dir))))))
              (offset (cond (in-debugger (nth 1 ocamldebug-last-frame))
                            ((fboundp 'bufferpos-to-filepos)
                             (bufferpos-to-filepos (point) 'approximate))

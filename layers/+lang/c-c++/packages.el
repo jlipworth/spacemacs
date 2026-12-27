@@ -91,9 +91,7 @@
     :config
     (require 'compile)
     (dolist (mode c-c++-modes)
-      (spacemacs/declare-prefix-for-mode mode "mc" "compile")
       (spacemacs/declare-prefix-for-mode mode "mg" "goto")
-      (spacemacs/declare-prefix-for-mode mode "mp" "project")
       (spacemacs/set-leader-keys-for-major-mode mode
         "ga" 'projectile-find-other-file
         "gA" 'projectile-find-other-file-other-window))))
@@ -147,7 +145,11 @@
     ('lsp-ccls (add-to-list 'spacemacs--dap-supported-modes 'c-mode)
                (add-to-list 'spacemacs--dap-supported-modes 'c++-mode)))
   (add-hook 'c-mode-local-vars-hook #'spacemacs//c-c++-setup-dap)
-  (add-hook 'c++-mode-local-vars-hook #'spacemacs//c-c++-setup-dap))
+  (add-hook 'c++-mode-local-vars-hook #'spacemacs//c-c++-setup-dap)
+  ;; `dap-mode' has no autoloads for the commands that install the adapters.
+  (autoload 'dap-codelldb-setup "dap-codelldb" nil t)
+  (autoload 'dap-cpptools-setup "dap-cpptools" nil t)
+  (autoload 'dap-gdb-lldb-setup "dap-gdb-lldb" nil t))
 
 (defun c-c++/init-disaster ()
   (use-package disaster

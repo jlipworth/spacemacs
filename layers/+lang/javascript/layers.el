@@ -28,3 +28,7 @@
     ('lsp (configuration-layer/declare-layer-dependencies '(lsp)))
     ('tide (configuration-layer/declare-layer-dependencies '(tide)))
     ('tern (configuration-layer/declare-layer-dependencies '(tern)))))
+
+(when (and (boundp 'javascript-import-tool)
+           (eq javascript-import-tool 'import-js))
+  (configuration-layer/declare-layer-dependencies '(import-js)))

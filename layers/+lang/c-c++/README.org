@@ -186,10 +186,13 @@ To indent a line using LSP, set the layer variable
 This enables indentation according to the LSP formatting feature.
 
 ***** Semantic highlighting
-Currently only available for =lsp-ccls= and =clangd=. Semantic highlighting
-can precisely highlight identifiers.
+Semantic highlighting can precisely highlight identifiers. It is disabled by
+default.
 
-Semantic highlighting is disabled by default. To enable it set the layer
+With =lsp-clangd=, set =lsp-semantic-tokens-enable= to =t= as a variable of the
+=lsp= layer. The variables below only apply to =lsp-ccls=.
+
+With =lsp-ccls=, set the layer variable
 =c-c++-lsp-enable-semantic-highlight= to non-nil. It is possible to give a
 different color for each identifier by setting the variable to ='rainbow=.
 
@@ -258,6 +261,11 @@ Current dap-mode versions find =lldb-dap= or =lldb-vscode= on =exec-path=
 automatically. If the executable is installed somewhere Emacs cannot see, add
 that directory to =exec-path= or customize =dap-lldb-debug-program=.
 
+The template =LLDB (VS Code) :: Run Configuration= asks for the program to
+debug. To choose it in another way, set the layer variable
+=dap-lldb-debugged-program-function= to a function that returns its file name.
+~SPC m d d l~ debugs the last program again without asking.
+
 *** Eglot
 Eglot support is provided via the [[file:../../+tools/eglot/README.org][eglot layer]].
 
@@ -294,7 +302,7 @@ To enable support for =rtags=, set the layer variable =c-c++-backend=:
 This will also enable =company-rtags= to be used as a backend for
 auto-completion (when the =auto-completion= layer is enabled).
 To prevent this, while retaining the rest of Rtags' functionality,
-set the variable =c-c++-rtags-completion= to =nil=:
+set the variable =c-c++-enable-rtags-completion= to =nil=:
 
 #+BEGIN_SRC emacs-lisp
   (setq-default dotspacemacs-configuration-layers
@@ -458,7 +466,6 @@ A ~[ccls]~ suffix indicates that the binding is for the indicated backend only.
 | ~SPC m d i~   | step in                         |
 | ~SPC m d o~   | step out                        |
 | ~SPC m d s~   | next step                       |
-| ~SPC m d v~   | inspect value at point          |
 | ~SPC m d r~   | restart frame                   |
 |---------------+---------------------------------|
 | ~SPC m d .~   | debug transient state           |
@@ -469,14 +476,11 @@ A ~[ccls]~ suffix indicates that the binding is for the indicated backend only.
 | ~SPC m d e e~ | eval                            |
 | ~SPC m d e r~ | eval region                     |
 | ~SPC m d e t~ | eval value at point             |
+| ~SPC m d e a~ | add expression to watch         |
 |---------------+---------------------------------|
 | ~SPC m d S s~ | switch session                  |
 | ~SPC m d S t~ | switch thread                   |
 | ~SPC m d S f~ | switch frame                    |
-|---------------+---------------------------------|
-| ~SPC m d I i~ | inspect                         |
-| ~SPC m d I r~ | inspect region                  |
-| ~SPC m d I t~ | inspect value at point          |
 |---------------+---------------------------------|
 | ~SPC m d b b~ | toggle a breakpoint             |
 | ~SPC m d b c~ | change breakpoint condition     |
@@ -486,7 +490,7 @@ A ~[ccls]~ suffix indicates that the binding is for the indicated backend only.
 | ~SPC m d b d~ | delete a breakpoint             |
 | ~SPC m d b D~ | clear all breakpoints           |
 |---------------+---------------------------------|
-| ~SPC m d '_~  | Run debug REPL                  |
+| ~SPC m d '~   | Run debug REPL                  |
 |---------------+---------------------------------|
 | ~SPC m d w l~ | list local variables            |
 | ~SPC m d w o~ | goto output buffer if present   |
@@ -571,6 +575,8 @@ A ~[ccls]~ suffix indicates that the binding is for the indicated backend only.
 |             | (e.g. switch between .cpp and .h, requires a project to work) |
 | ~SPC m g A~ | open matching file in another window                          |
 |             | (e.g. switch between .cpp and .h, requires a project to work) |
+| ~SPC m g o~ | open matching file found by =clangd=, in another window with  |
+|             | a prefix argument (=lsp-clangd= backend only)                 |
 
 *** cscope
 

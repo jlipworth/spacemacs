@@ -121,6 +121,60 @@
         (should (local-variable-p 'merlin-error-after-save))
         (should-not merlin-error-after-save)))))
 
+;; Merlin reads a lexer as plain OCaml and reports a syntax error in every one.
+(ert-deftest ocaml-flycheck-stays-off-in-lexers ()
+  (dolist (case '(("lexer.mll" 0) ("demo.ml" 1) ("demo.mli" 1)))
+    (with-temp-buffer
+      (let ((calls 0))
+        (cl-letf (((symbol-function 'flycheck-may-use-checker) #'identity)
+                  ((symbol-function 'flycheck-mode) (lambda (_) (cl-incf calls)))
+                  ((symbol-function 'configuration-layer/package-used-p) #'identity))
+          (setq major-mode 'tuareg-mode)
+          (setq buffer-file-name (expand-file-name (car case)))
+          (setq-local syntax-checking-enable-by-default t
+                      merlin-mode t)
+          (spacemacs//ocaml-setup-flycheck)
+          (setq buffer-file-name nil)
+          (should (equal (cdr case) (list calls))))))))
+
+;; Merlin checks on save whenever the variable is non-nil. It does not
+;; compare the list with the extension there, despite its documentation.
+(ert-deftest ocaml-merlin-checks-on-save-except-in-lexers ()
+  (dolist (case '(("lexer.mll" ("ml" "mli") nil) ("lexer.mll" t t) ("lexer.mll" nil nil)
+                  ("lexer.mll" ("ml" "mll") ("ml" "mll"))
+                  ("demo.ml" ("ml" "mli") ("ml" "mli")) ("demo.mli" ("ml" "mli") ("ml" "mli"))))
+    (with-temp-buffer
+      (let ((ocaml-backend 'merlin)
+            spacemacs-jump-handlers)
+        (cl-letf (((symbol-function 'configuration-layer/package-used-p) #'identity)
+                  ((symbol-function 'merlin-mode) (lambda (_) (setq-local merlin-mode t))))
+          (setq-local merlin-error-after-save (nth 1 case))
+          (setq buffer-file-name (expand-file-name (car case)))
+          (spacemacs//ocaml-setup-backend)
+          (setq buffer-file-name nil)
+          (should (equal (nth 2 case) merlin-error-after-save)))))))
+
+(ert-deftest ocaml-iedit-uses-the-iedit-state-in-all-but-emacs-state ()
+  (dolist (case '((t normal t) (t visual t) (t insert t) (t replace t)
+                  (t hybrid t) (t emacs nil) (t nil nil)
+                  (nil normal nil) (nil visual nil)))
+    (with-temp-buffer
+      (let (iedit-state)
+        (setq-local iedit-mode nil
+                    evil-state (nth 1 case))
+        (cl-letf (((symbol-function 'merlin-iedit-occurrences)
+                   (lambda ()
+                     (interactive)
+                     ;; Point is after the selection until visual state ends.
+                     (should-not (eq evil-state 'visual))
+                     (setq iedit-mode (car case))))
+                  ((symbol-function 'evil-exit-visual-state)
+                   (lambda () (setq evil-state 'normal)))
+                  ((symbol-function 'evil-iedit-state)
+                   (lambda () (setq iedit-state t))))
+          (spacemacs/ocaml-iedit-occurrences)
+          (should (eq iedit-state (nth 2 case))))))))
+
 (ert-deftest ocaml-opam-switch-is-opt-in-and-buffer-local ()
   (ert-with-temp-directory root
     (let ((original (getenv "OPAMSWITCH"))

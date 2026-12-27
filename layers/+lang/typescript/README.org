@@ -15,6 +15,7 @@
   - [[#tide][Tide]]
     - [[#notes][Notes]]
   - [[#language-server-protocol][Language Server Protocol]]
+  - [[#debugger-dap-integration][Debugger (dap integration)]]
 - [[#key-bindings][Key bindings]]
   - [[#typescript-major-mode][Typescript Major Mode]]
   - [[#reference-major-mode][Reference Major Mode]]
@@ -77,7 +78,7 @@ Please be advised that tslint is now deprecated, and should only be used for
 legacy projects. [[https://github.com/palantir/tslint#tslint][See TSLint Repo for more]].
 
 ** Pre-requisites
-You will need =node.js v0.12.0= or greater.
+You will need =node.js=.
 
 If you want linting with eslint run:
 
@@ -156,7 +157,8 @@ Currently tsserver doesn't pickup tsconfig.json file changes. You might need to
 restart server after editing it.
 
 ** Language Server Protocol
-You also need to install the Typescript Language Server.
+TypeScript 7 has its own language server, so installing =typescript= globally is
+enough. With older versions you also need the Typescript Language Server.
 Consult the installation command for the desired language server found at [[https://www.github.com/emacs-lsp/lsp-mode/][lsp-mode]] for instructions.
 
 By default lsp will explicitly set itself as the linter, if you don't want that,
@@ -168,6 +170,9 @@ then set the variable =typescript-lsp-linter= to =nil=.
                 typescript-backend 'lsp
                 typescript-lsp-linter nil)))
 #+END_SRC
+
+** Debugger (dap integration)
+See the [[file:../javascript/README.org][javascript layer]] documentation.
 
 * Key bindings
 ** Typescript Major Mode
@@ -203,7 +208,6 @@ then set the variable =typescript-lsp-linter= to =nil=.
 |-------------+---------------------------------------------------------------------------------|
 | ~SPC m n i~ | Run the =npm install= command in the project root                               |
 | ~SPC m n r~ | Show a list of available npm scripts, and execute the selected one              |
-| ~SPC m n c~ | Run the =npm clean= command in the project root                                 |
 | ~SPC m n s~ | Prompt for the name of an npm package, install it and save to =dependencies=    |
 | ~SPC m n d~ | Prompt for the name of an npm package, install it and save to =devDependencies= |
 | ~SPC m n n~ | Initialize new project                                                          |
