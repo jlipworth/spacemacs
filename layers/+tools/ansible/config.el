@@ -23,11 +23,6 @@
 
 ;; variables
 
-(defvar ansible-auto-encrypt-decrypt t
-  "Set it to non-nil to seamlessly edit `ansible-vault' encrypted files.
-If non-nil then encrypted files are automatically decrypted when opened and
- encrypted when saved.")
-
 ;; detect filenames compatible with Ansible's recommended layout.
 ;; http://docs.ansible.com/playbooks_best_practices.html#directory-layout
 (setq spacemacs--ansible-filename-re
