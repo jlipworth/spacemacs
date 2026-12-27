@@ -81,6 +81,28 @@
         (should (equal (backends-after '(company-files))
                        '(company-capf company-files)))))))
 
+(ert-deftest lsp-manual-backends-are-decided-per-buffer ()
+  (lsp-test--run-isolated
+   '(progn
+      (setq lsp-manage-backends-manually '(emacs-lisp-mode))
+      (require 'company)
+      ;; Loaded in a buffer that is not in the list.
+      (require 'lsp-mode)
+      (require 'lsp-completion)
+      (cl-letf (((symbol-function 'lsp-feature?)
+                 (lambda (method &rest _) (equal method "textDocument/completion"))))
+        (cl-flet ((backends-in (mode)
+                    (with-temp-buffer
+                      (funcall mode)
+                      (setq-local company-backends '(company-files))
+                      (run-hooks 'lsp-configure-hook)
+                      company-backends)))
+          (should (equal (backends-in #'emacs-lisp-mode) '(company-files)))
+          (should (memq 'company-files (backends-in #'text-mode)))
+          (should (cdr (backends-in #'text-mode)))
+          (setq lsp-manage-backends-manually :all)
+          (should (equal (backends-in #'text-mode) '(company-files))))))))
+
 (ert-deftest lsp-client-packages-are-loaded-without-searching ()
   (lsp-test--run-isolated
    '(let* ((directory (file-name-as-directory (make-temp-file "lsp-client-" t)))

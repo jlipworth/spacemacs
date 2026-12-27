@@ -25,6 +25,13 @@
   "Set jump handler for LSP with the given MODE."
   (add-to-list 'spacemacs-jump-handlers '(lsp-ui-peek-find-definitions :async t)))
 
+(defun spacemacs//lsp-setup-manual-backends ()
+  "Keep lsp-mode from changing `company-backends' if the user manages them.
+See `lsp-manage-backends-manually'."
+  (when (or (eq :all lsp-manage-backends-manually)
+            (memq major-mode lsp-manage-backends-manually))
+    (setq-local lsp-completion-provider :none)))
+
 (defun spacemacs//lsp-show-snippets-in-company ()
   "Show snippets after the completions of the language server.
 `lsp-completion-mode' makes sure that `company-backends' has a plain
