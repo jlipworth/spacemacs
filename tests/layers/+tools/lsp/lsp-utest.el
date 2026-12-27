@@ -103,6 +103,18 @@
           (setq lsp-manage-backends-manually :all)
           (should (equal (backends-in #'text-mode) '(company-files))))))))
 
+(ert-deftest lsp-manual-backends-keep-their-capf-entry ()
+  (lsp-test--run-isolated
+   '(progn
+      (setq lsp-manage-backends-manually :all)
+      (require 'company)
+      (require 'lsp-mode)
+      (with-temp-buffer
+        (setq-local company-backends '(company-capf company-files))
+        (spacemacs//lsp-setup-manual-backends)
+        (lsp-completion-mode 1)
+        (should (equal company-backends '(company-capf company-files)))))))
+
 (ert-deftest lsp-code-action-keys-request-their-kind ()
   (lsp-test--run-isolated
    '(let (kinds)
