@@ -32,13 +32,11 @@ file.
 
 * Usage
 ** TRAMP access to kubernetes containers
-This relies on the [[https://github.com/gruggiero/kubernetes-tramp][kubernetes-tramp]] package which uses =kubernetes exec=
-to access files in pods. It assumes that =kubectl= is properly installed
-and has already set the correct context.
+TRAMP itself supports Kubernetes since Emacs 29. It assumes that =kubectl= is
+properly installed and has already set the correct context.
 
-=kubernetes-tramp= adds a new prefix =/kubernetes:container:= that you can use with ~SPC f f~,
-this prefix allows to access your kubernetes containers and also provides auto-completion
-of the running containers.
+Use the prefix =/kubernetes:= with ~SPC f f~, for example =/kubernetes:pod:/path=,
+to access the files of a running pod. The names of the running pods are completed.
 
 * Key bindings
 

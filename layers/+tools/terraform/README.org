@@ -18,7 +18,7 @@ This layer provides basic support for Terraform =.tf= files.
 ** Features:
 - Basic syntax highlighting via [[https://github.com/syohex/emacs-terraform-mode][terraform-mode]]
 - Auto formatting on save via =terraform fmt=
-- LSP support for terraform-lsp via =terraform-backend=
+- LSP support for terraform-ls via =terraform-backend=
 
 * Install
 To use this configuration layer, add it to your =~/.spacemacs=. You will need to
@@ -37,7 +37,7 @@ layer variable =terraform-auto-format-on-save= to =t=:
 #+END_SRC
 
 ** LSP
-To enable LSP, install [[https://github.com/juliosueiras/terraform-lsp][terraform-lsp]].
+To enable LSP, install [[https://github.com/hashicorp/terraform-ls][terraform-ls]].
 Then set the layer variable =terraform-backend= to ='lsp= like shown below:
 
 #+BEGIN_SRC emacs-lisp
