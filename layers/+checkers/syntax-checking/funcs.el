@@ -66,10 +66,14 @@ If LSP is starting, give it some seconds to connect, unless WAITED is non-nil."
                (not waited))
           (run-with-timer 5 nil #'spacemacs//flycheck-stop-waiting buffer t)
         (setq spacemacs--flycheck-first-check 'done)
-        ;; It was allowed when it was deferred.  Do not ask again, the buffer
-        ;; may be read-only by now.
-        (when (and flycheck-mode flycheck-deferred-syntax-check)
-          (flycheck-buffer))))))
+        (when flycheck-mode
+          (if (not buffer-read-only)
+              ;; This also replaces a check that waits for the user to pause.
+              (flycheck-perform-deferred-syntax-check)
+            ;; Flycheck would drop the check, but it was allowed when it was
+            ;; deferred.  In a hidden buffer it stays deferred.
+            (when (and flycheck-deferred-syntax-check (get-buffer-window))
+              (flycheck-buffer))))))))
 
 (defun spacemacs//flycheck-annotate ()
   "Annotate errors where Flycheck is on, unless this was already decided.
