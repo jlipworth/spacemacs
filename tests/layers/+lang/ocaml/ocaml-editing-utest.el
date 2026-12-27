@@ -137,6 +137,22 @@
           (setq buffer-file-name nil)
           (should (equal (cdr case) (list calls))))))))
 
+;; Merlin checks on save whenever the variable is non-nil. It does not
+;; compare the list with the extension there, despite its documentation.
+(ert-deftest ocaml-merlin-checks-on-save-except-in-lexers ()
+  (dolist (case '(("lexer.mll" ("ml" "mli") nil) ("lexer.mll" t t) ("lexer.mll" nil nil)
+                  ("demo.ml" ("ml" "mli") ("ml" "mli")) ("demo.mli" ("ml" "mli") ("ml" "mli"))))
+    (with-temp-buffer
+      (let ((ocaml-backend 'merlin)
+            spacemacs-jump-handlers)
+        (cl-letf (((symbol-function 'configuration-layer/package-used-p) #'identity)
+                  ((symbol-function 'merlin-mode) (lambda (_) (setq-local merlin-mode t))))
+          (setq-local merlin-error-after-save (nth 1 case))
+          (setq buffer-file-name (expand-file-name (car case)))
+          (spacemacs//ocaml-setup-backend)
+          (setq buffer-file-name nil)
+          (should (equal (nth 2 case) merlin-error-after-save)))))))
+
 (ert-deftest ocaml-iedit-uses-the-iedit-state-only-from-normal-state ()
   (dolist (case '((t normal t) (t emacs nil) (t nil nil) (nil normal nil)))
     (with-temp-buffer

@@ -349,7 +349,13 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
                 (configuration-layer/package-used-p 'merlin))
        (merlin-mode 1)
        (when (bound-and-true-p merlin-mode)
-         (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate))))
+         (add-to-list 'spacemacs-jump-handlers #'spacemacs/merlin-locate)
+         ;; Merlin reads a lexer as plain OCaml and finds false errors. Its
+         ;; check on save ignores the extensions in this variable, so turn
+         ;; it off here unless the user asked for it in all files.
+         (when (and (equal "mll" (file-name-extension (buffer-file-name (buffer-base-buffer))))
+                    (listp merlin-error-after-save))
+           (setq-local merlin-error-after-save nil)))))
     ((or 'lsp 'eglot)
      (cond
       ((not (configuration-layer/layer-used-p ocaml-backend))
