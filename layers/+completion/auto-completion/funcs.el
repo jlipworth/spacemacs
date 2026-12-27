@@ -162,6 +162,19 @@ MODE parameter must match the :modes values used in the call to
             '(:with company-yasnippet))))
 
 
+;; idle loading
+
+(defun spacemacs//auto-completion-call-when-idle (func)
+  "Call FUNC once, when Emacs is idle for 2 seconds after startup.
+Loading packages this way makes the first programming buffer open faster."
+  (unless noninteractive
+    (spacemacs/defer-until-after-user-config
+     (lambda ()
+       (run-with-idle-timer 2 nil (lambda ()
+                                    (let ((inhibit-message t))
+                                      (funcall func))))))))
+
+
 ;; auto-completion key bindings functions
 
 (defun spacemacs//auto-completion-set-RET-key-behavior (package)
@@ -345,7 +358,8 @@ MODE parameter must match the :modes values used in the call to
 
 ;; Yasnippet
 
-(defun spacemacs/load-yasnippet ()
+(defun spacemacs//enable-yas-global-mode ()
+  "Load YASnippet and enable `yas-global-mode' unless it is already on."
   (unless (bound-and-true-p yas-global-mode)
     ;; Loading `yasnippet' triggers `eval-after-load' hooks such as
     ;; `yasnippet-snippets-initialize', which call `yas--load-snippet-dirs'
@@ -359,7 +373,10 @@ MODE parameter must match the :modes values used in the call to
       (unwind-protect
           (require 'yasnippet)
         (advice-remove 'yas--load-snippet-dirs 'spacemacs-load-yasnippet-suppress)))
-    (yas-global-mode 1))
+    (yas-global-mode 1)))
+
+(defun spacemacs/load-yasnippet ()
+  (spacemacs//enable-yas-global-mode)
   (yas-minor-mode 1))
 
 (defun spacemacs//yasnippet-inhibited-p ()
