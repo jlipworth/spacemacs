@@ -34,6 +34,10 @@
 (defvar flycheck-annotate-current-line-style)
 (defvar lsp--buffer-deferred)
 (defvar lsp-diagnostics-provider)
+(defvar lsp-diagnostics-disabled-modes)
+(defvar flycheck-check-syntax-automatically)
+(defvar flycheck-checker)
+(defvar flycheck-mode)
 (defvar lsp-mode)
 (defvar lsp-ui-sideline-mode)
 (defvar lsp-ui-sideline-show-diagnostics)
@@ -53,8 +57,12 @@
      (defun flycheck-annotate--refresh ())
      (defun flycheck-clean-deferred-check ()
        (setq flycheck-deferred-syntax-check nil))
-     (defun flycheck-buffer-automatically (&rest _)
-       (setq syntax-checking-test-checks (1+ syntax-checking-test-checks)))
+     (defvar-local flycheck-checker nil)
+     (defvar flycheck-check-syntax-automatically '(save mode-enabled))
+     (defun flycheck-buffer-automatically (&optional condition)
+       (when (or (not condition)
+                 (memq condition flycheck-check-syntax-automatically))
+         (setq syntax-checking-test-checks (1+ syntax-checking-test-checks))))
      (defun flycheck-perform-deferred-syntax-check ()
        (when flycheck-deferred-syntax-check
          (flycheck-clean-deferred-check)
@@ -92,6 +100,9 @@
      (let ((syntax-checking-test-checks 0) timers)
        (cl-letf (((symbol-function 'run-with-idle-timer)
                   (lambda (_secs _repeat function &rest args)
+                    (push (cons function args) timers)))
+                 ((symbol-function 'run-with-timer)
+                  (lambda (_secs _repeat function &rest args)
                     (push (cons function args) timers))))
          ,@body))))
 (defvar syntax-checking-test-checks)
@@ -101,13 +112,36 @@
     (flycheck-perform-deferred-syntax-check)
     (should (= 0 syntax-checking-test-checks))
     (should (= 1 (length timers)))
-    ;; LSP started: it reports the errors
+    ;; LSP is starting
     (setq-local lsp-mode t)
-    (apply (car timers))
+    (apply (pop timers))
     (should (= 0 syntax-checking-test-checks))
+    (should (= 1 (length timers)))
+    ;; LSP took over, the check does not start another program
+    (setq-local flycheck-checker 'lsp)
+    (apply (pop timers))
+    (should (= 1 syntax-checking-test-checks))
     ;; later checks are not delayed
     (setq flycheck-deferred-syntax-check t)
     (flycheck-perform-deferred-syntax-check)
+    (should (= 2 syntax-checking-test-checks))
+    (should-not timers)))
+
+(ert-deftest syntax-checking-first-check-runs-if-lsp-does-not-connect ()
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    (setq-local lsp-mode t)
+    (apply (pop timers))
+    (apply (pop timers))
+    (should (= 1 syntax-checking-test-checks))
+    (should-not timers)))
+
+(ert-deftest syntax-checking-postponed-check-needs-no-new-condition ()
+  "A check deferred by saving a hidden buffer is not lost."
+  (syntax-checking-test--with-lsp-buffer
+    (setq-local flycheck-check-syntax-automatically '(save))
+    (flycheck-perform-deferred-syntax-check)
+    (apply (pop timers))
     (should (= 1 syntax-checking-test-checks))))
 
 (ert-deftest syntax-checking-first-check-runs-without-a-server ()
@@ -128,6 +162,10 @@
       (setq-local lsp-diagnostics-provider provider)
       (flycheck-perform-deferred-syntax-check)
       (should (= 1 syntax-checking-test-checks))))
+  (syntax-checking-test--with-lsp-buffer
+    (setq-local lsp-diagnostics-disabled-modes (list major-mode))
+    (flycheck-perform-deferred-syntax-check)
+    (should (= 1 syntax-checking-test-checks)))
   (syntax-checking-test--with-lsp-buffer
     (setq-local lsp--buffer-deferred nil)
     (flycheck-perform-deferred-syntax-check)

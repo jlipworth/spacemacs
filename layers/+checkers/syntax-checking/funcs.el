@@ -35,7 +35,7 @@
 (defun spacemacs//flycheck-let-lsp-start-first ()
   "Postpone the first syntax check of a buffer in which LSP is about to start.
 LSP replaces the checker as soon as it is connected, so the first check would
-start a program only to discard its result.  Check anyway if LSP does not start."
+start a program only to discard its result."
   (when (and flycheck-deferred-syntax-check
              (bound-and-true-p lsp--buffer-deferred)
              (not (bound-and-true-p lsp-mode))
@@ -43,19 +43,26 @@ start a program only to discard its result.  Check anyway if LSP does not start.
              (memq (if (boundp 'lsp-diagnostics-provider)
                        lsp-diagnostics-provider
                      :auto)
-                   '(:auto :flycheck nil)))
+                   '(:auto :flycheck nil))
+             (not (memq major-mode
+                        (bound-and-true-p lsp-diagnostics-disabled-modes))))
     (setq spacemacs--flycheck-first-check-postponed t)
     (flycheck-clean-deferred-check)
     ;; `lsp-deferred' starts LSP after 0 seconds of idle time
-    (run-with-idle-timer 1 nil #'spacemacs//flycheck-check-without-lsp
+    (run-with-idle-timer 1 nil #'spacemacs//flycheck-postponed-check
                          (current-buffer))))
 
-(defun spacemacs//flycheck-check-without-lsp (buffer)
-  "Check the syntax of BUFFER if LSP has not been started in it."
+(defun spacemacs//flycheck-postponed-check (buffer &optional waited)
+  "Run the postponed syntax check of BUFFER.
+If LSP is starting, give it some seconds to connect, unless WAITED is non-nil."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (unless (bound-and-true-p lsp-mode)
-        (flycheck-buffer-automatically 'mode-enabled)))))
+      (if (and (bound-and-true-p lsp-mode)
+               (not (eq flycheck-checker 'lsp))
+               (not waited))
+          (run-with-timer 5 nil #'spacemacs//flycheck-postponed-check buffer t)
+        ;; no condition: it was already met when the check was deferred
+        (flycheck-buffer-automatically)))))
 
 (defun spacemacs//flycheck-annotate-yield-to-lsp-ui ()
   "Do not annotate the current line if `lsp-ui-sideline-mode' shows its errors."
