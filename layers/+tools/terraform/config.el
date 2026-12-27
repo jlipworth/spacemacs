@@ -31,4 +31,5 @@
 (defvar terraform-backend (if (configuration-layer/layer-used-p 'lsp) 'lsp 'company-terraform)
   "The backend to use for IDE features.
 Possible values are `lsp' and `company-terraform'.
-If `nil' then 'company-terraform` is the default backend unless `lsp' layer is used")
+The default is `lsp' if the `lsp' layer is used, else `company-terraform'.
+If nil, no backend is set up.")
