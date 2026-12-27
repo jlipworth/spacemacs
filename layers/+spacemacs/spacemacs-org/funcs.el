@@ -53,29 +53,70 @@ has been added."
 
 
 
-(defvar spacemacs-org-src-fontify-functions
-  '(highlight-numbers-mode rainbow-delimiters-mode)
-  "Mode hook functions that affect how Org source blocks are fontified.
-Other hook functions don't run in the hidden buffers used for this.")
+(defvar spacemacs-org-src-skipped-hook-functions
+  '(auto-compile-mode
+    bug-reference-prog-mode
+    company-mode
+    elisp-slime-nav-mode
+    eval-sexp-fu-flash-mode
+    flycheck-bashate-setup
+    goto-address-prog-mode
+    highlight-parentheses-mode
+    lsp
+    lsp-deferred
+    overseer-enable-mode
+    spacemacs//activate-smartparens
+    spacemacs//enable-hs-minor-mode
+    spacemacs//load-evil-lisp-state
+    spacemacs//transient-hook-lazy-load-flycheck
+    spacemacs/load-yasnippet
+    turn-on-evil-matchit-mode)
+  "Mode hook functions not to run just to fontify Org source blocks.
+They load packages but don't affect how a block looks.  Functions named
+\"...setup-backend\" or \"...setup-lsp\" are skipped as well.")
 
-(defun spacemacs//org-src-prepare-fontification-buffer (lang &rest _)
+(defun spacemacs//org-src-skip-hook-function-p (function)
+  "Return non-nil if FUNCTION needn't run to fontify Org source blocks."
+  (and (symbolp function)
+       (or (memq function spacemacs-org-src-skipped-hook-functions)
+           (string-match-p "setup-\\(?:backend\\|lsp\\)"
+                           (symbol-name function)))))
+
+(defun spacemacs//org-src-filter-hook (hook)
+  "Remove the functions to skip from HOOK in the current buffer."
+  (when (boundp hook)
+    (let ((functions (lambda (value)
+                       (if (functionp value) (list value) value))))
+      (set (make-local-variable hook)
+           (seq-remove
+            #'spacemacs//org-src-skip-hook-function-p
+            (mapcan (lambda (function)
+                      (if (eq function t)
+                          (copy-sequence
+                           (funcall functions (default-value hook)))
+                        (list function)))
+                    (funcall functions (symbol-value hook))))))))
+
+(defun spacemacs//org-src-prepare-fontification-buffer (lang start end)
   "Create the hidden buffer that fontifies Org source blocks in LANG.
-`org-src-font-lock-fontify-block' would run all hooks of the major mode in
-it, and thus load and start LSP, snippets, syntax checking and so on as soon
-as a source block is displayed."
+The first block is between START and END.  Do the same as
+`org-src-font-lock-fontify-block', but skip the hook functions which only
+load LSP, snippets, syntax checking and so on."
   (let* ((mode (org-src-get-lang-mode lang))
          (name (format " *org-src-fontification:%s*" mode)))
     (when (and (functionp mode) (not (get-buffer name)))
-      (with-current-buffer (get-buffer-create name)
-        ;; After an error Org tries again and reports it.
-        (ignore-errors
-          (delay-mode-hooks (funcall mode))
-          (dolist (function spacemacs-org-src-fontify-functions)
-            (when (seq-some (lambda (hook)
-                              (and (boundp hook)
-                                   (memq function
-                                         (ensure-list (default-value hook)))))
-                            delayed-mode-hooks)
-              (funcall function)))
-          (when (bound-and-true-p global-hl-todo-mode)
-            (hl-todo--turn-on-mode-if-desired)))))))
+      (let ((text (buffer-substring-no-properties start end)))
+        (with-current-buffer (get-buffer-create name)
+          (condition-case nil
+              (progn
+                ;; Some modes look at the text, for example for a shebang.
+                (let ((inhibit-modification-hooks nil))
+                  (insert text " "))
+                (delay-mode-hooks (funcall mode))
+                (mapc #'spacemacs//org-src-filter-hook
+                      `(after-change-major-mode-hook
+                        ,(intern (format "%S-local-vars-hook" major-mode))
+                        ,@delayed-mode-hooks))
+                (run-mode-hooks))
+            ;; Let Org try with all hooks, and report the error.
+            (error (kill-buffer))))))))
