@@ -29,6 +29,6 @@ Possible values are `lsp' and `no-company'.
 If not set then `no-company' is the default backend unless `lsp' layer is used"
   '(choice (const lsp) (const no-company)) nil t)
 
-(spacemacs|defc swift-lsp-executable-path "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/sourcekit-lsp"
-  "The path to the sourcekit-lsp executable."
-  '(file :must-match t) nil t)
+(spacemacs|defc swift-lsp-executable-path "sourcekit-lsp"
+  "The sourcekit-lsp executable, as a name to look up in `exec-path' or a path."
+  'string nil t)

@@ -68,3 +68,13 @@
       ;; the functions that the setup adds to it.
       (swift/post-init-company)
       (should setup))))
+
+(ert-deftest swift-lsp-executable-path-does-not-need-an-existing-file ()
+  (dolist (value (list (default-value 'swift-lsp-executable-path)
+                       "sourcekit-lsp" "/no/such/sourcekit-lsp"
+                       ;; Exists on macOS, but is not writable.
+                       "/usr/bin/sourcekit-lsp"))
+    ;; Signals an error for an invalid value.
+    (validate-value value (custom-variable-type 'swift-lsp-executable-path)))
+  (should-not (file-name-absolute-p
+               (default-value 'swift-lsp-executable-path))))
