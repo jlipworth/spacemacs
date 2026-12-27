@@ -144,7 +144,7 @@ auto-indent by setting the variable =sql-auto-indent= to =nil=.
 |-------------+------------------------------------------------------|
 | ~SPC m b b~ | show the SQLi buffer name                            |
 | ~SPC m b c~ | connect to a SQLi buffer from your saved buffer list |
-| ~SPC m b s~ | set the SQLi buffer                                  |
+| ~SPC m b s~ | set the SQLi buffer (~SPC m b i~ with =lsp=)         |
 | ~SPC m l a~ | List all objects                                     |
 | ~SPC m l t~ | list all objects in a table                          |
 
@@ -168,7 +168,7 @@ auto-indent by setting the variable =sql-auto-indent= to =nil=.
 
 | Key binding | Description                                                  |
 |-------------+--------------------------------------------------------------|
-| ~SPC m b r~ | rename buffer (follow up in the SQL buffer with ~SPC m b s~) |
+| ~SPC m b r~ | rename buffer (then set the SQLi buffer in the SQL buffer) |
 | ~SPC m b S~ | save the current connection                                  |
 
 ** Code Formatting
