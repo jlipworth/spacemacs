@@ -1,0 +1,52 @@
+;;; c-c++-utest.el --- Unit tests for the C/C++ layer -*- lexical-binding: t; -*-
+
+;; Run with `emacs -Q --batch'.  No packages or external programs are needed.
+(require 'cl-lib)
+(require 'ert)
+
+(defconst c-c++-test--layer-dir
+  (expand-file-name "../../../../layers/+lang/c-c++/"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(defvar c-c++-test--keys nil)
+(defvar c-c++-backend)
+(defvar c-c++-dap-adapters)
+(defvar dap-lldb-debugged-program-function)
+(defvar lsp-disabled-clients)
+(setq c-c++-backend 'lsp-clangd)
+
+(defun configuration-layer/layer-used-p (_layer) nil)
+(defun lsp-deferred () nil)
+(defun projectile-project-root () nil)
+(defun spacemacs/set-leader-keys-for-major-mode (mode key command &rest bindings)
+  (while key
+    (push (list mode key command) c-c++-test--keys)
+    (setq key (pop bindings)
+          command (pop bindings))))
+(defmacro spacemacs|define-jump-handlers (&rest _) nil)
+
+(load (expand-file-name "config.el" c-c++-test--layer-dir) nil t)
+(load (expand-file-name "funcs.el" c-c++-test--layer-dir) nil t)
+
+(ert-deftest c-c++-dap-adapters-wait-for-dap-mode ()
+  "Opening a C/C++ file loads no adapter; loading `dap-mode' loads them."
+  (let* ((dir (make-temp-file "c-c++-utest-" t))
+         (load-path (cons dir load-path)))
+    (unwind-protect
+        (progn
+          (dolist (feature '("dap-mode" "c-c++-test-adapter"))
+            (with-temp-file (expand-file-name (concat feature ".el") dir)
+              (insert (format ";;; -*- lexical-binding: t; -*-\n(provide '%s)\n"
+                              feature))))
+          ;; The value of the buffer counts, not the one at the time of loading.
+          (dolist (backend '(lsp-clangd lsp-ccls))
+            (with-temp-buffer
+              (setq-local c-c++-backend backend
+                          c-c++-dap-adapters '(c-c++-test-adapter))
+              (spacemacs//c-c++-setup-dap)))
+          (should-not (featurep 'c-c++-test-adapter))
+          (require 'dap-mode)
+          (should (featurep 'c-c++-test-adapter)))
+      (delete-directory dir t))))
+
+;;; c-c++-utest.el ends here
