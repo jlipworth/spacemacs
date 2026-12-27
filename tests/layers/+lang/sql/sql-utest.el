@@ -248,6 +248,7 @@
   (should-not (featurep 'sqlfmt))
   (setq sql-test--keys nil)
   (sql/init-sqlfmt)
+  (should (commandp (cdr (assoc "=r" (sql-test--keys 'sql-mode)))))
   (let* ((format-buffer (cdr (assoc "==" (sql-test--keys 'sql-mode))))
          (dir (make-temp-file "sql-utest-" t))
          (sqlfmt-executable (expand-file-name "sqlfmt" dir))
