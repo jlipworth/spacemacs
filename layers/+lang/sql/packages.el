@@ -54,7 +54,8 @@
       ;; sqli buffer
       "bb" 'sql-show-sqli-buffer
       "bc" 'sql-connect
-      "bs" 'sql-set-sqli-buffer
+      ;; lsp-mode binds "bs" to `lsp-workspace-shutdown'
+      (if (eq sql-backend 'lsp) "bi" "bs") 'sql-set-sqli-buffer
 
       ;; dialects
       "hk" 'spacemacs/sql-highlight

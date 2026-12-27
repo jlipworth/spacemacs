@@ -53,6 +53,19 @@
     (sql/init-sql)
     (sql-test--keys 'sql-mode)))
 
+(ert-deftest sql-keys-are-not-shadowed-by-lsp ()
+  (let ((keys (sql-test--bind-keys 'lsp)))
+    (spacemacs/lsp-bind-keys)
+    (let ((lsp-keys (sql-test--keys 'lsp-mode)))
+      (should (assoc "bs" lsp-keys))
+      (should-not (cl-intersection (mapcar #'car keys) (mapcar #'car lsp-keys)
+                                   :test #'equal)))
+    (should (rassq 'sql-set-sqli-buffer keys))))
+
+(ert-deftest sql-keys-stay-without-lsp ()
+  (should (eq (cdr (assoc "bs" (sql-test--bind-keys 'company-sql)))
+              'sql-set-sqli-buffer)))
+
 (ert-deftest sql-send-line-and-focus-moves-to-the-next-line ()
   (let ((sqli (generate-new-buffer "*sql-test-sqli*"))
         sent)
