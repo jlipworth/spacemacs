@@ -1,0 +1,61 @@
+# Accepted findings: a regexp matched against "[layer] check: detail", two spaces, "# reason".
+# A run says which entries of its layers were not needed any more.
+^\[confluence\] package not installed: confluence$  # #137
+^\[pact\] package not installed: (pact-mode|flycheck-pact)$  # #137
+^\[ruby\] package not installed: robe$  # #137
+^\[ruby\] mode does not start: ruby-mode: \(void-function robe-mode\)$  # #137
+^\[twitter\] package not installed: twittering-mode$  # #137
+^\[twitter\] key bound to a missing command: SPC .*: twit \(  # #137
+^\[fsharp\] (startup|reload) error: Error \(use-package\): eglot-fsharp/:init: Cannot open load file: No such file or directory, f$  # #137
+^\[phoenix\] mode does not start: elixir-mode: \(void-function alchemist-mode\)$  # #137
+^\[phoenix\] key bound to a missing command: .*: alchemist-phoenix-(find-channels|find-controllers|find-models|find-static|find-templates|find-views|find-web|router|routes) \(  # #137
+^\[rcirc\] package does not load: helm-rcirc: \(error .* failed to provide feature ‘helm-rcirc’\"\)$  # #137
+^\[rcirc\] package does not load: rcirc-color: \(wrong-number-of-arguments #<subr min> 0\)$  # #137
+^\[(rcirc|all)\] (reload|first start) error: (Error \(use-package\): rcirc/:config: (Wrong number of arguments: #<subr min>, 0|Wrong type argument: number-or-marker-p, nil) ?)+$  # #137
+^\[rcirc\] compiler: layers/\+chat/rcirc/funcs\.el: ‘when’ with empty body$  # #137
+^\[jabber\] reload error: (Error \(use-package\): jabber/:config: Symbol’s value as variable is void: jabber-roster-mode-map ?)+$  # #137
+^\[extempore\] reload error: (Error \(use-package\): extempore-mode/:config: Invalid face: extempore-sb-blink-face ?)+$  # #137
+^\[dash\] reload error: (Error \(use-package\): helm-dash/:config: Opening directory: No such file or directory, \S+/\.docsets ?)+$  # #137
+^\[rebox\] reload error: (Error \(use-package\): rebox2/:config: Style 371 defined more than once ?)+$  # #137
+^\[major-modes\] package does not load: hoon-mode: \(file-missing .*/hoon-dictionary\.json\"\)$  # #137
+^\[major-modes\] key bound to a missing command: SPC .*: ebuild-run-echangelog \(  # #137
+^\[mu4e\] keys for an invalid mode: 'mu4e-(view|list)-modes in  # #137
+^\[coq\] key bound to a missing command: .*: coq-(About|About-with-all|About-with-implicits|Check|Check-show-all|Check-show-implicits|Print|Print-with-all|Print-with-implicits|end-Section|insert-command|insert-intros|insert-requires|insert-section-or-module|insert-tactic|insert-tactical) \(  # #137
+^\[coq\] key bound to a missing command: .*: (pg-response-clear-displays|proof-interrupt-process|proof-layout-windows|proof-shell-exit) \(  # #137
+^\[eaf\] key bound to a missing command: .*: eaf-(create-mindmap|open-browser|open-browser-with-history|open-camera|open-jupyter|open-mindmap|open-music-player|open-office|open-system-monitor|open-terminal|search-it) \(  # #137
+^\[cfengine\] key bound to a missing command: SPC .*: cfengine3-reformat-json-string \(  # #137
+^\[clojure\] key bound to a missing command: SPC .*: cider-profile-(samples|var-summary|var-profiled-p) \(  # #137
+^\[clojure\] key bound twice: .* hc: cider-cheatsheet \(\S+\), helm-cider-cheatsheet \(\S+\)$  # #137
+^\[floobits\] key bound to a missing command: SPC .*: spacemacs/floobits-load-rcfile \(  # #137
+^\[llm-client\] key bound to a missing command: SPC .*: gptel-agent-update \(  # #137
+^\[openai\] key bound to a missing command: SPC .*: openai-embedding-create \(  # #137
+^\[purescript\] key bound to a missing command: SPC .*: psci/load-project-modules! \(  # #137
+^\[whisper\] key bound to a missing command: SPC .*: whisper-file-run \(  # #137
+^\[elixir\] compiler: layers/\+lang/elixir/funcs\.el: ‘looking-back’ called with 1 argument,  # #137
+^\[elm\] compiler: layers/\+lang/elm/funcs\.el: ‘elm-repl-push’ called with 0 arguments,  # #137
+^\[github-copilot\] compiler: layers/\+web-services/github-copilot/funcs\.el: function ‘github-copilot/insert-golem-commit-message’ defined multiple times  # #137
+^\[reasonml\] compiler: layers/\+lang/reasonml/packages\.el: misplaced interactive spec: ‘\(interactive\)’$  # #137
+^\[all\] (reload|first start) error: (Error \(use-package\): rebox2/:config: Style 371 defined more than once ?)+$  # #137, rebox
+^\[emacs-lisp\] key bound twice: SPC m \[emacs-lisp-mode\] (tb: spacemacs/ert-run-tests-buffer|tq: ert) \(\S+\), overseer-test-(this-buffer|quiet) \(\S+\)$  # #26
+^\[distribution\] key bound twice: SPC TT: spacemacs/toggle-transparent-frame \(\S+\), spacemacs/scale-transparency-transient-state/body \(\S+\)$  # #138
+^\[distribution\] key bound twice: SPC qr: spacemacs/restart-emacs-builtin \(\S+\), spacemacs/restart-emacs-resume-layouts \(\S+\)$  # a fallback for when the package restart-emacs is excluded
+^\[distribution\] key bound twice: SPC p[a-zA-Z]: (projectile-\S+) \([^)]*\), helm-\1 \([^)]*\)$  # helm-projectile replaces projectile
+^\[distribution\] package does not load: centered-cursor-mode: \(void-variable mouse-wheel-up-event\)$  # centered-cursor-mode, in an Emacs without mouse support only
+^\[distribution\] compiler: layers/\+spacemacs/spacemacs-defaults/funcs\.el: ‘tramp-make-tramp-file-name’ called with 7 arguments  # the old calling form, Tramp still accepts it
+^\[json\] key bound twice: SPC m \[json-mode\] ==: spacemacs/json-reformat-dwim \(\S+\), web-beautify-js \(\S+\)$  # web-beautify is the default formatter
+^\[lsp\] package does not load: lsp-origami: \(error \"Invalid face box\" :line-width 1 :color unspecified\)$  # there are no colors in batch mode
+^\[mu4e\] (startup|reload) error: Could not activate `mu4e'\.   # comes with the mail program, not from an archive
+^\[all\] (startup|reload|first start) error: Could not activate `mu4e'\.   # comes with the mail program, not from an archive
+^\[mu4e\] (package does not load: helm-mu|command does not load: SPC \S+ helm-mu(-contacts)?): \(file-missing "Cannot open load file" "No such file or directory" "mu4e"\)$  # comes with the mail program, not from an archive
+^\[mu4e\] key bound to a missing command: SPC .*: mu4e \(  # comes with the mail program, not from an archive
+^\[spotify\] (package|command) does not load: .*spotify.*: \(error \"Platform not supported\"\)$  # needs a running desktop
+^\[default[^]]*\] error during: .*helm--execute-persistent-action-timer  # #161
+^\[csharp\] reload adds a layer: (auto-completion|lsp|syntax-checking)$  # #174
+^\[(javascript|react|svelte|typescript|vue)\] reload adds a layer: tern$  # #174
+^\[typescript\] reload adds a layer: tide$  # #174
+^\[scala\] reload adds a layer: dap$  # #174
+^\[(ruby|ruby-on-rails|puppet)\] reload adds a layer: prettier$  # #174
+^\[distribution\] (file does not compile|compiler): core/core-documentation\.el: (\(error "No result"\)|Cannot open load file: No such file or directory, f)$  # only for publishing the documentation, with a layer which brings the package f
+^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
+^\[github-copilot\] key bound to a missing command: SPC .*: copilot-chat-transient \(  # copilot-chat left MELPA on 2026-12-26
+^\[github-copilot\] reload error: (Error \(use-package\): copilot-chat/:config: Symbol’s value as variable is void: copilot-chat-prompt-mode-map ?)+$  # copilot-chat left MELPA on 2026-12-26
