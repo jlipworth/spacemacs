@@ -24,9 +24,19 @@
 
 ;; lsp
 (defun spacemacs//shell-scripts-setup-backend ()
-  "Conditionally setup shell-scripts backend."
-  (when (eq shell-scripts-backend 'lsp)
+  "Conditionally setup shell-scripts backend.
+The language server supports only some shells, for example not zsh."
+  (when (and (eq shell-scripts-backend 'lsp)
+             (memq sh-shell (or (bound-and-true-p lsp-bash-allowed-shells)
+                                '(sh bash))))
     (lsp-deferred)))
+
+(defun spacemacs//shell-scripts-setup-bashate ()
+  "Set up bashate, but don't use it for shells it cannot parse, such as zsh."
+  (flycheck-bashate-setup)
+  (unless (memq sh-shell '(sh bash))
+    (setq-local flycheck-disabled-checkers
+                (cons 'bashate flycheck-disabled-checkers))))
 
 (defun spacemacs//shell-scripts-setup-company ()
   "Conditionally setup company based on backend."

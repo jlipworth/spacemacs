@@ -51,7 +51,7 @@
 (defun shell-scripts/init-flycheck-bashate ()
   (use-package flycheck-bashate
     :defer t
-    :init (add-hook 'sh-mode-hook 'flycheck-bashate-setup)))
+    :init (add-hook 'sh-mode-hook 'spacemacs//shell-scripts-setup-bashate)))
 
 (defun shell-scripts/init-fish-mode ()
   (use-package fish-mode
