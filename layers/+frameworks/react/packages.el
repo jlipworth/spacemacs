@@ -25,6 +25,7 @@
   '(
     add-node-modules-path
     company
+    dap-mode
     emmet-mode
     evil-matchit
     flycheck
@@ -43,6 +44,11 @@
 
 (defun react/post-init-company ()
   (add-hook 'rjsx-mode-local-vars-hook #'spacemacs//react-setup-company))
+
+(defun react/pre-init-dap-mode ()
+  (when (eq javascript-backend 'lsp)
+    (add-to-list 'spacemacs--dap-supported-modes 'rjsx-mode))
+  (add-hook 'rjsx-mode-local-vars-hook #'spacemacs//javascript-setup-dap))
 
 (defun react/post-init-emmet-mode ()
   (add-hook 'rjsx-mode-hook 'spacemacs/react-emmet-mode))

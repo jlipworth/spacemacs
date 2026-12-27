@@ -15,6 +15,7 @@
   - [[#tide][Tide]]
     - [[#notes][Notes]]
   - [[#language-server-protocol][Language Server Protocol]]
+  - [[#debugger-dap-integration][Debugger (dap integration)]]
 - [[#key-bindings][Key bindings]]
   - [[#typescript-major-mode][Typescript Major Mode]]
   - [[#reference-major-mode][Reference Major Mode]]
@@ -169,6 +170,9 @@ then set the variable =typescript-lsp-linter= to =nil=.
                 typescript-backend 'lsp
                 typescript-lsp-linter nil)))
 #+END_SRC
+
+** Debugger (dap integration)
+See the [[file:../javascript/README.org][javascript layer]] documentation.
 
 * Key bindings
 ** Typescript Major Mode

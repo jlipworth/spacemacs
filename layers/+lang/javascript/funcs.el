@@ -79,7 +79,15 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
   "Setup DAP integration."
   (with-eval-after-load 'dap-mode
     (require 'dap-firefox)
-    (require 'dap-chrome)))
+    (require 'dap-chrome)
+    ;; Node.js, for JavaScript and TypeScript
+    (require 'dap-js)
+    (dap-register-debug-template "Node Run Current File"
+                                 (list :type "pwa-node"
+                                       :request "launch"
+                                       :name "Node Run Current File"
+                                       :cwd "${workspaceFolder}"
+                                       :program "${file}"))))
 
 
 ;; tern
