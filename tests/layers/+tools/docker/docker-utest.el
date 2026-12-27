@@ -1,7 +1,7 @@
 ;;; docker-utest.el --- Unit tests for the docker layer -*- lexical-binding: t; -*-
 
-;; Run in an isolated batch Emacs with evil, docker and their
-;; dependencies on `load-path'.  No Docker command is run.
+;; Run in an isolated batch Emacs with evil, docker, flycheck, lsp-mode and
+;; their dependencies on `load-path'.  No Docker command is run.
 (require 'cl-lib)
 (require 'ert)
 (require 'use-package nil t)
@@ -25,3 +25,11 @@
     (should (eq (lookup-key keys "L") 'docker-container-logs))
     (should-not (lookup-key keys "l"))
     (should-not (lookup-key keys "N"))))
+
+(ert-deftest docker-hadolint-runs-after-lsp ()
+  "Flycheck runs hadolint after the `lsp' checker."
+  (skip-unless (and (require 'flycheck nil t) (locate-library "lsp-diagnostics")))
+  (cl-letf (((symbol-function 'spacemacs/enable-flycheck) #'ignore))
+    (docker/post-init-flycheck))
+  (require 'lsp-diagnostics)
+  (should (memq 'dockerfile-hadolint (flycheck-checker-get 'lsp 'next-checkers))))
