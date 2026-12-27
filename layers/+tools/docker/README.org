@@ -63,20 +63,17 @@ This can be done via npm:
 
 * Usage
 ** TRAMP access to docker containers
-This relies on the [[https://github.com/emacs-pe/docker-tramp.el][docker-tramp]] package which uses =docker exec= available in
-docker versions > 1.3.
-
-=docker-tramp= adds a new prefix =/docker:= that you can use with ~SPC f f~,
-this prefix allows to access your docker containers and also provides
-auto-completion of the running containers.
+TRAMP itself supports Docker since Emacs 29. Use the prefix =/docker:= with
+~SPC f f~, for example =/docker:user@container:/path=, to access the files of a
+running container. The names of the running containers are completed.
 
 * Key bindings
 
 | Key binding | Description                                                       |
 |-------------+-------------------------------------------------------------------|
 | ~SPC a t d~ | entry point to interact with dockers, after that use ~?~ for help |
-| ~SPC m b~   | build current buffer                                              |
-| ~SPC m B~   | build current buffer without cache                                |
+| ~SPC m b~   | build current buffer (with the =lsp= backend: ~SPC m c b~)        |
+| ~SPC m B~   | build without cache (with the =lsp= backend: ~SPC m c B~)         |
 | ~SPC m d~   | shortcut for ~docker.el~ main menu                                |
 | ~SPC m i~   | shortcut for 'docker images' in the ~docker.el~ screen            |
 | ~SPC m p~   | shortcut for 'docker containers' in the ~docker.el~ screen        |
