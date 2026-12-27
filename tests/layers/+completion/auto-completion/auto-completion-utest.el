@@ -85,3 +85,26 @@ SMARTPARENS non-nil means to enable it first."
           (run-hook-with-args 'company-completion-cancelled-hook nil)
           (should (eq (lookup-key evil-insert-state-map (kbd "C-k")) binding)))
       (define-key evil-insert-state-map (kbd "C-k") binding))))
+
+(defun auto-completion-test--sorted-backend (command &rest _)
+  (pcase command
+    ('prefix "a")
+    ('candidates (list "ac" "ab"))
+    ('sorted t)))
+
+(ert-deftest spacemacs-snippets-keep-the-order-of-the-backend ()
+  (require 'company)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (spacemacs/load-yasnippet)
+    (yas-define-snippets 'emacs-lisp-mode '(("aa" "text" "aa")))
+    (let* ((auto-completion-enable-snippets-in-popup t)
+           (company-backend (spacemacs//show-snippets-in-company
+                             'auto-completion-test--sorted-backend)))
+      (insert "a")
+      (let ((candidates (company-calculate-candidates "a" nil "")))
+        (should (equal (seq-take candidates 2) '("ac" "ab")))
+        (should (member "aa" (nthcdr 2 candidates))))
+      ;; An existing group with snippets is left alone.
+      (should (equal (spacemacs//show-snippets-in-company company-backend)
+                     company-backend)))))

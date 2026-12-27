@@ -156,7 +156,7 @@
     ;; On first load merlin-company prepends a bare backend. It wins
     ;; before Company can consult the group with the user's snippets.
     (when (and (local-variable-p 'company-backends)
-               (member '(merlin-company-backend :with company-yasnippet)
+               (member '(merlin-company-backend :with company-yasnippet :separate)
                        company-backends))
       (setq-local company-backends (remq 'merlin-company-backend company-backends))))
   (spacemacs|add-company-backends
