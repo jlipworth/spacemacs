@@ -84,6 +84,33 @@ the narrowed diff must survive."
       (should (equal (buffer-string) "* commit\n+one\n"))
       (should-not face-remapping-alist))))
 
+(defvar magit-delta-mode)
+
+(ert-deftest git-delta-refresh-restores-only-the-face-remappings ()
+  "Enabling `magit-delta-mode' again loses the user's `magit-diff-refine-hunk'."
+  (let ((remappings '((magit-diff-added . default)
+                      (magit-diff-removed . default)
+                      (default . bold))))
+    (cl-letf (((symbol-function 'magit-delta-mode)
+               (lambda (&rest _) (error "Mode was enabled again"))))
+      (dolist (enabled '(t nil))
+        (with-temp-buffer
+          (setq-local magit-delta-mode enabled)
+          (setq-local face-remapping-alist (copy-sequence remappings))
+          (insert "+one\n")
+          (goto-char (point-min))
+          ;; Two diffs in one refresh, like unstaged and staged changes
+          (let ((git-magit-delta-max-size 1))
+            (spacemacs//magit-delta-keep-text #'ignore)
+            (spacemacs//magit-delta-keep-text #'ignore))
+          (should (equal face-remapping-alist '((default . bold))))
+          (dotimes (_ 2)
+            (spacemacs//magit-delta-hide-magit-colors)
+            (should (= (length face-remapping-alist) (if enabled 3 1)))
+            (should (seq-set-equal-p face-remapping-alist
+                                     (if enabled remappings
+                                       '((default . bold)))))))))))
+
 (ert-deftest git-repository-list-keys-do-not-need-magit ()
   "`magit-list-repositories' loads only `magit-repos'."
   (let ((after-load-alist nil)
