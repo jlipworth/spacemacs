@@ -14,3 +14,7 @@ This layer tweaks =org-mode= to integrate nicely into Spacemacs.
 - Support for automatically generated Table-Of-Contents via =toc-org=.
 - Support for custom bullet markers via =org-superstar=.
 - Support for a special view mode for org documents via =space-doc=.
+- Source blocks are fontified without running all hooks of their major mode, so
+  displaying one doesn't load LSP, snippets or syntax checking. If you use a mode
+  hook to change how code looks, add its function to
+  =spacemacs-org-src-fontify-functions=.

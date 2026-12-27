@@ -50,3 +50,32 @@ has been added."
     (remove-hook 'before-save-hook #'spacemacs//toc-org-maybe-enable-on-save t)
     (toc-org-enable)
     (toc-org-insert-toc)))
+
+
+
+(defvar spacemacs-org-src-fontify-functions
+  '(highlight-numbers-mode rainbow-delimiters-mode)
+  "Mode hook functions that affect how Org source blocks are fontified.
+Other hook functions don't run in the hidden buffers used for this.")
+
+(defun spacemacs//org-src-prepare-fontification-buffer (lang &rest _)
+  "Create the hidden buffer that fontifies Org source blocks in LANG.
+`org-src-font-lock-fontify-block' would run all hooks of the major mode in
+it, and thus load and start LSP, snippets, syntax checking and so on as soon
+as a source block is displayed."
+  (let* ((mode (org-src-get-lang-mode lang))
+         (name (format " *org-src-fontification:%s*" mode)))
+    (when (and (functionp mode) (not (get-buffer name)))
+      (with-current-buffer (get-buffer-create name)
+        ;; After an error Org tries again and reports it.
+        (ignore-errors
+          (delay-mode-hooks (funcall mode))
+          (dolist (function spacemacs-org-src-fontify-functions)
+            (when (seq-some (lambda (hook)
+                              (and (boundp hook)
+                                   (memq function
+                                         (ensure-list (default-value hook)))))
+                            delayed-mode-hooks)
+              (funcall function)))
+          (when (bound-and-true-p global-hl-todo-mode)
+            (hl-todo--turn-on-mode-if-desired)))))))

@@ -54,6 +54,8 @@
         ;; this is consistent with the value of
         ;; `helm-org-headings-max-depth'.
         org-imenu-depth 8)
+  (advice-add 'org-src-font-lock-fontify-block :before
+              #'spacemacs//org-src-prepare-fontification-buffer)
   (with-eval-after-load 'org
     (font-lock-add-keywords
      'org-mode '(("\\(@@html:<kbd>@@\\) \\(.*?\\) \\(@@html:</kbd>@@\\)"
