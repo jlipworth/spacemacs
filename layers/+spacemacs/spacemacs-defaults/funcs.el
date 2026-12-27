@@ -1393,13 +1393,21 @@ the default explorer."
 
 ;; BEGIN align functions
 
+;; The mark may not be set, and without a region its position means nothing.
+(defun spacemacs//align-repeat-bounds ()
+  "Return the bounds of the active region, or else of the current line."
+  (if (use-region-p)
+      (list (region-beginning) (region-end))
+    (list (line-beginning-position) (line-end-position))))
+
 ;; modified function from http://emacswiki.org/emacs/AlignCommands
 (defun spacemacs/align-repeat (start end regexp &optional justify-right after)
   "Repeat alignment with respect to the given regular expression.
 If JUSTIFY-RIGHT is non nil justify to the right instead of the
 left. If AFTER is non-nil, add whitespace to the left instead of
 the right."
-  (interactive "r\nsAlign regexp: ")
+  (interactive (append (spacemacs//align-repeat-bounds)
+                       (list (read-string "Align regexp: "))))
   (let* ((ws-regexp (if (string-empty-p regexp)
                         "\\(\\s-+\\)"
                       "\\(\\s-*\\)"))
@@ -1411,12 +1419,12 @@ the right."
     (unless (use-region-p)
       (save-excursion
         (while (and
-                (string-match-p complete-regexp (thing-at-point 'line))
+                (string-match-p complete-regexp (or (thing-at-point 'line) ""))
                 (= 0 (forward-line -1)))
           (setq start (line-beginning-position))))
       (save-excursion
         (while (and
-                (string-match-p complete-regexp (thing-at-point 'line))
+                (string-match-p complete-regexp (or (thing-at-point 'line) ""))
                 (= 0 (forward-line 1)))
           (setq end (line-end-position)))))
 
@@ -1439,7 +1447,8 @@ the right."
   (let* ((new-func (intern (concat "spacemacs/align-repeat-" name)))
          (new-func-defn
           `(defun ,new-func (start end switch)
-             (interactive "r\nP")
+             (interactive (append (spacemacs//align-repeat-bounds)
+                                  (list current-prefix-arg)))
              (let ((after (not (eq (if switch t nil) (if ,default-after t nil)))))
                (spacemacs/align-repeat start end ,regexp ,justify-right after)))))
     (put new-func 'function-documentation "Created by `spacemacs|create-align-repeat-x'.")
