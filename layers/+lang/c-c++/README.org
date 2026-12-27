@@ -576,6 +576,8 @@ A ~[ccls]~ suffix indicates that the binding is for the indicated backend only.
 |             | (e.g. switch between .cpp and .h, requires a project to work) |
 | ~SPC m g A~ | open matching file in another window                          |
 |             | (e.g. switch between .cpp and .h, requires a project to work) |
+| ~SPC m g o~ | open matching file found by =clangd=, in another window with  |
+|             | a prefix argument (=lsp-clangd= backend only)                 |
 
 *** cscope
 

@@ -71,4 +71,14 @@
     (load (expand-file-name "config.el" c-c++-test--layer-dir) nil t)
     (should (eq dap-lldb-debugged-program-function 'ignore))))
 
+(ert-deftest c-c++-clangd-switches-between-source-and-header ()
+  "SPC m g o runs the command of `lsp-mode' in both modes."
+  (let (c-c++-test--keys)
+    (with-temp-buffer
+      (spacemacs//c-c++-setup-backend)
+      (should (equal lsp-disabled-clients '(ccls))))
+    (dolist (mode '(c-mode c++-mode))
+      (should (member (list mode "go" 'lsp-clangd-find-other-file)
+                      c-c++-test--keys)))))
+
 ;;; c-c++-utest.el ends here

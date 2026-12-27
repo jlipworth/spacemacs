@@ -78,10 +78,10 @@
 
 (defun spacemacs//c-c++-setup-lsp-clangd ()
   "Setup LSP clangd."
-  ;; extensions
-  (spacemacs/lsp-define-extensions
-   "c-c++" "lsp-clangd"
-   'clangd-other-file "textDocument/switchSourceHeader" 'buffer-file-name)
+  ;; key bindings
+  (dolist (mode c-c++-modes)
+    (spacemacs/set-leader-keys-for-major-mode mode
+      "go" 'lsp-clangd-find-other-file))
   (setq-local lsp-disabled-clients '(ccls))
   (lsp-deferred))
 
