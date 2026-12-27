@@ -45,6 +45,7 @@
 (defun json/init-json-mode ()
   (use-package json-mode
     :defer t
+    :mode ("\\.jsonc\\'" . jsonc-mode)
     :init
     (unless (eq json-backend 'lsp)
       (spacemacs/declare-prefix-for-mode 'json-mode "mT" "toggle")
@@ -77,6 +78,7 @@
 (defun json/pre-init-prettier-js ()
   (when (eq json-fmt-tool 'prettier)
     (add-to-list 'spacemacs--prettier-modes 'json-mode)
+    (add-to-list 'spacemacs--prettier-modes 'jsonc-mode)
     (add-hook 'json-mode-hook #'spacemacs/json-setup-prettier)
     (when (eq json-fmt-on-save t)
       (add-hook 'json-mode-hook 'prettier-js-mode))))
