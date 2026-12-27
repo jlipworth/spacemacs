@@ -144,6 +144,23 @@
         (should-not (persp-with-name-exists-p "A")))
       (kill-buffer free))))
 
+(ert-deftest spacemacs-layouts-custom-layouts-never-share-a-key ()
+  (let (spacemacs--custom-layout-alist messages)
+    (cl-letf (((symbol-function 'spacemacs-buffer/message)
+               (lambda (&rest args) (push (apply #'format args) messages))))
+      ;; Both are expanded before the first one is evaluated.
+      (eval (macroexpand-all
+             '(progn
+               (spacemacs|define-custom-layout "@Test" :binding "t" :body nil)
+               (spacemacs|define-custom-layout "@Test" :binding "t" :body nil)
+               (spacemacs|define-custom-layout "@Mail" :binding "m" :body nil)
+               (spacemacs|define-custom-layout "@Other" :binding "t" :body nil)))
+            t))
+    (should (equal spacemacs--custom-layout-alist
+                   '(("t" . "@Other") ("m" . "@Mail"))))
+    (should (equal messages
+                   '("Replacing existing binding \"t\" for @Test with @Other")))))
+
 (ert-deftest spacemacs-layouts-close-keeps-and-kill-kills-buffers ()
   (layouts-test-with-layouts
     (let (a b shared)
