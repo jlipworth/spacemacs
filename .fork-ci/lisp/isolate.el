@@ -49,4 +49,7 @@
       nil (getenv "CI_RESULTS") t 'silent)))
   stats)
 (with-eval-after-load 'ert
-  (advice-add 'ert-run-tests-batch :filter-return #'ci--note-test-results))
+  (advice-add 'ert-run-tests-batch :filter-return #'ci--note-test-results)
+  ;; tests --each: run only this one.
+  (when-let* ((test (getenv "CI_TEST")))
+    (advice-add 'ert-run-tests-batch :filter-args (lambda (_) (list (intern test))))))
