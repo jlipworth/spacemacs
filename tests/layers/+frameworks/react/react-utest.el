@@ -90,11 +90,18 @@
                          "import React, { useState } from \"react\";\n"
                          "const React = require('react');\n"
                          "import React from 'preact/compat';\n"
-                         "// A component\n'use strict';\nimport x from 'react';\n"))
+                         "// A component\n'use strict';\nimport x from 'react';\n"
+                         "// old: import x from 'react'\nimport y from 'react';\n"
+                         "/* don't */ import x from 'react';\n"
+                         "const x = <p>Don't</p>;\nimport y from 'react';\n"
+                         "const r = /'/;\nimport y from 'react';\n"))
         (ert-info (content)
           (should (eq (react-test--mode "a.js" content) 'rjsx-mode))))
       (dolist (content '("const a = 1;\n"
-                         "const s = \"import x from 'react'\";\n"))
+                         "const s = \"import x from 'react'\";\n"
+                         "// old: import x from 'react'\nconst a = 1;\n"
+                         "/* moved from \"react\" */\nconst a = 1;\n"
+                         "const r = / from 'react'/;\n"))
         (ert-info (content)
           (should (eq (react-test--mode "a.js" content) 'js2-mode))))
       ;; Only JavaScript files.
