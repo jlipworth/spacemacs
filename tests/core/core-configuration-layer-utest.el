@@ -2349,6 +2349,113 @@ waited for longer than `dotspacemacs-elpa-timeout'."
       (delete-directory root t))))
 
 ;; ---------------------------------------------------------------------------
+;; configuration-layer//install-packages
+;; ---------------------------------------------------------------------------
+
+(cl-defun helper--install-packages-with-org
+    (&key (missing '(needs-org)) (version '(999 0)) excluded read-cache loaded)
+  "Install MISSING when Org is only built-in and archives offer VERSION of it.
+As during startup, the archives are not loaded yet. READ-CACHE replaces the
+function that loads the downloaded ones. EXCLUDED excludes Org.
+LOADED means that the built-in Org is loaded.
+Return the names of the installed packages, how often archives were loaded
+from the cache and refreshed, and the messages in the Spacemacs buffer."
+  (let* ((configuration-layer--indexed-packages (make-hash-table :test 'eq))
+         (configuration-layer--used-packages nil)
+         (features (if loaded (cons 'org features) (remq 'org features)))
+         (has-org (package-desc-create :name 'has-org :version '(1 0)
+                                       :reqs '((org (9 0)))))
+         (package-alist `((has-org ,has-org)))
+         (package-activated-list nil)
+         (package-archive-contents nil)
+         (reads 0)
+         (refreshes 0)
+         (load-archives
+          (lambda ()
+            (setq package-archive-contents
+                  `((org ,(package-desc-create :name 'org :version version))))))
+         installed messages)
+    (helper--add-layers (list (cfgl-layer :name 'layer1)) t)
+    (helper--add-packages
+     (list (cfgl-package :name 'needs-org :owners '(layer1)
+                         :location '(recipe :fetcher local))
+           (cfgl-package :name 'has-org :owners '(layer1) :location 'elpa))
+     t)
+    (helper--add-packages
+     (list (cfgl-package :name 'org :owners '(layer1) :location 'elpa
+                         :excluded excluded))
+     (not excluded))
+    (cl-letf (((symbol-function 'configuration-layer//configure-quelpa) 'ignore)
+              ((symbol-function 'configuration-layer/retrieve-package-archives)
+               (lambda (&rest _)
+                 (cl-incf refreshes)
+                 (funcall load-archives)))
+              ((symbol-function 'package-read-all-archive-contents)
+               (lambda ()
+                 (cl-incf reads)
+                 (funcall (or read-cache load-archives))))
+              ((symbol-function 'configuration-layer//install-package)
+               (lambda (_pkg pkg-name &rest _) (push pkg-name installed)))
+              ((symbol-function 'spacemacs-buffer/set-mode-line) 'ignore)
+              ((symbol-function 'spacemacs-buffer/append)
+               (lambda (msg &rest _) (push msg messages)))
+              ((symbol-function 'spacemacs//redisplay) 'ignore))
+      (configuration-layer//install-packages
+       (append missing '(has-org) (unless excluded '(org)))))
+    (list (nreverse installed) reads refreshes (nreverse messages))))
+
+(ert-deftest test-install-packages--newer-built-in-package-first ()
+  "Otherwise the other packages load the built-in version, and the new one
+is compiled against it."
+  (should (equal '(org needs-org)
+                 (car (helper--install-packages-with-org)))))
+
+(ert-deftest test-install-packages--older-built-in-package-is-not-installed ()
+  (should (equal '(needs-org)
+                 (car (helper--install-packages-with-org :version '(1 0))))))
+
+(ert-deftest test-install-packages--damaged-archive-cache ()
+  "Startup must not fail before the archives can be refreshed."
+  (let ((read-cache (lambda () (signal 'end-of-file nil))))
+    (should (equal '(org needs-org)
+                   (car (helper--install-packages-with-org
+                         :read-cache read-cache))))
+    (should-not (car (helper--install-packages-with-org
+                      :missing nil :read-cache read-cache)))))
+
+(ert-deftest test-install-packages--no-refresh-for-built-in-package-only ()
+  "Otherwise each start without network would try it again."
+  (should (equal '(nil 0) (let ((result (helper--install-packages-with-org
+                                         :missing nil)))
+                            (list (car result) (nth 2 result))))))
+
+(ert-deftest test-install-packages--ordinary-start-does-not-load-archives ()
+  (should (= 0 (nth 1 (helper--install-packages-with-org
+                       :missing nil :version '(1 0))))))
+
+(ert-deftest test-install-packages--keep-frozen-built-in-package ()
+  (let ((dotspacemacs-frozen-packages '(org)))
+    (should (equal '(needs-org) (car (helper--install-packages-with-org))))))
+
+(ert-deftest test-install-packages--keep-excluded-built-in-package ()
+  "Even if an installed package depends on it."
+  (should (equal '(needs-org)
+                 (car (helper--install-packages-with-org :excluded t)))))
+
+(ert-deftest test-install-packages--keep-loaded-built-in-package ()
+  "For example when a layer is installed lazily after Org has been used."
+  (should (equal '(needs-org)
+                 (car (helper--install-packages-with-org :loaded t)))))
+
+(ert-deftest test-install-packages--announce-all-packages ()
+  (should (member "Found 2 new package(s) to install...\n"
+                  (nth 3 (helper--install-packages-with-org)))))
+
+(ert-deftest test-install-packages--keep-held-built-in-package ()
+  (let ((package-load-list '((org "9.7") all)))
+    (should (equal '(needs-org) (car (helper--install-packages-with-org))))))
+
+;; ---------------------------------------------------------------------------
 ;; configuration-layer//new-version-available-p
 ;; ---------------------------------------------------------------------------
 
