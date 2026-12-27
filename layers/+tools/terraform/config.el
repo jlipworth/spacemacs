@@ -23,6 +23,8 @@
 
 ;; variables
 
+(spacemacs|define-jump-handlers terraform-mode)
+
 (defvar terraform-auto-format-on-save nil
   "If non-nil then call `terraform fmt' before saving the terraform buffer.")
 
