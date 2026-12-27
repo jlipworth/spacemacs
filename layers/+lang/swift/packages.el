@@ -53,9 +53,10 @@
 before activiting or switching to REPL."
       (let ((initial-buffer (current-buffer)))
         (apply func args)
-        (with-current-buffer swift-repl-buffer
-          (setq swift-repl-mode-previous-buffer initial-buffer))))
-    (advice-add 'swift-mode-run-repl :around #'spacemacs//swift-store-initial-buffer-name)
+        (unless (eq initial-buffer swift-mode:repl-buffer)
+          (with-current-buffer swift-mode:repl-buffer
+            (setq swift-repl-mode-previous-buffer initial-buffer)))))
+    (advice-add 'swift-mode:run-repl :around #'spacemacs//swift-store-initial-buffer-name)
 
     (defun spacemacs/swift-repl-mode-hook ()
       "Hook to run when starting an interactive swift mode repl"
@@ -65,20 +66,20 @@ before activiting or switching to REPL."
     (defun spacemacs/swift-repl-mode-switch-back ()
       "Switch back to from REPL to editor."
       (interactive)
-      (if swift-repl-mode-previous-buffer
+      (if (buffer-live-p swift-repl-mode-previous-buffer)
           (switch-to-buffer-other-window swift-repl-mode-previous-buffer)
         (message "No previous buffer")))
-    :config
-    (spacemacs/set-leader-keys-for-major-mode 'swift-mode
-      "'"  'swift-mode:run-repl
-      "ss" 'swift-mode:run-repl
-      "sb" 'swift-mode:send-buffer
-      "sr" 'swift-mode:send-region)
 
-    (with-eval-after-load 'swift-repl-mode-map
+    (with-eval-after-load 'swift-mode-repl
       ;; Switch back to editor from REPL
       (spacemacs/declare-prefix-for-mode 'swift-repl-mode "ms" "REPL")
       (spacemacs/set-leader-keys-for-major-mode 'swift-repl-mode
         "ss"  'spacemacs/swift-repl-mode-switch-back)
       (define-key swift-repl-mode-map
-                  (kbd "C-c C-z") 'spacemacs/swift-repl-mode-switch-back))))
+                  (kbd "C-c C-z") 'spacemacs/swift-repl-mode-switch-back))
+    :config
+    (spacemacs/set-leader-keys-for-major-mode 'swift-mode
+      "'"  'swift-mode:run-repl
+      "ss" 'swift-mode:run-repl
+      "sb" 'swift-mode:send-buffer
+      "sr" 'swift-mode:send-region)))
