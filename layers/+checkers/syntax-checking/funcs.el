@@ -28,6 +28,35 @@
              (not (eq 'not (car flycheck-global-modes))))
     (add-to-list 'flycheck-global-modes mode)))
 
+;; LSP
+(defvar-local spacemacs--flycheck-first-check-postponed nil
+  "Non-nil if the first syntax check has already been postponed for LSP.")
+
+(defun spacemacs//flycheck-let-lsp-start-first ()
+  "Postpone the first syntax check of a buffer in which LSP is about to start.
+LSP replaces the checker as soon as it is connected, so the first check would
+start a program only to discard its result.  Check anyway if LSP does not start."
+  (when (and flycheck-deferred-syntax-check
+             (bound-and-true-p lsp--buffer-deferred)
+             (not (bound-and-true-p lsp-mode))
+             (not spacemacs--flycheck-first-check-postponed)
+             (memq (if (boundp 'lsp-diagnostics-provider)
+                       lsp-diagnostics-provider
+                     :auto)
+                   '(:auto :flycheck nil)))
+    (setq spacemacs--flycheck-first-check-postponed t)
+    (flycheck-clean-deferred-check)
+    ;; `lsp-deferred' starts LSP after 0 seconds of idle time
+    (run-with-idle-timer 1 nil #'spacemacs//flycheck-check-without-lsp
+                         (current-buffer))))
+
+(defun spacemacs//flycheck-check-without-lsp (buffer)
+  "Check the syntax of BUFFER if LSP has not been started in it."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (unless (bound-and-true-p lsp-mode)
+        (flycheck-buffer-automatically 'mode-enabled)))))
+
 ;; toggle flycheck window
 (defun spacemacs/toggle-flycheck-error-list ()
   "Toggle flycheck's error list window.
