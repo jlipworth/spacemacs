@@ -32,3 +32,7 @@ Currently, only `lsp' is supported.  It is automatically used if
 the `lsp' layer is enabled.
 
 If `nil', LSP support is disabled.")
+
+(defvar rustic-load-optional-libraries nil
+  "If non-nil, loading Rustic also loads all of its libraries.
+The layer loads them itself, without Org.")

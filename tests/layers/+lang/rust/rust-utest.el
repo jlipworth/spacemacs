@@ -80,4 +80,23 @@
       (should (lsp-rust-analyzer-debug nil))
       (should (member "Rust::GDB Run Configuration" templates)))))
 
+;;; Loading Rustic
+
+(ert-deftest rust-rustic-loads-without-org ()
+  "Everything but Org Babel loads with Rustic; Babel follows Org."
+  (skip-unless (rust-test--rustic-p))
+  (rust-test--run-isolated
+   '(progn
+      (require 'use-package)
+      (test-load-layer)
+      (rust/init-rustic)
+      (require 'rustic)
+      (should-not (featurep 'org))
+      (should-not (featurep 'rustic-babel))
+      (dolist (command '(rustic-cargo-clippy-fix rustic-popup rustic-format-file
+                         rustic-doc-search rustic-setup-lsp))
+        (should (fboundp command)))
+      (require 'org)
+      (should (featurep 'rustic-babel)))))
+
 ;;; rust-utest.el ends here
