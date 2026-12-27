@@ -1423,8 +1423,16 @@ When BREAK-AT-POINT is non-nil (a prefix argument), set a breakpoint at point."
         (ocamldebug-break arg)
       (let* ((file (if in-debugger (car ocamldebug-last-frame) buffer-file-name))
              (root (buffer-local-value 'default-directory debugger))
-             (path (and file (spacemacs//ocaml-dune-relative-name file root)))
-             (module (cdr (assoc path modules)))
+             ;; ROOT has its true name. Resolve only the directory of FILE if
+             ;; needed, since Dune lists a linked source under its own name.
+             (module (and file
+                          (cl-some (lambda (dir)
+                                     (cdr (assoc (spacemacs//ocaml-dune-relative-name
+                                                  (expand-file-name (file-name-nondirectory file) dir)
+                                                  root)
+                                                 modules)))
+                                   (let ((dir (file-name-directory (expand-file-name file))))
+                                     (list dir (file-truename dir))))))
              (offset (cond (in-debugger (nth 1 ocamldebug-last-frame))
                            ((fboundp 'bufferpos-to-filepos)
                             (bufferpos-to-filepos (point) 'approximate))
