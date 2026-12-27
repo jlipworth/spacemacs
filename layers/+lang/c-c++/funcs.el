@@ -59,12 +59,6 @@
     ('rtags (spacemacs//c-c++-setup-rtags-flycheck))
     ('ycmd (spacemacs//c-c++-setup-ycmd-flycheck))))
 
-(defun spacemacs//c-c++-setup-format ()
-  "Conditionally setup format based on backend."
-  (pcase c-c++-backend
-    ('lsp-clangd (spacemacs//c-c++-setup-clang-format))
-    ('lsp-ccls (spacemacs//c-c++-setup-clang-format))))
-
 (defun spacemacs//c-c++-setup-semantic ()
   "Conditionally setup semantic based on backend."
   (pcase c-c++-backend
