@@ -1,0 +1,88 @@
+;;; shell-funcs-utest.el --- Shell layer tests -*- lexical-binding: t; -*-
+
+;; Run after initializing the shell layer in an isolated Emacs.
+;; The vterm tests need the compiled vterm module.
+
+(require 'cl-lib)
+(require 'ert)
+(require 'evil)
+
+(defvar shell-pop-internal-mode)
+(defvar vterm--redraw-immediately)
+(defvar vterm--redraw-timer)
+(defvar vterm--process)
+
+(defun shell-funcs-test--wait (predicate)
+  "Handle process output until PREDICATE returns non-nil, for 10 s at most."
+  (let ((end (+ (float-time) 10)) result)
+    (while (not (or (setq result (funcall predicate)) (> (float-time) end)))
+      (accept-process-output nil 0.05))
+    result))
+
+(defmacro shell-funcs-test--with-shell (process &rest body)
+  "Run BODY with an interactive shell PROCESS in the directory \"a\".
+The current directory of Emacs has the sub-directories \"a\" and \"b\"."
+  (declare (indent 1))
+  `(let* ((root (file-name-as-directory
+                 (file-truename (make-temp-file "shell-funcs" t))))
+          (default-directory root)
+          (process-environment (append '("ENV=" "PS1=ready> " "TERM=dumb")
+                                       process-environment)))
+     (make-directory "a")
+     (make-directory "b")
+     (unwind-protect
+         (with-temp-buffer
+           (let ((,process (let ((default-directory (concat root "a/")))
+                             (make-process :name "shell-funcs" :noquery t
+                                           :buffer (current-buffer)
+                                           :connection-type 'pty
+                                           :command '("/bin/sh" "-i")))))
+             (unwind-protect
+                 (progn
+                   (should (shell-funcs-test--wait
+                            (lambda () (string-search "ready>" (buffer-string)))))
+                   ,@body)
+               (delete-process ,process))))
+       (delete-directory root t))))
+
+(ert-deftest spacemacs-shell-pop-cd-aborts-a-half-typed-command ()
+  (skip-unless (not (memq system-type '(windows-nt ms-dos))))
+  (require 'shell-pop)
+  (shell-funcs-test--with-shell process
+    (let ((shell-pop-internal-mode "ansi-term")
+          (term-raw-map (make-sparse-keymap)))
+      (process-send-string process "touch half-typed ")
+      (require 'term)
+      (shell-pop--cd-to-cwd (concat root "b/"))
+      (process-send-string process "touch done\n")
+      (should (shell-funcs-test--wait
+               (lambda () (file-exists-p (concat root "b/done")))))
+      (should-not (directory-files (concat root "a") nil "^[^.]")))))
+
+(ert-deftest spacemacs-shell-pop-cd-only-when-needed ()
+  (skip-unless (and (not (memq system-type '(windows-nt ms-dos)))
+                    (or (file-directory-p "/proc/self")
+                        (executable-find "lsof"))))
+  (require 'shell-pop)
+  (shell-funcs-test--with-shell process
+    (let ((shell-pop-internal-mode "vterm")
+          typed)
+      (cl-letf (((symbol-function 'shell-pop--cd-to-cwd-vterm)
+                 (lambda (directory) (push directory typed))))
+        ;; The shell already is there.
+        (shell-pop--cd-to-cwd (concat root "a"))
+        (should-not typed)
+        ;; Nothing is known about the shell on a remote host.
+        (let ((default-directory "/ssh:host:/tmp/"))
+          (shell-pop--cd-to-cwd "/ssh:host:/tmp/other/")
+          (should-not typed))
+        (shell-pop--cd-to-cwd (concat root "b"))
+        (should (equal typed (list (concat root "b"))))
+        ;; A program runs in the shell.
+        (setq typed nil)
+        (process-send-string process "sleep 20\n")
+        (should (shell-funcs-test--wait
+                 (lambda () (numberp (process-running-child-p process)))))
+        (shell-pop--cd-to-cwd (concat root "b"))
+        (should-not typed)
+        (should (process-running-child-p process))))))
