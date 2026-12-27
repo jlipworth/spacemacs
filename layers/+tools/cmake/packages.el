@@ -57,5 +57,6 @@
   (use-package helm-ctest
     :defer t
     :init (dolist (mode cmake-modes)
+            (spacemacs/declare-prefix-for-mode mode "mp" "project")
             (spacemacs/set-leader-keys-for-major-mode mode
               "pt" 'helm-ctest))))
