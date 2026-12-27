@@ -37,6 +37,7 @@
 (defvar lsp-diagnostics-disabled-modes)
 (defvar flycheck-check-syntax-automatically)
 (defvar flycheck-checker)
+(defvar flycheck-annotate-mode)
 (defvar flycheck-mode)
 (defvar lsp-mode)
 (defvar lsp-ui-sideline-mode)
@@ -174,7 +175,28 @@
 
 (ert-deftest syntax-checking-annotations-follow-flycheck-mode ()
   (syntax-checking-test--load-flycheck)
-  (should (memq 'flycheck-annotate-mode flycheck-mode-hook)))
+  (with-temp-buffer
+    (setq-local flycheck-mode t)
+    (run-hooks 'flycheck-mode-hook)
+    (should flycheck-annotate-mode)
+    ;; LSP enables Flycheck again after the user turned annotations off
+    (flycheck-annotate-mode -1)
+    (run-hooks 'flycheck-mode-hook)
+    (should-not flycheck-annotate-mode)))
+
+(ert-deftest syntax-checking-annotations-keep-the-style-of-the-buffer ()
+  (syntax-checking-test--load-flycheck)
+  (dolist (style '(eol nil))
+    (with-temp-buffer
+      (setq-local flycheck-annotate-current-line-style style
+                  lsp-ui-sideline-show-diagnostics t)
+      ;; enabled twice, then disabled twice
+      (dolist (enabled '(t t nil nil))
+        (setq-local lsp-ui-sideline-mode enabled)
+        (run-hooks 'lsp-ui-sideline-mode-hook)
+        (should (eq flycheck-annotate-current-line-style
+                    (unless enabled style))))
+      (should (local-variable-p 'flycheck-annotate-current-line-style)))))
 
 (ert-deftest syntax-checking-annotations-yield-to-lsp-ui-at-point ()
   (syntax-checking-test--load-flycheck)

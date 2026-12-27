@@ -73,7 +73,7 @@
     (when syntax-checking-enable-tooltips
       ;; `global-flycheck-annotate-mode' skips the modes that are not in
       ;; `flycheck-global-modes', where LSP or a layer enables Flycheck.
-      (add-hook 'flycheck-mode-hook #'flycheck-annotate-mode)
+      (add-hook 'flycheck-mode-hook #'spacemacs//flycheck-annotate)
       (add-hook 'lsp-ui-sideline-mode-hook
                 #'spacemacs//flycheck-annotate-yield-to-lsp-ui))
     (advice-add 'flycheck-perform-deferred-syntax-check
