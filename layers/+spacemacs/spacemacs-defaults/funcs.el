@@ -459,14 +459,25 @@ projectile cache and updates recentf list."
             (if new-filename new-filename
               (read-file-name
                (format "Rename %s to: " short-name)))))
+      ;; Into a directory, under the same name.
+      (when (directory-name-p new-filename)
+        (setq new-filename
+              (concat new-filename (file-name-nondirectory
+                                    (directory-file-name filename)))))
 
       ;; Rename filename to new-filename and error if new-filename already
       ;; exists. `dired-rename-file' handles renaming of directories and files.
       ;; It updates the name of all associated buffers.
-      (dired-rename-file filename new-filename nil)
+      (require 'dired-aux)
+      (defvar dired-overwrite-confirmed)
+      (let (dired-overwrite-confirmed)
+        (dired-rename-file filename new-filename nil))
 
       ;; Update recentf list.
       (when (fboundp 'recentf-add-file)
+        (when is-dir
+          (setq filename (file-name-as-directory filename)
+                new-filename (file-name-as-directory new-filename)))
         (seq-map
          (lambda (fp)
            (recentf-add-file
@@ -486,7 +497,7 @@ projectile cache and updates recentf list."
       (message "%s '%s' successfully renamed to '%s'"
                (if is-dir "Directory" "File")
                short-name
-               (file-name-nondirectory new-filename)))))
+               (file-name-nondirectory (directory-file-name new-filename))))))
 
 ;; originally from magnars
 (defun spacemacs/rename-buffer-visiting-a-file (&optional arg)
@@ -572,7 +583,7 @@ projectile cache and updates recentf list."
 If the buffer isn't visiting a file, ask if it should
 be saved to a file, or just renamed.
 
-If called without a prefix argument, the prompt is
+If called with a prefix argument, the prompt is
 initialized with the current directory instead of filename."
   (interactive "P")
   (let ((file (buffer-file-name)))
@@ -622,12 +633,14 @@ When ASK-USER is non-nil, user will be asked to confirm file
 removal."
   (interactive "f")
   (when (and filename (file-exists-p filename))
-    (let ((buffer (find-buffer-visiting filename)))
-      (when buffer
-        (kill-buffer buffer)))
     (when (or (not ask-user)
               (yes-or-no-p "Are you sure you want to delete this file? "))
-      (delete-file filename)
+      ;; Killing the buffer first could change what a relative name means, and
+      ;; lose edits if the file cannot be deleted.
+      (let ((buffer (find-buffer-visiting filename)))
+        (delete-file filename)
+        (when buffer
+          (kill-buffer buffer)))
       (when (and (configuration-layer/package-used-p 'projectile)
                  (projectile-project-p))
         (call-interactively #'projectile-invalidate-cache)))))
@@ -878,7 +891,8 @@ In Dired, the result will be the path of the file under cursor."
 (defun spacemacs/copy-file-name-base ()
   "Copy and show the file name of the current buffer without its extension."
   (interactive)
-  (if-let* ((file-name (file-name-base (spacemacs--file-path))))
+  (if-let* ((file-path (spacemacs--file-path))
+            (file-name (file-name-base file-path)))
       (progn
         (kill-new file-name)
         (message "%s" file-name))
@@ -1379,13 +1393,21 @@ the default explorer."
 
 ;; BEGIN align functions
 
+;; The mark may not be set, and without a region its position means nothing.
+(defun spacemacs//align-repeat-bounds ()
+  "Return the bounds of the active region, or else of the current line."
+  (if (use-region-p)
+      (list (region-beginning) (region-end))
+    (list (line-beginning-position) (line-end-position))))
+
 ;; modified function from http://emacswiki.org/emacs/AlignCommands
 (defun spacemacs/align-repeat (start end regexp &optional justify-right after)
   "Repeat alignment with respect to the given regular expression.
 If JUSTIFY-RIGHT is non nil justify to the right instead of the
 left. If AFTER is non-nil, add whitespace to the left instead of
 the right."
-  (interactive "r\nsAlign regexp: ")
+  (interactive (append (spacemacs//align-repeat-bounds)
+                       (list (read-string "Align regexp: "))))
   (let* ((ws-regexp (if (string-empty-p regexp)
                         "\\(\\s-+\\)"
                       "\\(\\s-*\\)"))
@@ -1397,12 +1419,12 @@ the right."
     (unless (use-region-p)
       (save-excursion
         (while (and
-                (string-match-p complete-regexp (thing-at-point 'line))
+                (string-match-p complete-regexp (or (thing-at-point 'line) ""))
                 (= 0 (forward-line -1)))
           (setq start (line-beginning-position))))
       (save-excursion
         (while (and
-                (string-match-p complete-regexp (thing-at-point 'line))
+                (string-match-p complete-regexp (or (thing-at-point 'line) ""))
                 (= 0 (forward-line 1)))
           (setq end (line-end-position)))))
 
@@ -1425,7 +1447,8 @@ the right."
   (let* ((new-func (intern (concat "spacemacs/align-repeat-" name)))
          (new-func-defn
           `(defun ,new-func (start end switch)
-             (interactive "r\nP")
+             (interactive (append (spacemacs//align-repeat-bounds)
+                                  (list current-prefix-arg)))
              (let ((after (not (eq (if switch t nil) (if ,default-after t nil)))))
                (spacemacs/align-repeat start end ,regexp ,justify-right after)))))
     (put new-func 'function-documentation "Created by `spacemacs|create-align-repeat-x'.")
@@ -1435,7 +1458,7 @@ the right."
 (spacemacs|create-align-repeat-x "semicolon" ";" nil t)
 (spacemacs|create-align-repeat-x "colon" ":" nil t)
 (spacemacs|create-align-repeat-x "equal" "=")
-(spacemacs|create-align-repeat-x "math-oper" "[+\\-*/]")
+(spacemacs|create-align-repeat-x "math-oper" "[-+*/]")
 (spacemacs|create-align-repeat-x "percent" "%")
 (spacemacs|create-align-repeat-x "ampersand" "&")
 (spacemacs|create-align-repeat-x "bar" "|")
@@ -1471,8 +1494,8 @@ default VISIT action suppressing the latter prompt.  With prefix
 FILENAME  a non-empty string as the name of the saved file.
 VISIT     When it's `:current', open FILENAME in current window.  When it's
           `:other', open FILENAME in another window.  When it's nil, only
-          save to FILENAME but does not visit it.  (Default to `:current'
-          when called from a LISP program.)
+          save to FILENAME but does not visit it.  (When called from a
+          LISP program, nil means `:other'.)
 
 When FILENAME already exists, it also asks the user whether to
 overwrite it."
@@ -1533,7 +1556,7 @@ With negative N, comment out original line and use the absolute value."
           (insert text))))
     (if use-region nil        ; Only if we're working with a line (not a region)
       (let ((pos (- (point) (line-beginning-position)))) ; Save column
-        (if (> 0 n)                     ; Comment out original with negative arg
+        (if (> 0 (or n 1))              ; Comment out original with negative arg
             (comment-region (line-beginning-position) (line-end-position)))
         (forward-line 1)
         (forward-char pos)))))

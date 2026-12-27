@@ -23,8 +23,6 @@
 
 (require 'cl-lib)
 (require 'ert)
-;; `spacemacs/rename-file' calls `dired-rename-file' and does not load it.
-(require 'dired-aux)
 
 (defvar defaults-test--trashed nil
   "The files moved to the trash.")
@@ -154,7 +152,25 @@ and the buffers which BODY creates are killed."
       (spacemacs/rename-file (concat dir "src") (concat dir "lib"))
       (should (equal (buffer-file-name buffer) (concat dir "lib/a.txt")))
       (should (file-exists-p (concat dir "lib/a.txt")))
-      (should (equal recentf-list (list (concat dir "lib/a.txt")))))))
+      (should (equal recentf-list (list (concat dir "lib/a.txt"))))
+      ;; Into another directory, named with a slash at the end.
+      (make-directory (concat dir "dest"))
+      (spacemacs/rename-file (concat dir "lib/") (concat dir "dest/"))
+      (should (equal (buffer-file-name buffer) (concat dir "dest/lib/a.txt")))
+      (should (equal recentf-list (list (concat dir "dest/lib/a.txt")))))))
+
+(ert-deftest defaults-rename-file-into-a-directory-keeps-the-name ()
+  (defvar dired-backup-overwrite) ; dired-aux may not be loaded yet
+  (defaults-test--in-directory dir
+    (let* ((file (defaults-test--file (concat dir "a.txt")))
+           (new (concat dir "sub/a.txt"))
+           (buffer (find-file-noselect file))
+           (dired-backup-overwrite 'always))
+      (make-directory (concat dir "sub"))
+      (spacemacs/rename-file file (concat dir "sub/"))
+      (should-not (file-exists-p file))
+      (should (file-exists-p new))
+      (should (equal (buffer-file-name buffer) new)))))
 
 (ert-deftest defaults-rename-file-does-not-overwrite ()
   (defaults-test--in-directory dir
@@ -254,8 +270,11 @@ and the buffers which BODY creates are killed."
            (other (defaults-test--file (concat dir "b.txt")))
            (buffer (find-file-noselect file)))
       (defaults-test--answering nil
-        (spacemacs/delete-file-confirm other))
+        (spacemacs/delete-file-confirm other)
+        (spacemacs/delete-file-confirm file))
       (should (file-exists-p other))
+      (should (file-exists-p file))
+      (should (buffer-live-p buffer))
       (spacemacs/delete-file file)
       (should-not (file-exists-p file))
       (should-not (buffer-live-p buffer)))))
@@ -285,6 +304,27 @@ and the buffers which BODY creates are killed."
           (when (file-exists-p b) (delete-file b)))))))
 
 ;; Files: copying paths
+
+(ert-deftest defaults-delete-file-takes-a-relative-name ()
+  (defaults-test--in-directory dir
+    (let ((file (defaults-test--file (concat dir "one/a.txt")))
+          (other (defaults-test--file (concat dir "two/a.txt"))))
+      ;; Killing the visiting buffer shows one in another directory.
+      (switch-to-buffer (get-buffer-create "defaults-other"))
+      (setq default-directory (concat dir "two/"))
+      (find-file file)
+      (spacemacs/delete-file "a.txt")
+      (should-not (file-exists-p file))
+      (should (file-exists-p other)))))
+
+(ert-deftest defaults-delete-file-keeps-the-buffer-on-failure ()
+  (defaults-test--in-directory dir
+    (let ((buffer (find-file-noselect (defaults-test--file (concat dir "a.txt")))))
+      (cl-letf (((symbol-function 'delete-file)
+                 (lambda (&rest _) (signal 'file-error '("Permission denied")))))
+        (should-error (spacemacs/delete-file (buffer-file-name buffer))
+                      :type 'file-error))
+      (should (buffer-live-p buffer)))))
 
 (ert-deftest defaults-copy-file-path-commands ()
   (defaults-test--in-directory dir
@@ -318,6 +358,7 @@ and the buffers which BODY creates are killed."
       (switch-to-buffer (get-buffer-create "defaults-plain"))
       (dolist (command '(spacemacs/copy-file-path
                          spacemacs/copy-file-name
+                         spacemacs/copy-file-name-base
                          spacemacs/copy-file-path-with-line
                          spacemacs/copy-file-path-with-line-column))
         (should-error (funcall command) :type 'user-error))
