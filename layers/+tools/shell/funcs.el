@@ -342,6 +342,43 @@ is achieved by adding the relevant text properties."
    ((configuration-layer/layer-used-p 'ivy)
     (define-key mode-map (kbd "M-r") 'spacemacs/counsel-vterm-search-history))))
 
+;; shell-pop
+
+(defun spacemacs//process-in-directory-p (process directory)
+  "Return non-nil if the local PROCESS is known to run in DIRECTORY.
+Ask the operating system, most shells do not tell Emacs where they are."
+  (let* ((pid (process-id process))
+         (current
+          (if (eq system-type 'darwin)
+              (with-temp-buffer
+                (ignore-errors
+                  (call-process "lsof" nil t nil
+                                "-a" "-d" "cwd" "-Fn" "-p" (format "%d" pid)))
+                (goto-char (point-min))
+                (when (re-search-forward "^n\\(/.*\\)" nil t)
+                  (match-string 1)))
+            (file-symlink-p (format "/proc/%d/cwd" pid)))))
+    (and current (file-equal-p current directory))))
+
+(defun spacemacs//shell-pop-prepare-cd (cwd)
+  "Return non-nil if `shell-pop' should type a cd to CWD into this shell.
+
+`shell-pop' types \"cd CWD\" and \"clear\" whenever it shows a shell.  Do
+not let it type into a program running in the shell, nor erase the output
+of a shell that already is in CWD.  Otherwise abort a half-typed command
+first, the cd would become a part of it and execute it."
+  (let ((process (get-buffer-process (current-buffer))))
+    (cond ((or (null process) (string= shell-pop-internal-mode "eshell")))
+          ;; A remote shell does not understand a TRAMP file name, and there
+          ;; is no way to know whether a program runs in it.
+          ((or (file-remote-p default-directory) (file-remote-p cwd)) nil)
+          ;; This is t instead of a number when it cannot be determined.
+          ((numberp (process-running-child-p process)) nil)
+          ((spacemacs//process-in-directory-p process cwd) nil)
+          (t (unless (string= shell-pop-internal-mode "shell")
+               (process-send-string process "\C-c"))
+             t))))
+
 (defun spacemacs/shell-pop-with-eshell-history-write (orig-fun &rest args)
   "Make sure that the eshell history is written before the window is closed."
   (unless (one-window-p)
