@@ -891,7 +891,8 @@ In Dired, the result will be the path of the file under cursor."
 (defun spacemacs/copy-file-name-base ()
   "Copy and show the file name of the current buffer without its extension."
   (interactive)
-  (if-let* ((file-name (file-name-base (spacemacs--file-path))))
+  (if-let* ((file-path (spacemacs--file-path))
+            (file-name (file-name-base file-path)))
       (progn
         (kill-new file-name)
         (message "%s" file-name))
