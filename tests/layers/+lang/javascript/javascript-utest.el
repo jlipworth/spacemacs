@@ -213,4 +213,16 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
           (setq buffer-file-name nil)))
       (should (memq 'jsonc-mode spacemacs--prettier-modes)))))
 
+(ert-deftest javascript-import-tool-adds-its-layer ()
+  (javascript-test--run-isolated
+   `(let (layers)
+      (defun configuration-layer/declare-layer-dependencies (names)
+        (setq layers (append names layers)))
+      (makunbound 'javascript-import-tool)
+      (load ,(concat javascript-test--layers-dir "+lang/javascript/layers.el") nil t)
+      (should-not (memq 'import-js layers))
+      (setq javascript-import-tool 'import-js)
+      (load ,(concat javascript-test--layers-dir "+lang/javascript/layers.el") nil t)
+      (should (memq 'import-js layers)))))
+
 ;;; javascript-utest.el ends here
