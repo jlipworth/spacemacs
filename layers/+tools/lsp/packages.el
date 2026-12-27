@@ -51,6 +51,7 @@
           lsp-vetur-global-snippets-dir (concat spacemacs-start-directory "snippets/vetur")
           lsp-ui-sideline-diagnostic-max-lines 20
           lsp-imenu-index-function #'lsp-imenu-create-categorized-index)
+    (add-hook 'lsp-completion-mode-hook #'spacemacs//lsp-show-snippets-in-company)
     ;; If you find something else should be ignored, you could also set them here
     :config
     (advice-add 'lsp--require-packages :override #'spacemacs//lsp-require-client-packages)

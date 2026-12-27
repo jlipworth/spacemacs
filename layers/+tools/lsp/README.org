@@ -185,6 +185,9 @@ To manage ~company-backends~ yourself you can set the layer variable ~lsp-manage
 The default value of ~lsp-manage-backends-manually~ is ~nil~, which means that ~lsp-mode~ handles the backend
 management, but it can also be either ~:all~ or a list of modes for which you want to manage the backends yourself.
 
+When ~auto-completion-enable-snippets-in-popup~ is non-nil, snippets are listed after the completions of the
+server. Their entry in ~company-backends~ is ~(company-capf :with company-yasnippet :separate)~.
+
 To make ~company~ provide completion candidates from ~company-capf~ combined with ~company-files~ in our ~go-mode~
 example, you can set it like this in your ~dotspacemacs/user-config~:
 
