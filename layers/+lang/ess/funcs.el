@@ -162,24 +162,6 @@ See https://github.com/emacs-ess/ESS/issues/300"
     (setq-local inhibit-field-text-motion nil)))
 
 
-;; Data viewer
-
-(defun spacemacs//ess-R-dv-type-of ()
-  "Return the type of the R object at point for `ess-R-dv-ctable'.
-The original cuts off the last letter of the class, so no object is
-recognized, and it cannot read objects with several classes."
-  (car (ess-get-words-from-vector
-        (format "local({ x <- %s; if (is.data.frame(x)) 'data.frame' else if (is.matrix(x)) 'matrix' else class(x)[1] })\n"
-                (current-word)))))
-
-(defun spacemacs//ess-R-dv-get (name)
-  "Return R code that prints the object NAME for `ess-R-data-view'.
-Print each row on one line, since `ess-R-dv-ctable' cannot read wrapped
-rows, and tibbles like other data frames."
-  (format "local({ x <- get(%s); op <- options(width = 10000L); on.exit(options(op)); print(if (is.data.frame(x)) as.data.frame(x) else x) })\n"
-          (ess-R-dv-quote name)))
-
-
 ;; Org Babel
 
 (defun spacemacs//ess-load-for-babel-session (session &rest _)
