@@ -53,16 +53,16 @@ To set explicitly do the following in your dotfile:
 
 #+BEGIN_SRC emacs-lisp
   (swift :variables
-          swift-backend 'lsp
-          swift-lsp-executable-path "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/sourcekit-lsp")
+          swift-backend 'lsp)
 #+END_SRC
 
 If this var is not set it will be set to =lsp= if the =lsp layer= is loaded.
 
 For the system to work you will also need
 the latest version of the lsp server from [[https://github.com/swiftlang/sourcekit-lsp][sourcekit-lsp]] or directly from your =Xcode= installation.
-The path to the server executable must be given in the layer
-variable =swift-lsp-executable-path=.
+By default =sourcekit-lsp= is looked up in your =PATH=. On macOS this finds
+the server of the active Xcode or Command Line Tools. To use another server, set
+the layer variable =swift-lsp-executable-path= to its path.
 
 NOTE: Key bindings for LSP are defined in the
 LSP layer. Also it is advisable to have a look
@@ -79,7 +79,7 @@ First check that you are able to run this from the command line:
   xcrun swift
 #+END_SRC
 
-Then validate that your lsp server is available under the given path if you are using lsp.
+If you are using lsp, then check that =sourcekit-lsp= (or the path you have set) can be run.
 
 ** REPL integration
 Unless configured by the user, the REPL will be invoked using the command
