@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run the CI checks, isolated from the live ~/.emacs.d: .fork-ci/run --help
+exec python3 "$(dirname "$0")/ci.py" "$@"

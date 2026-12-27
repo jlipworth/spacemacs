@@ -1,0 +1,21 @@
+#!/bin/sh
+# Install what the checks need into a Debian based Emacs image, as root.
+# Usage: image-setup [gui] [tools]
+set -eu
+packages="python3 git jq make gcc libc6-dev curl ca-certificates gnupg ripgrep aspell aspell-en cmigemo ledger
+    cmake libtool-bin"
+for kind in "$@"; do
+    case $kind in
+        gui) packages="$packages emacs-gtk xvfb xdotool dbus-x11 fonts-dejavu-core" ;;
+        tools) packages="$packages emacs-nox ocaml-nox ocaml-dune utop ocaml-findlib libalcotest-ocaml-dev libbisect-ppx-ocaml-dev
+            ocaml-merlin ocamlformat latexmk texlive-latex-base texlive-latex-recommended texlive-extra-utils texlive-bibtex-extra
+            latexdiff shellcheck python3-pylsp python3-flake8" ;;
+        *) echo "unknown kind: $kind" >&2; exit 2 ;;
+    esac
+done
+export DEBIAN_FRONTEND=noninteractive
+echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-ci-retries
+apt-get update -qq
+# shellcheck disable=SC2086
+apt-get install -y -qq --no-install-recommends $packages > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
+emacs --version | head -1
