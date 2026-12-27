@@ -274,7 +274,7 @@ variables (see `savehist-mode' and `savehist-additional-variables')."
            (unless (file-exists-p autosave-dir)
              (make-directory autosave-dir t))))
   (original (auto-save-visited-mode t))
-  (_ (setq auto-save-default nil
+  (t (setq auto-save-default nil
            auto-save-list-file-prefix nil)))
 
 ;; remove annoying ellipsis when printing sexp in message buffer
