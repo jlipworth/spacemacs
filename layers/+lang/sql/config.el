@@ -41,6 +41,8 @@ Possible values are `lsp' and `company-sql'.
 If `nil' then 'company-sql` is the default backend unless `lsp' layer is used")
 
 (defvar sql-lsp-sqls-workspace-config-path 'workspace
-  "Setup workspace configuration with json file. Possible values are:
-`workspace': {workspace directory}/.sqls/config.json
-`root': {root directory of workspace}/.sqls/config.json")
+  "Where to look for the sqls configuration `.sqls/config.json'.
+It is read once, when the server starts.  Possible values are:
+`workspace': the directory of the SQL file that starts the server
+`root': the root directory of the project
+nil: don't look for it, sqls reads only its own `~/.config/sqls/config.yml'")
