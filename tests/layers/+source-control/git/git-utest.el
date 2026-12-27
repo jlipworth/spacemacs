@@ -4,9 +4,18 @@
 (require 'cl-lib)
 (require 'ert)
 
+;; What the layer needs from Spacemacs
+(require 'use-package)
 (defmacro spacemacs|transient-state-format-hint (&rest _))
+(defmacro spacemacs|define-transient-state (&rest _))
+(defvar git-test--evilified nil)
+(defmacro evilified-state-evilify-map (map &rest args)
+  (let ((body `(push ',map git-test--evilified)))
+    (if-let* ((feature (plist-get args :eval-after-load)))
+        `(with-eval-after-load ',feature ,body)
+      body)))
 
-(dolist (file '("config.el" "funcs.el"))
+(dolist (file '("config.el" "funcs.el" "packages.el"))
   (load (expand-file-name
          (concat "../../../../layers/+source-control/git/" file)
          (file-name-directory (or load-file-name buffer-file-name)))
@@ -74,3 +83,15 @@ the narrowed diff must survive."
       (should (= (point) point))
       (should (equal (buffer-string) "* commit\n+one\n"))
       (should-not face-remapping-alist))))
+
+(ert-deftest git-repository-list-keys-do-not-need-magit ()
+  "`magit-list-repositories' loads only `magit-repos'."
+  (let ((after-load-alist nil)
+        (features (cl-set-difference features '(magit magit-repos)))
+        (git-test--evilified nil))
+    (cl-letf (((symbol-function 'spacemacs/declare-prefix) #'ignore)
+              ((symbol-function 'spacemacs/set-leader-keys) #'ignore))
+      (git/init-magit))
+    (should-not git-test--evilified)
+    (provide 'magit-repos)
+    (should (equal git-test--evilified '(magit-repolist-mode-map)))))
