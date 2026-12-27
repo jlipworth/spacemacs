@@ -169,6 +169,7 @@
     (dap-ui-many-windows-mode 1)
     (spacemacs//dap-setup-open-buffers)
     (when dap-enable-mouse-support
-      (spacemacs/toggle-dap-mouse-on))
+      (dolist (hook '(dap-session-created-hook dap-terminated-hook))
+        (add-hook hook #'spacemacs//dap-update-mouse-support)))
     (when dap-enable-ui-controls
       (spacemacs/toggle-dap-ui-controls-on))))
