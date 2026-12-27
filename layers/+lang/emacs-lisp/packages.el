@@ -292,12 +292,12 @@
     (spacemacs/set-leader-keys-for-major-mode 'emacs-lisp-mode
       "ta" 'overseer-test
       "tt" 'overseer-test-run-test
-      "tb" 'overseer-test-this-buffer
+      "tB" 'overseer-test-this-buffer
       "tf" 'overseer-test-file
       "tg" 'overseer-test-tags
       "tp" 'overseer-test-prompt
       "tA" 'overseer-test-debug
-      "tq" 'overseer-test-quiet
+      "tQ" 'overseer-test-quiet
       "tv" 'overseer-test-verbose
       "th" 'overseer-help)
     :config
