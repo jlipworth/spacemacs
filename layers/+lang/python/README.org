@@ -536,7 +536,7 @@ It provides the following key bindings:
 | Key binding | Description                        |
 |-------------+------------------------------------|
 | ~SPC m u v~ | Open the main UV transient menu    |
-| ~SPC m u a~ | Add regular dependencies           |
+| ~SPC m u a~ | Open the menu to add dependencies  |
 | ~SPC m u d~ | Remove dependencies                |
 | ~SPC m u l~ | Lock project dependencies          |
 | ~SPC m u e~ | Edit pyproject.toml file           |
