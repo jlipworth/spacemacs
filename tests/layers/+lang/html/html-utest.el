@@ -245,7 +245,8 @@ semicolons and after comments to the end of the line."
   (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"
                   "a { b: \"#{\"a;b\"}\"; }\n"
                   "a { b: \"#{'}' + \"a;b\"}\"; }\n"
-                  "a { b: '#{\"}\" + 'a;b'}'; }\n"))
+                  "a { b: '#{\"}\" + 'a;b'}'; }\n"
+                  "a { b: \"#{/* } */ \"a;b\"}\"; }\n"))
     (should-error (html-test--fold #'spacemacs/css-expand-statement text)
                   :type 'user-error)))
 
