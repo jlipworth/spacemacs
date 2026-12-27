@@ -38,7 +38,6 @@
         prettier-js
         pug-mode
         sass-mode
-        (scss-mode :location built-in)
         slim-mode
         smartparens
         tagedit
@@ -177,14 +176,6 @@
   (use-package sass-mode
     :defer t
     :mode ("\\.sass\\'" . sass-mode)))
-
-(defun html/init-scss-mode ()
-  ;; Emacs defines `scss-mode' in css-mode.el.
-  (use-package css-mode
-    :defer t
-    :init
-    (when scss-enable-lsp
-      (add-hook 'scss-mode-hook #'spacemacs//setup-lsp-for-web-mode-buffers t))))
 
 (defun html/init-slim-mode ()
   (use-package slim-mode
