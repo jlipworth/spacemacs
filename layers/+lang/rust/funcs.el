@@ -62,6 +62,14 @@ The adapters load `dap-mode', so leave them until the first debug command."
                                        :target nil
                                        :dap-compilation "cargo build"
                                        :dap-compilation-dir "${workspaceFolder}"
+                                       :cwd "${workspaceFolder}"))
+    (dap-register-debug-template "Rust::LLDB Run Configuration"
+                                 (list :type "lldb-vscode"
+                                       :request "launch"
+                                       :name "LLDB::Run"
+                                       :program "${workspaceFolder}/target/debug/${workspaceFolderBasename}"
+                                       :dap-compilation "cargo build"
+                                       :dap-compilation-dir "${workspaceFolder}"
                                        :cwd "${workspaceFolder}"))))
 
 (defun spacemacs//rust-load-dap (&rest _)
