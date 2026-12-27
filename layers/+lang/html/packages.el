@@ -38,7 +38,7 @@
         prettier-js
         pug-mode
         sass-mode
-        scss-mode
+        (scss-mode :location built-in)
         slim-mode
         smartparens
         tagedit
@@ -173,16 +173,12 @@
     :mode ("\\.sass\\'" . sass-mode)))
 
 (defun html/init-scss-mode ()
-  (use-package scss-mode
+  ;; Emacs defines `scss-mode' in css-mode.el.
+  (use-package css-mode
     :defer t
     :init
     (when scss-enable-lsp
-      (add-hook 'scss-mode-hook #'spacemacs//setup-lsp-for-web-mode-buffers t))
-    :config
-    ;; Workaround for old scss-mode from melpa, can be removed when we switch to the build in version in emacs 30 and later
-    (with-eval-after-load 'flymake
-      (require 'flymake-proc nil t))
-    :mode ("\\.scss\\'" . scss-mode)))
+      (add-hook 'scss-mode-hook #'spacemacs//setup-lsp-for-web-mode-buffers t))))
 
 (defun html/init-slim-mode ()
   (use-package slim-mode
