@@ -51,7 +51,12 @@
 (defun shell-scripts/init-flycheck-bashate ()
   (use-package flycheck-bashate
     :defer t
-    :init (add-hook 'sh-mode-hook 'spacemacs//shell-scripts-setup-bashate)))
+    :init (add-hook 'sh-mode-hook 'spacemacs//shell-scripts-setup-bashate)
+    :config
+    ;; Its setup puts `bashate' first, which would replace the other checkers.
+    (setq flycheck-checkers
+          (append (remq 'bashate flycheck-checkers) '(bashate)))
+    (flycheck-add-next-checker 'sh-shellcheck 'bashate)))
 
 (defun shell-scripts/init-fish-mode ()
   (use-package fish-mode
@@ -92,9 +97,12 @@
 
     (defun spacemacs//setup-shell ()
       (when (and buffer-file-name
-                 (string-match-p "\\.zsh\\'" buffer-file-name))
+                 (string-match-p
+                  "\\(?:\\.zsh\\|/\\.?z\\(?:log\\(?:in\\|out\\)\\|preztorc\\|profile\\|sh\\(?:env\\|rc\\)\\)\\)\\'"
+                  buffer-file-name))
         (sh-set-shell "zsh")))
-    (add-hook 'sh-mode-hook 'spacemacs//setup-shell)
+    ;; First, because the other functions depend on the shell.
+    (add-hook 'sh-mode-hook 'spacemacs//setup-shell -90)
     (add-hook 'sh-mode-hook 'spacemacs//shell-scripts-setup-backend)
     (add-hook 'after-save-hook 'spacemacs/scripts-make-buffer-file-executable-maybe)))
 

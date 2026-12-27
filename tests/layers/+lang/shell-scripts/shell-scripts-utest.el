@@ -72,7 +72,8 @@ They may also bind them when the first script opens."
         started)
     (cl-letf (((symbol-function 'lsp-deferred)
                (lambda () (push sh-shell started))))
-      (dolist (name '("a.zsh" ".zshrc" ".zshenv"))
+      (dolist (name '("a.zsh" ".zshrc" ".zshenv" ".zprofile" "zprofile"
+                      "zlogin" "zlogout" "zpreztorc" "zshrc" "zshenv"))
         (shell-scripts-test--with-file name
           (should (eq major-mode 'sh-mode))
           (should (eq sh-shell 'zsh))
@@ -81,6 +82,35 @@ They may also bind them when the first script opens."
       (shell-scripts-test--with-file "a.sh"
         (should-not (memq 'bashate flycheck-disabled-checkers)))
       (should (equal started '(sh))))))
+
+(ert-deftest shell-scripts-bashate-runs-after-the-other-checkers ()
+  (require 'flycheck)
+  (pcase-dolist (`(,shell ,missing . ,checkers)
+                 '(("bash" nil sh-bash sh-shellcheck bashate)
+                   ("sh" nil sh-posix-dash sh-shellcheck bashate)
+                   ("sh" ("dash") sh-posix-bash sh-shellcheck bashate)
+                   ("sh" ("shellcheck") sh-posix-dash bashate)
+                   ("bash" ("bash" "shellcheck") bashate)
+                   ("bash" ("bashate") sh-bash sh-shellcheck)))
+    (shell-scripts-test--with-file "a.sh"
+      (sh-set-shell shell)
+      (let* ((flycheck-executable-find
+              (lambda (name) (unless (member name missing) name)))
+             (checker (flycheck-get-checker-for-buffer))
+             used)
+        (while checker
+          (push checker used)
+          (setq checker (flycheck-get-next-checker-for-buffer checker)))
+        (should (equal (list shell missing (nreverse used))
+                       (list shell missing checkers)))))))
+
+(ert-deftest shell-scripts-names-ending-like-a-runcom-keep-their-shell ()
+  (let ((sh-shell-file "/bin/bash"))
+    (dolist (name '("setup-zlogin" "my-zprofile"))
+      (shell-scripts-test--with-file name
+        (insert "#!/bin/bash\n")
+        (sh-mode)
+        (should (eq sh-shell 'bash))))))
 
 (ert-deftest shell-scripts-prezto-runcoms-open-in-sh-mode ()
   (dolist (name '("zpreztorc" "zlogin" "zlogout" "zprofile" "zshenv" "zshrc"))
