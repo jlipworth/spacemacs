@@ -61,4 +61,9 @@
           "p" 'docker-containers))))
 
 (defun docker/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'dockerfile-mode))
+  (spacemacs/enable-flycheck 'dockerfile-mode)
+  ;; With LSP on, Flycheck uses only the `lsp' checker: run hadolint after it.
+  (with-eval-after-load 'flycheck
+    (with-eval-after-load 'lsp-diagnostics
+      (lsp-diagnostics-lsp-checker-if-needed)
+      (flycheck-add-next-checker 'lsp 'dockerfile-hadolint))))
