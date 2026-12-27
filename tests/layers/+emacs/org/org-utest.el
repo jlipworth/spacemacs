@@ -570,6 +570,25 @@
         (dolist (call '(company lsp backend user))
           (should (memq call calls)))))))
 
+(ert-deftest spacemacs-org-src-blocks-start-aliased-modes-once ()
+  "Org starts the mode itself if its name is an alias."
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (defvar calls 0)
+      (define-derived-mode xx-mode prog-mode "XX")
+      (defalias 'yy-mode 'xx-mode)
+      (add-hook 'xx-mode-hook (lambda () (setq calls (1+ calls))))
+      (with-temp-buffer
+        (insert "#+begin_src yy\nfoo\n#+end_src\n")
+        (org-mode)
+        (font-lock-ensure))
+      (should (= 1 calls)))))
+
 (ert-deftest spacemacs-org-src-blocks-run-failing-hooks-once ()
   (org-test--run-isolated
    `(progn

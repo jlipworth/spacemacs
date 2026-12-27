@@ -104,7 +104,10 @@ The first block is between START and END.  Do the same as
 load LSP, snippets, syntax checking and so on."
   (let* ((mode (org-src-get-lang-mode lang))
          (name (format " *org-src-fontification:%s*" mode)))
-    (when (and (functionp mode) (not (get-buffer name)))
+    (when (and (functionp mode)
+               ;; Org starts the mode again if its name is an alias.
+               (not (symbolp (symbol-function mode)))
+               (not (get-buffer name)))
       (let ((text (buffer-substring-no-properties start end)))
         (with-current-buffer (get-buffer-create name)
           (condition-case err
