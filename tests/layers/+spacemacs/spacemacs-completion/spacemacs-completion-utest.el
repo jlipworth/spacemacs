@@ -56,6 +56,21 @@
     (run-hook-with-args 'spacemacs-editing-style-hook
                         dotspacemacs-editing-style)))
 
+;; Ido is used without Helm, Ivy and Vertico; its packages are not needed here.
+(ert-deftest spacemacs-completion-ido-is-set-up ()
+  (require 'ido)
+  (let (ido-minibuffer-setup-hook ido-setup-hook)
+    (unwind-protect
+        (progn
+          (spacemacs-completion/init-ido-vertical-mode)
+          (should (equal ido-minibuffer-setup-hook
+                         '(spacemacs//ido-minibuffer-setup ido-vertical-mode)))
+          (should (commandp 'ido-vertical-mode))
+          (should (equal ido-setup-hook '(spacemacs//ido-setup)))
+          (should (commandp 'spacemacs/ido-navigation-transient-state/body)))
+      (advice-remove 'ido-read-internal
+                     'ido-read-internal@ido-read-internal-with-minibuffer-other-window))))
+
 (ert-deftest spacemacs-completion-helm-window-is-a-side-window ()
   (require 'helm)
   (let ((helm (get-buffer-create "*helm completion-test*"))

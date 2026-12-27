@@ -158,9 +158,9 @@
 
 (defun spacemacs-completion/init-ido-vertical-mode ()
   (use-package ido-vertical-mode
-    :defer t
+    :commands ido-vertical-mode
     :init
-    (add-hook 'ido-minibuffer-setup-hook ido-vertical-mode)
+    (add-hook 'ido-minibuffer-setup-hook 'ido-vertical-mode)
     (add-hook 'ido-minibuffer-setup-hook 'spacemacs//ido-minibuffer-setup)
     (add-hook 'ido-setup-hook 'spacemacs//ido-setup)
 
