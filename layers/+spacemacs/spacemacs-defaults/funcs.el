@@ -622,12 +622,14 @@ When ASK-USER is non-nil, user will be asked to confirm file
 removal."
   (interactive "f")
   (when (and filename (file-exists-p filename))
-    (let ((buffer (find-buffer-visiting filename)))
-      (when buffer
-        (kill-buffer buffer)))
     (when (or (not ask-user)
               (yes-or-no-p "Are you sure you want to delete this file? "))
-      (delete-file filename)
+      ;; Killing the buffer first could change what a relative name means, and
+      ;; lose edits if the file cannot be deleted.
+      (let ((buffer (find-buffer-visiting filename)))
+        (delete-file filename)
+        (when buffer
+          (kill-buffer buffer)))
       (when (and (configuration-layer/package-used-p 'projectile)
                  (projectile-project-p))
         (call-interactively #'projectile-invalidate-cache)))))
