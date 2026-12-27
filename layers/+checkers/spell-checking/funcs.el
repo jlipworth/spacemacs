@@ -56,6 +56,8 @@ SCOPE can be:
 `save' to save globally,
 `session' to save in current session or
 `buffer' for buffer local."
+  (require 'flyspell)
+  (ispell-set-spellchecker-params)      ; `flyspell-mode' may never have run
   (let ((current-location (point))
         (word (flyspell-get-word)))
     (when (consp word)

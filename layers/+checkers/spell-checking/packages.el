@@ -50,7 +50,7 @@
 (defun spell-checking/init-flyspell ()
   (use-package flyspell
     :defer t
-    :commands (spell-checking/change-dictionary)
+    :commands (flyspell-goto-next-error)
     :init
     (spacemacs|define-transient-state spell-checking
       :title "Spell Checking Transient State"
