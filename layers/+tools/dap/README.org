@@ -20,7 +20,7 @@
 - [[#references][References]]
 
 * Description
-Experimental integrated visual debugger using [[https://code.visualstudio.com/docs/extensionAPI/api-debugging][Debug Adapter Protocol]].
+Integrated visual debugger using [[https://code.visualstudio.com/docs/extensionAPI/api-debugging][Debug Adapter Protocol]].
 
 [[https://code.visualstudio.com/docs/extensionAPI/api-debugging][Debug Adapter Protocol]] is a wire protocol for communication between client and
 Debug Server. It similar to the [[https://github.com/Microsoft/language-server-protocol][LSP]] but providers integration with debug
@@ -63,9 +63,18 @@ See the =java= layer for further example on how to setup =dap-mode= correctly
 
 ** Variables
 
-| Variable name              | Default | Description                  |
-|----------------------------+---------+------------------------------|
-| =dap-enable-mouse-support= | t       | Enable/disable mouse support |
+| Variable name              | Default | Description                                            |
+|----------------------------+---------+--------------------------------------------------------|
+| =dap-enable-mouse-support= | t       | Show values under the mouse while a debug session runs |
+| =dap-enable-ui-controls=   | t       | Show floating debug buttons while a debug session runs |
+
+=dap-mode= is loaded by the first debug command, by a click in the fringe of an
+LSP buffer, or by opening a file with saved breakpoints. The layer sets
+=lsp-enable-dap-auto-configure= to =nil= because =lsp-mode= would otherwise load
+it with the first LSP buffer.
+
+The windows shown when the program stops are listed in
+=dap-auto-configure-features=. Set it to =nil= to show none.
 
 * Key bindings
 ** Declared prefixes
@@ -77,18 +86,17 @@ The following prefixes have been declared:
 | ~SPC d b~ | breakpoints       |
 | ~SPC d d~ | debugging         |
 | ~SPC d e~ | eval              |
-| ~SPC d I~ | inspect           |
 | ~SPC d w~ | debug windows     |
 | ~SPC d S~ | context switching |
 | ~SPC d T~ | toggles           |
 
 ** Transient state
 Most of the DAP functions can be easily repeated using the built-in DAP
-transient state which can be initiate with ~SPC m d .~.
+transient state which can be initiated with ~SPC d .~.
 
 | Key binding | Description           |
 |-------------+-----------------------|
-| ~SPC m d .~ | debug transient state |
+| ~SPC d .~   | debug transient state |
 
 ** Start/Stop
 
@@ -131,21 +139,18 @@ transient state which can be initiate with ~SPC m d .~.
 
 ** Evaluation and REPL
 
-| Key binding | Description         |
-|-------------+---------------------|
-| ~SPC d '_~  | Run debug REPL      |
-| ~SPC d e e~ | eval                |
-| ~SPC d e r~ | eval region         |
-| ~SPC d e t~ | eval value at point |
+| Key binding | Description          |
+|-------------+----------------------|
+| ~SPC d '~   | Run debug REPL       |
+| ~SPC d e e~ | eval                 |
+| ~SPC d e r~ | eval region          |
+| ~SPC d e t~ | eval value at point  |
+| ~SPC d e a~ | add watch expression |
 
 ** Inspection
 
 | Key binding | Description                               |
 |-------------+-------------------------------------------|
-| ~SPC d I i~ | inspect                                   |
-| ~SPC d I r~ | inspect region                            |
-| ~SPC d I t~ | inspect value at point                    |
-| ~SPC d v~   | inspect value at point                    |
 | ~SPC d w l~ | list local variables                      |
 | ~SPC d T m~ | toggle mouse support for value inspection |
 

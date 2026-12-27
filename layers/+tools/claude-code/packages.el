@@ -31,6 +31,12 @@
   "Initialize Claude Code IDE package."
   (use-package claude-code-ide
     :defer t
+    ;; The package has no autoloads for these commands.
+    :commands (claude-code-ide-config-menu
+               claude-code-ide-show-active-ports
+               claude-code-ide-show-mcp-sessions
+               claude-code-ide-show-version-info
+               claude-code-ide-toggle-debug-mode)
     :init
     (spacemacs/declare-prefix "$d" "Claude")
     (spacemacs/declare-prefix "$dd" "Debug")
@@ -44,7 +50,7 @@
       "$dl" 'claude-code-ide-list-sessions
       ;;  Navigation
       "$db" 'claude-code-ide-switch-to-buffer
-      "$db" 'claude-code-ide-toggle-window
+      "$dt" 'claude-code-ide-toggle
       ;; Interaction
       "$di" 'claude-code-ide-insert-at-mentioned
       "$dp" 'claude-code-ide-send-prompt

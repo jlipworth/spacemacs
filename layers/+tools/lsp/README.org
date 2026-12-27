@@ -71,7 +71,7 @@ under the derived mode t prefix by =(spacemacs/lsp-bind-keys-for-mode mode)=
 |--------------------------------------+--------------------------------------+-----------------------------------------------------------------------------------------------------------------|
 | =lsp-headerline-breadcrumb-enable=   | t                                    | When non-nil, shows breadcrumb on headerline.                                                                   |
 | =lsp-headerline-breadcrumb-segments= | ='(path-up-to-project file symbols)= | Display the path to the root of project, the name of the current file, and also its symbols. See details below. |
-| =lsp-lens-enable=                    | nil                                  | When non-nil, shows code lens when it's supported.                                                              |
+| =lsp-lens-enable=                    | t                                    | When non-nil, shows code lens when it's supported.                                                              |
 | =lsp-modeline-diagnostics-enable=    | t                                    | When non-nil, shows error diagnostics in modeline.                                                              |
 | =lsp-modeline-diagnostics-scope=     | =:project=                           | Displays all error statistcs per projects. See details below.                                                   |
 | =lsp-modeline-code-actions-enable=   | t                                    | When non-nil, shows available code actions in modeline.                                                         |
@@ -90,11 +90,11 @@ Code lens is a feature that displays ="actionable contextual information intersp
 In other words, it displays extra information of the source code, and allows you to perform certain actions.
 For example, the LSP server may decorate the entry point of a program, and also provides a quick access for running/debugging the program.
 
-To always display code lens,
+Code lenses are displayed by default. To disable them,
 
 #+BEGIN_SRC emacs-lisp
   (setq-default dotspacemacs-configuration-layers
-                '((lsp :variables lsp-lens-enable t)))
+                '((lsp :variables lsp-lens-enable nil)))
 #+END_SRC
 
 This doesn't have any effect when code lens is not supported by current language server.
@@ -185,6 +185,9 @@ To manage ~company-backends~ yourself you can set the layer variable ~lsp-manage
 The default value of ~lsp-manage-backends-manually~ is ~nil~, which means that ~lsp-mode~ handles the backend
 management, but it can also be either ~:all~ or a list of modes for which you want to manage the backends yourself.
 
+When ~auto-completion-enable-snippets-in-popup~ is non-nil, snippets are listed after the completions of the
+server. Their entry in ~company-backends~ is ~(company-capf :with company-yasnippet :separate)~.
+
 To make ~company~ provide completion candidates from ~company-capf~ combined with ~company-files~ in our ~go-mode~
 example, you can set it like this in your ~dotspacemacs/user-config~:
 
@@ -224,7 +227,6 @@ The lsp minor mode bindings are:
 | ~SPC m = r~   | format region (=lsp-mode=)                                                       |
 | ~SPC m = o~   | format (organise) imports                                                        |
 |---------------+----------------------------------------------------------------------------------|
-| Note          | /The ~f~, ~r~ and ~s~ actions are placeholders for imminent =lsp-mode= features/ |
 | ~SPC m a a~   | Execute code action                                                              |
 | ~SPC m a f~   | Execute fix action                                                               |
 | ~SPC m a r~   | Execute refactor action                                                          |
@@ -233,8 +235,8 @@ The lsp minor mode bindings are:
 | ~SPC m g t~   | goto type-definition (=lsp-mode=)                                                |
 | ~SPC m g e~   | browse flycheck errors (=lsp-treemacs=)                                          |
 | ~SPC m g M~   | browse file symbols (=lsp-ui-imenu=)                                             |
-| ~SPC m g h~   | goto call hierachy (=lsp-treemacs=)                                              |
-| ~SPC m g T~   | goto type hierachy (=lsp-treemacs=)                                              |
+| ~SPC m g h h~ | goto call hierarchy (=lsp-treemacs=)                                             |
+| ~SPC m g T~   | goto type hierarchy (=lsp-treemacs=)                                             |
 |---------------+----------------------------------------------------------------------------------|
 | Note          | /Replaced by the lsp-ui-peek equivalents when ~lsp-navigation~ is ~'peek~ /      |
 | ~SPC m g b~   | jump back (=xref= / =lsp=)                                                       |
@@ -244,19 +246,17 @@ The lsp minor mode bindings are:
 | ~SPC m g r~   | find references (=xref= / =lsp=)                                                 |
 | ~SPC m g s~   | find symbol in project (=helm-lsp=)                                              |
 | ~SPC m g S~   | find symbol in all projects (=helm-lsp=)                                         |
-| ~SPC m g p~   | goto previous (~xref-go-back~)                                                   |
 |---------------+----------------------------------------------------------------------------------|
 | Note          | /Omitted when ~lsp-navigation~ is ~'peek~ or ~'simple~ /                         |
 |               | /Bound under ~SPC m g~ rather than ~SPC m G~ when ~lsp-navigation~ == ~'peek~/   |
-| ~SPC m G b~   | jump back (=lsp-ui-peek=)                                                        |
+| ~SPC m G b~   | goto previous (=lsp-ui-peek= stack - see Note 2)                                 |
 | ~SPC m G i~   | find implementation (=lsp-ui-peek=)                                              |
 | ~SPC m G d~   | find definitions (=lsp-ui-peek=)                                                 |
 | ~SPC m G r~   | find references (=lsp-ui-peek=)                                                  |
 | ~SPC m G s~   | find workspace symbol (=lsp-ui-peek=)                                            |
 | ~SPC m G S~   | goto workspace symbol (~lsp-treemacs-symbols~)                                   |
-| ~SPC m G p~   | goto previous (=lsp-ui-peek= stack - see Note 2)                                 |
 | ~SPC m G n~   | goto next (=lsp-ui-peek stack= - see Note 2)                                     |
-| ~SPC m G E~   | browse flycheck errors (=lsp-ui=)                                                |
+| ~SPC m G e~   | browse flycheck errors (=lsp-ui=)                                                |
 |---------------+----------------------------------------------------------------------------------|
 | ~SPC m h h~   | describe thing at point                                                          |
 |---------------+----------------------------------------------------------------------------------|
@@ -273,6 +273,7 @@ The lsp minor mode bindings are:
 | ~SPC m T l S~ | toggle symbol info overlay symbol name                                           |
 | ~SPC m T l I~ | toggle symbol info overlay duplicates                                            |
 | ~SPC m T l l~ | toggle lenses                                                                    |
+| ~SPC m T l i~ | toggle inlay hints                                                               |
 |---------------+----------------------------------------------------------------------------------|
 | ~SPC m F r~   | Remove workspace folder                                                          |
 | ~SPC m F a~   | Add workspace folder                                                             |

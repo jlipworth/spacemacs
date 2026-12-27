@@ -129,7 +129,7 @@
           '("el" "elinks" "htop" "less" "ssh" "tmux" "top"))
 
     ;; automatically truncate buffer after output
-    (when (boundp 'eshell-output-filter-functions)
+    (with-eval-after-load 'esh-mode
       (add-hook 'eshell-output-filter-functions #'eshell-truncate-buffer))))
 
 (defun shell/pre-init-evil-collection ()
@@ -221,10 +221,10 @@
               (let ((inhibit-read-only  t))
                 (erase-buffer)))
              ;; Check for man command and execute it.
-             ((string-match "^[ \t]*man[ \t]*" command)
+             ((string-match "^[ \t]*man[ \t]+" command)
               (comint-send-string proc "\n")
               (setq command (replace-regexp-in-string
-                             "^[ \t]*man[ \t]*" "" command))
+                             "^[ \t]*man[ \t]+" "" command))
               (setq command (replace-regexp-in-string
                              "[ \t]+$" "" command))
               (funcall 'man command))
@@ -245,9 +245,7 @@
           shell-pop-term-shell      shell-default-term-shell
           shell-pop-full-span       shell-default-full-span)
 
-    ;; Make sure that eshell history is written before the window is closed
-    ;; see https://github.com/kyagi/shell-pop-el/issues/66
-    (advice-add 'shell-pop--kill-and-delete-window :around #'spacemacs/shell-pop-with-eshell-history-write)
+    (advice-add 'shell-pop--cd-to-cwd :before-while #'spacemacs//shell-pop-cd-p)
 
     (make-shell-pop-command "eshell" eshell)
     (make-shell-pop-command "term" term shell-pop-term-shell)
@@ -380,6 +378,7 @@
       [return] 'vterm-send-return
       (kbd "p") 'vterm-yank
       (kbd "u") 'vterm-undo)
+    (advice-add 'vterm--delayed-redraw :around #'spacemacs//vterm-keep-position)
     (add-hook 'vterm-mode-hook 'spacemacs/disable-hl-line-mode)
     (with-eval-after-load 'centered-cursor-mode
       (add-hook 'vterm-mode-hook 'spacemacs//inhibit-global-centered-cursor-mode))))

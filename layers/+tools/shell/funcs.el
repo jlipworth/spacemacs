@@ -103,7 +103,8 @@ SHELL is the SHELL function to use (i.e. when FUNC represents a terminal)."
          (,func ,shell)
        (shell-pop--set-shell-type
         'shell-pop-shell-type
-        (list ,name
+        ;; `shell-pop' only knows how to handle a comint shell as "shell".
+        (list ,(if (equal name "inferior-shell") "shell" name)
               ,(if (bound-and-true-p layouts-enable-local-variables)
                    `(concat "*" (spacemacs//current-layout-name) "-"
                             (if (file-remote-p default-directory)
@@ -159,7 +160,7 @@ E.g. `evil-change-whole-line' won't wipe the prompt. This
 is achieved by adding the relevant text properties."
   (let ((inhibit-field-text-motion t))
     (add-text-properties
-     (point-at-bol)
+     (line-beginning-position)
      (point)
      '(rear-nonsticky t
                       inhibit-line-move-field-capture t
@@ -342,10 +343,101 @@ is achieved by adding the relevant text properties."
    ((configuration-layer/layer-used-p 'ivy)
     (define-key mode-map (kbd "M-r") 'spacemacs/counsel-vterm-search-history))))
 
-(defun spacemacs/shell-pop-with-eshell-history-write (orig-fun &rest args)
-  "Make sure that the eshell history is written before the window is closed."
-  (unless (one-window-p)
-    (when (string= shell-pop-internal-mode "eshell")
-      (eshell-write-history)
-      (eshell-write-last-dir-ring)
-      (apply orig-fun args))))
+;; vterm
+
+(defvar-local spacemacs--vterm-cursor nil
+  "Position of the terminal cursor after the last redraw.")
+
+(defun spacemacs//vterm-keep-position (redraw buffer)
+  "Call REDRAW with BUFFER, but stay where the user reads earlier output.
+A redraw moves point to the terminal cursor.  Undo that in normal, visual
+and motion state when point was above the line of the cursor."
+  (let ((window (and (buffer-live-p buffer)
+                     (if (eq (window-buffer) buffer)
+                         (selected-window)
+                       (get-buffer-window buffer t)))))
+    (if (not window)
+        (funcall redraw buffer)
+      (with-current-buffer buffer
+        (let ((reading
+               (and spacemacs--vterm-cursor
+                    (memq (bound-and-true-p evil-state) '(normal visual motion))
+                    ;; Set when a key was sent to the terminal.
+                    (not vterm--redraw-immediately)
+                    (< (window-point window)
+                       (save-excursion
+                         (goto-char spacemacs--vterm-cursor)
+                         (line-beginning-position)))))
+              anchor anchor-line places)
+          (when reading
+            ;; A redraw replaces the lines of the screen, so markers do not
+            ;; work there.  Lines keep their number, except that the oldest
+            ;; ones are deleted; a line above the screen tells how many.
+            (let ((positions (list (window-point window) (window-start window)
+                                   (or (mark t) (point-min)))))
+              (save-excursion
+                (goto-char (point-max))
+                (forward-line (- (frame-height)))
+                (setq anchor (point-marker)
+                      anchor-line (line-number-at-pos)
+                      places (mapcar (lambda (position)
+                                       (goto-char position)
+                                       (cons (line-number-at-pos)
+                                             (current-column)))
+                                     positions)))))
+          (funcall redraw buffer)
+          (setq spacemacs--vterm-cursor (point))
+          (when reading
+            (let ((deleted (- anchor-line (line-number-at-pos anchor))))
+              (set-marker anchor nil)
+              (pcase-let ((`(,point ,start ,mark)
+                           (mapcar (lambda (place)
+                                     (goto-char (point-min))
+                                     (forward-line (- (car place) deleted 1))
+                                     (move-to-column (cdr place))
+                                     (point))
+                                   places)))
+                (when (mark t) (set-marker (mark-marker) mark))
+                (goto-char point)
+                (set-window-point window point)
+                (set-window-start window start t)))))))))
+
+;; shell-pop
+
+(defun spacemacs//process-in-directory-p (process directory)
+  "Return non-nil if the local PROCESS is known to run in DIRECTORY.
+Ask the operating system, most shells do not tell Emacs where they are."
+  (let* ((pid (process-id process))
+         (current
+          (if (eq system-type 'darwin)
+              (with-temp-buffer
+                (ignore-errors
+                  (call-process "lsof" nil t nil
+                                "-a" "-d" "cwd" "-Fn" "-p" (format "%d" pid)))
+                (goto-char (point-min))
+                (when (re-search-forward "^n\\(/.*\\)" nil t)
+                  (match-string 1)))
+            (file-symlink-p (format "/proc/%d/cwd" pid)))))
+    (and current (file-equal-p current directory))))
+
+(defun spacemacs//shell-pop-cd-p (cwd)
+  "Return non-nil if `shell-pop' should type a cd to CWD into this shell.
+
+`shell-pop' types \"cd CWD\" and \"clear\" whenever it shows a shell.  Do
+not let it type into a program running in the shell, nor erase the output
+of a shell that already is in CWD.
+
+Do not try to delete a half-typed command first: C-c kills programs that
+look like a shell at its prompt, such as those started with exec, and C-u
+can leave a part of the command, which then is executed."
+  (let ((process (get-buffer-process (current-buffer))))
+    (or (null process)
+        (string= shell-pop-internal-mode "eshell")
+        (not (or
+              ;; A remote shell does not understand a TRAMP file name, and
+              ;; there is no way to know whether a program runs in it.
+              (file-remote-p default-directory)
+              (file-remote-p cwd)
+              ;; This is t instead of a number when it cannot be determined.
+              (numberp (process-running-child-p process))
+              (spacemacs//process-in-directory-p process cwd))))))

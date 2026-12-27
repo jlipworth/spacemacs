@@ -449,3 +449,174 @@
           (spacemacs//org-link-preview-region-fast-skip
            (lambda (&rest _) (setq calls (1+ calls))) nil t)
           (should (= calls 1)))))))
+
+(ert-deftest org-summary-todo-naive-auto ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (require 'org)
+      (setq org-log-done 'time)
+      (add-hook 'org-after-todo-statistics-hook
+                #'spacemacs/org-summary-todo-naive-auto)
+      (cl-flet ((after (text child state)
+                  (with-temp-buffer
+                    (insert text)
+                    (org-mode)
+                    (goto-char (point-min))
+                    (search-forward child)
+                    (org-todo state)
+                    (goto-char (point-min))
+                    (search-forward "* ")
+                    (list (org-get-todo-state)
+                          (and (org-entry-get nil "CLOSED") t)))))
+        (should (equal '("DONE" t)
+                       (after "* TODO P [/]\n** TODO a\n" "TODO a" "DONE")))
+        (should (equal '("TODO" nil)
+                       (after "* TODO P [/]\n** TODO a\n** TODO b\n"
+                              "TODO a" "DONE")))
+        ;; A repeating subentry goes through DONE back to TODO.
+        (should (equal '("TODO" nil)
+                       (after (concat "* TODO P [/]\n** TODO a\n"
+                                      "SCHEDULED: <2026-01-01 Thu +1w>\n")
+                              "TODO a" "DONE")))
+        ;; Files with their own keywords.
+        (should (equal '("FIN" t)
+                       (after "#+TODO: NEXT WAIT | FIN\n* NEXT P [/]\n** NEXT a\n"
+                              "NEXT a" "FIN")))
+        (should (equal '("NEXT" nil)
+                       (after "#+TODO: NEXT WAIT | FIN\n* FIN P [/]\n** FIN a\n"
+                              "FIN a" "WAIT")))))))
+
+(ert-deftest org-summary-todo-naive-auto-keeps-valid-closed ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (require 'org)
+      (setq org-log-done 'time)
+      (add-hook 'org-after-todo-statistics-hook
+                #'spacemacs/org-summary-todo-naive-auto)
+      (cl-flet ((after (parent blocker)
+                  (with-temp-buffer
+                    (insert "* " parent " P [/]\n"
+                            "CLOSED: [2020-01-01 Wed 10:00]\n** DONE a\n")
+                    (org-mode)
+                    (goto-char (point-max))
+                    (forward-line -1)
+                    (let ((org-blocker-hook (list blocker)))
+                      (org-todo "TODO"))
+                    (goto-char (point-min))
+                    (list (substring-no-properties (org-get-todo-state))
+                          (org-entry-get nil "CLOSED")))))
+        ;; Reopening the parent is blocked.
+        (should (equal '("DONE" "[2020-01-01 Wed 10:00]")
+                       (after "DONE"
+                              (lambda (change)
+                                (/= 1 (plist-get change :position))))))
+        ;; The parent was not reopened, it was open before.
+        (should (equal '("TODO" "[2020-01-01 Wed 10:00]")
+                       (after "TODO" #'always)))
+        (should (equal '("TODO" nil) (after "DONE" #'always)))))))
+
+(ert-deftest spacemacs-org-src-blocks-skip-loading-hooks ()
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (setq org-src-preserve-indentation t)
+      (defvar calls nil)
+      (defun company-mode () (push 'company calls))
+      (defun lsp () (push 'lsp calls))
+      (defun spacemacs//xx-setup-backend () (push 'backend calls))
+      (define-derived-mode xx-mode prog-mode "XX"
+        ;; Modes may look at the text.
+        (push (buffer-string) calls)
+        (add-hook 'xx-mode-hook (lambda () (push 'local calls)) nil t)
+        (setq font-lock-defaults '((("foo" . 'bold)))))
+      (defun broken-mode () (error "No such program"))
+      (add-hook 'prog-mode-hook #'company-mode)
+      (add-hook 'xx-mode-hook #'lsp)
+      (add-hook 'xx-mode-hook #'spacemacs//xx-setup-backend)
+      ;; Any other function may affect how the block looks.
+      (add-hook 'xx-mode-hook
+                (lambda ()
+                  (push 'user calls)
+                  (setq tab-width 4)
+                  (font-lock-add-keywords nil '(("bar" . 'italic)))))
+      (cl-flet ((face-of (text)
+                  (search-forward text)
+                  (ensure-list (get-text-property (1- (point)) 'face))))
+        (with-temp-buffer
+          (insert "#+begin_src xx\nfoo\n\tbar\n#+end_src\n"
+                  "#+begin_src xx\nfoo\n#+end_src\n"
+                  "#+begin_src broken\nfoo\n#+end_src\n"
+                  "#+begin_src no-such-language\nfoo\n#+end_src\n")
+          (org-mode)
+          (font-lock-ensure)
+          (goto-char (point-min))
+          (should (memq 'bold (face-of "\nfoo")))
+          (should (equal "    " (get-text-property (1+ (point)) 'display)))
+          (should (memq 'italic (face-of "bar")))
+          (should (memq 'bold (face-of "\nfoo")))))
+      (should (equal (nreverse calls) '("foo\n\tbar\n " local user)))
+      ;; Visiting a file of that language is not affected.
+      (setq calls nil)
+      (with-temp-buffer
+        (xx-mode)
+        (dolist (call '(company lsp backend user))
+          (should (memq call calls)))))))
+
+(ert-deftest spacemacs-org-src-blocks-start-aliased-modes-once ()
+  "Org starts the mode itself if its name is an alias."
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (defvar calls 0)
+      (define-derived-mode xx-mode prog-mode "XX")
+      (defalias 'yy-mode 'xx-mode)
+      (add-hook 'xx-mode-hook (lambda () (setq calls (1+ calls))))
+      (with-temp-buffer
+        (insert "#+begin_src yy\nfoo\n#+end_src\n")
+        (org-mode)
+        (font-lock-ensure))
+      (should (= 1 calls)))))
+
+(ert-deftest spacemacs-org-src-blocks-run-failing-hooks-once ()
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (defvar calls nil)
+      (defun lsp-deferred () (push 'lsp calls))
+      (define-derived-mode xx-mode prog-mode "XX"
+        (push 'mode calls)
+        (setq font-lock-defaults '((("foo" . 'bold)))))
+      (add-hook 'xx-mode-hook
+                (lambda ()
+                  (push 'user calls)
+                  (file-name-directory buffer-file-name)))
+      (add-hook 'xx-mode-hook #'lsp-deferred)
+      (with-temp-buffer
+        (insert "#+begin_src xx\nfoo\n#+end_src\n"
+                "#+begin_src xx\nfoo\n#+end_src\n")
+        (org-mode)
+        (font-lock-ensure)
+        (should (equal '(mode user) (reverse calls)))
+        (goto-char (point-min))
+        (dotimes (_ 2)
+          (search-forward "\nfoo")
+          (should (memq 'bold (ensure-list
+                               (get-text-property (1- (point)) 'face))))))
+      (with-current-buffer "*Messages*"
+        (should (string-search "Error in xx-mode" (buffer-string)))))))

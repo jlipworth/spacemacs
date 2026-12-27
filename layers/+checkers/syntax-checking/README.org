@@ -22,7 +22,7 @@ This layer adds on-the-fly syntax checking to all supported language layers.
 
 ** Features:
 - Automatic syntax checking with [[http://www.flycheck.org/][Flycheck]] for various language layers.
-- Shows syntax error in pop-up window via [[https://github.com/flycheck/flycheck-pos-tip][flycheck-pos-tip]].
+- Shows errors next to the code with =flycheck-annotate-mode=.
 
 * Installation
 To use this configuration layer, add =syntax-checking= to
@@ -77,6 +77,10 @@ to =nil=.
                                    syntax-checking-enable-tooltips nil)))
 #+END_SRC
 
+In buffers with =lsp-ui-sideline-mode=, that mode shows the errors of the current
+line, and only the other lines are annotated. To annotate the current line as
+well, set =lsp-ui-sideline-show-diagnostics= to =nil=.
+
 ** Error List Pop-up
 By default, the =flycheck-error-list-mode= is displayed in a pop window to the
 bottom of the frame, with 30% of the frame's height.
@@ -97,7 +101,7 @@ For example, to have the pop window appear on the right side of the frame with
   (setq-default dotspacemacs-configuration-layers
     '((syntax-checking :variables
                        syntax-checking-window-position 'right
-                       syntax-checking-window-width 60
+                       syntax-checking-window-width 60)))
 #+END_SRC
 
 ** Error Indicator on Fringe/Margin
@@ -172,6 +176,7 @@ To do so, set =syntax-checking-use-standard-error-navigation= to non-nil.
 | ~SPC e v~   | verify flycheck setup                                        |
 | ~SPC t s~   | toggle flycheck                                              |
 | ~SPC e x~   | explain the error at point                                   |
+| ~SPC e y~   | copy the errors at point                                     |
 
 ** Error list interaction
 Inside =flycheck-error-list-mode= pop window, the following key bindings are

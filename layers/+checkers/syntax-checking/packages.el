@@ -33,6 +33,17 @@
 (defun syntax-checking/init-flycheck ()
   (use-package flycheck
     :defer t
+    :commands (flycheck-buffer
+               flycheck-clear
+               flycheck-copy-errors-as-kill
+               flycheck-describe-checker
+               flycheck-disable-checker
+               flycheck-explain-error-at-point
+               flycheck-get-error-list-window
+               flycheck-list-errors
+               flycheck-select-checker
+               flycheck-set-checker-executable
+               flycheck-verify-setup)
     :spacediminish (" ⓢ" " s")
     :init
     (spacemacs|add-transient-hook prog-mode-hook
@@ -60,7 +71,13 @@
       :evil-leader "ts")
     :config
     (when syntax-checking-enable-tooltips
-      (global-flycheck-annotate-mode))
+      ;; `global-flycheck-annotate-mode' skips the modes that are not in
+      ;; `flycheck-global-modes', where LSP or a layer enables Flycheck.
+      (add-hook 'flycheck-mode-hook #'spacemacs//flycheck-annotate)
+      (add-hook 'lsp-ui-sideline-mode-hook
+                #'spacemacs//flycheck-annotate-yield-to-lsp-ui))
+    (advice-add 'flycheck-perform-deferred-syntax-check
+                :before-until #'spacemacs//flycheck-let-lsp-start-first)
     ;; Custom fringe/margin indicator
     (pcase-let ((`(,bitmap . ,margin-str) syntax-checking-indication-symbol))
       (when (booleanp syntax-checking-use-original-bitmaps)

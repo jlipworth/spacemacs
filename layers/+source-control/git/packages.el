@@ -191,6 +191,12 @@
       ("Y" magit-blame-copy-hash)
       ("B" magit-blame :exit t)
       ("Q" nil :exit t))
+    ;; `magit-list-repositories' does not load magit itself
+    (evilified-state-evilify-map magit-repolist-mode-map
+      :mode magit-repolist-mode
+      :eval-after-load magit-repos
+      :bindings
+      "gr" 'revert-buffer)
     (with-eval-after-load 'git-commit
       (add-hook 'git-commit-mode-hook 'display-fill-column-indicator-mode))
     (with-eval-after-load 'persp-mode
@@ -199,10 +205,6 @@
     :config
     ;; seems to be necessary at the time of release
     (require 'git-rebase)
-    ;; bind function keys
-    ;; (define-key magit-mode-map (kbd "<tab>") 'magit-section-toggle)
-    (evilified-state-evilify-map magit-repolist-mode-map
-      :mode magit-repolist-mode)
     ;; confirm/abort
     (when dotspacemacs-major-mode-leader-key
       (add-hook 'with-editor-mode-hook 'evil-normalize-keymaps)
@@ -248,11 +250,16 @@
   (spacemacs|use-package-add-hook code-review
     :post-config
     (use-package emojify
-      :hook (code-review-mode-hook . emojify-mode))))
+      :hook (code-review-mode . emojify-mode))))
 
 (defun git/init-magit-delta ()
   (use-package magit-delta
-    :hook (magit-mode . magit-delta-mode)))
+    :hook (magit-mode . magit-delta-mode)
+    :config
+    (advice-add 'magit-delta-call-delta-and-convert-ansi-escape-sequences
+                :around #'spacemacs//magit-delta-keep-text)
+    (advice-add 'magit-refresh-buffer
+                :before #'spacemacs//magit-delta-hide-magit-colors)))
 
 (defun git/init-magit-gitflow ()
   (use-package magit-gitflow
@@ -333,7 +340,7 @@
       "C" 'forge-checkout-pullreq
       "b" 'forge-browse-topic
       "D" 'forge-delete-comment
-      "d" 'forge-post-toggle-draft
+      "d" 'forge-topic-toggle-draft
       "e" 'forge-edit-post
       "m" 'forge-topic-set-marks
       "M" 'forge-create-mark

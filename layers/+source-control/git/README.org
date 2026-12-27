@@ -48,7 +48,7 @@ This layers adds extensive support for [[http://git-scm.com/][git]] to Spacemacs
 - quick in buffer history browsing with [[https://melpa.org/#/git-timemachine][git-timemachine]].
 - quick in buffer last commit message per line with [[https://github.com/syohex/emacs-git-messenger][git-messenger]]
 - colorize buffer line by age of commit with [[https://github.com/syohex/emacs-smeargle][smeargle]]
-- git grep with [[https://github.com/yasuyk/helm-git-grep][helm-git-grep]] (provided by the =helm= layer, not this one)
+- git grep with ~SPC g /~ (provided by the =helm= layer, not this one)
 - org integration with magit via [[https://github.com/magit/orgit][orgit]]
 
 New to Magit? Checkout the [[https://magit.vc/about/][official intro]] and [[https://practical.li/spacemacs/source-control/][Practicalli Spacemacs]]
@@ -105,6 +105,11 @@ You need to [[https://github.com/dandavison/delta#installation][install delta]] 
   (setq-default dotspacemacs-configuration-layers
                 '((git :variables git-enable-magit-delta-plugin t)))
 #+END_SRC
+
+Diffs with more than =git-magit-delta-max-size= characters (200000 by default)
+are shown in the colors of Magit, because delta makes every refresh of a large
+diff slow. So are diffs whose text delta would change, for example by truncating
+long lines, because Magit could no longer stage them correctly.
 
 *** magit-gitflow
 [[https://github.com/petervanderdoes/gitflow-avh][git-flow]] is a standardized branching pattern for git repositories with the aim
@@ -218,7 +223,7 @@ Git commands (start with ~g~):
 | Key binding | Description                                         |
 |-------------+-----------------------------------------------------|
 | ~SPC g b~   | open a =magit= blame                                |
-| ~SPC g f f~ | view a file at a specific branch or commit          |
+| ~SPC g f F~ | view a file at a specific branch or commit          |
 | ~SPC g f l~ | commits log for current file                        |
 | ~SPC g f d~ | diff for current file                               |
 | ~SPC g f m~ | magit dispatch popup for file operations            |
@@ -260,7 +265,7 @@ Here are the often used bindings inside a =status buffer=:
 | Key binding | Description                                                        |
 |-------------+--------------------------------------------------------------------|
 | ~/~         | evil-search                                                        |
-| ~$~         | open =command output buffer=                                       |
+| ~`~         | open =command output buffer=                                       |
 | ~C-S-w~     | toggle ignoring whitespace (=-w=) in the diff                      |
 | ~c c~       | open a =commit message buffer=                                     |
 | ~b b~       | checkout a branch                                                  |
@@ -268,14 +273,16 @@ Here are the often used bindings inside a =status buffer=:
 | ~f f~       | fetch changes                                                      |
 | ~F (r) u~   | pull tracked branch and rebase                                     |
 | ~gr~        | refresh                                                            |
-| ~j~         | goto next magit section                                            |
-| ~C-j~       | next visual line                                                   |
-| ~k~         | goto previous magit section                                        |
-| ~C-k~       | previous visual line                                               |
+| ~j~         | next visual line                                                   |
+| ~C-j~       | goto next magit section                                            |
+| ~k~         | previous visual line                                               |
+| ~C-k~       | goto previous magit section                                        |
 | ~l l~       | open =log buffer=                                                  |
 | ~n~         | next search occurrence                                             |
 | ~N~         | previous search occurrence                                         |
-| ~o~         | revert item at point                                               |
+| ~-~         | reverse the change at point in the working tree                    |
+| ~_~         | revert the commit at point                                         |
+| ~o~         | reset =HEAD= to a commit, keeping the working tree                 |
 | ~P u~       | push to tracked branch                                             |
 | ~P m~       | push to matching branch (e.g., upstream/develop to origin/develop) |
 | ~q~         | quit                                                               |

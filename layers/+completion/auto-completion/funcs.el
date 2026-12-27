@@ -155,13 +155,30 @@ MODE parameter must match the :modes values used in the call to
        (remove-hook ',mode-hook-name 'company-mode))))
 
 (defun spacemacs//show-snippets-in-company (backend)
-  (if (or (not auto-completion-enable-snippets-in-popup)
-          (and (listp backend) (member 'company-yasnippet backend)))
-      backend
-    (append (if (consp backend) backend (list backend))
-            '(:with company-yasnippet))))
+  "Return BACKEND grouped with the snippets if they are enabled in the popup."
+  (cond
+   ((or (not auto-completion-enable-snippets-in-popup)
+        (and (listp backend) (member 'company-yasnippet backend)))
+    backend)
+   ((consp backend) (append backend '(:with company-yasnippet)))
+   ;; Company sorts the candidates of a group by name.  Use `:separate' to keep
+   ;; the order chosen by the backend, for example Merlin.
+   (t (list backend :with 'company-yasnippet :separate))))
 
 
+;; idle loading
+
+(defun spacemacs//auto-completion-call-when-idle (func)
+  "Call FUNC once, when Emacs is idle for 2 seconds after startup.
+Loading packages this way makes the first programming buffer open faster."
+  (unless noninteractive
+    (spacemacs/defer-until-after-user-config
+     (lambda ()
+       (run-with-idle-timer 2 nil (lambda ()
+                                    (let ((inhibit-message t))
+                                      (funcall func))))))))
+
+
 ;; auto-completion key bindings functions
 
 (defun spacemacs//auto-completion-set-RET-key-behavior (package)
@@ -304,15 +321,19 @@ MODE parameter must match the :modes values used in the call to
       (define-key map (kbd "C-k") 'company-select-previous)
       (define-key map (kbd "C-l") 'company-complete-selection))
     ;; Fix company-quickhelp Evil C-k
-    (let ((prev nil))
-      (defun spacemacs//set-C-k-company-select-previous (&rest args)
-        (setf prev (lookup-key evil-insert-state-map (kbd "C-k")))
-        (define-key evil-insert-state-map (kbd "C-k") 'company-select-previous))
-      (defun spacemacs//restore-C-k-evil-insert-digraph (&rest args)
-        (define-key evil-insert-state-map (kbd "C-k") prev)))
-    (add-hook 'company-completion-started-hook 'spacemacs//set-C-k-company-select-previous)
-    (add-hook 'company-completion-finished-hook 'spacemacs//restore-C-k-evil-insert-digraph)
-    (add-hook 'company-completion-cancelled-hook 'spacemacs//restore-C-k-evil-insert-digraph))
+    (when auto-completion-enable-help-tooltip
+      (let ((prev nil))
+        (defun spacemacs//set-C-k-company-select-previous (&rest args)
+          (let ((binding (lookup-key evil-insert-state-map (kbd "C-k"))))
+            ;; Killing a buffer that shows a popup skips the restore function.
+            (unless (eq binding 'company-select-previous)
+              (setf prev binding)))
+          (define-key evil-insert-state-map (kbd "C-k") 'company-select-previous))
+        (defun spacemacs//restore-C-k-evil-insert-digraph (&rest args)
+          (define-key evil-insert-state-map (kbd "C-k") prev)))
+      (add-hook 'company-completion-started-hook 'spacemacs//set-C-k-company-select-previous)
+      (add-hook 'company-completion-finished-hook 'spacemacs//restore-C-k-evil-insert-digraph)
+      (add-hook 'company-completion-cancelled-hook 'spacemacs//restore-C-k-evil-insert-digraph)))
    (t
     (dolist (map (list company-active-map company-search-map))
       (define-key map (kbd "C-n") 'company-select-next)
@@ -341,7 +362,8 @@ MODE parameter must match the :modes values used in the call to
 
 ;; Yasnippet
 
-(defun spacemacs/load-yasnippet ()
+(defun spacemacs//enable-yas-global-mode ()
+  "Load YASnippet and enable `yas-global-mode' unless it is already on."
   (unless (bound-and-true-p yas-global-mode)
     ;; Loading `yasnippet' triggers `eval-after-load' hooks such as
     ;; `yasnippet-snippets-initialize', which call `yas--load-snippet-dirs'
@@ -355,12 +377,15 @@ MODE parameter must match the :modes values used in the call to
       (unwind-protect
           (require 'yasnippet)
         (advice-remove 'yas--load-snippet-dirs 'spacemacs-load-yasnippet-suppress)))
-    (yas-global-mode 1))
+    (yas-global-mode 1)))
+
+(defun spacemacs/load-yasnippet ()
+  (spacemacs//enable-yas-global-mode)
   (yas-minor-mode 1))
 
-(defun spacemacs/force-yasnippet-off ()
-  (yas-minor-mode -1)
-  (setq yas-dont-activate t))
+(defun spacemacs//yasnippet-inhibited-p ()
+  "Return non-nil if `yas-global-mode' should skip the current buffer."
+  (derived-mode-p 'term-mode 'shell-mode 'eshell-mode 'vterm-mode))
 
 
 ;; Auto-Yasnippet
@@ -399,18 +424,21 @@ MODE parameter must match the :modes values used in the call to
 ;; As `hippie-expand' is less frequently used than yasnippet I think it is
 ;; better to have smartparens state preserved with the default case.
 
-(defvar spacemacs--smartparens-enabled-initially nil
-  "Stored whether smartparens is originally enabled or not.")
+(defvar-local spacemacs--smartparens-enabled-initially nil
+  "Non-nil if expanding a snippet disabled smartparens in this buffer.")
 
 (defun spacemacs//smartparens-disable-before-expand-snippet ()
   "Handler for `yas-before-expand-snippet-hook'.
-Disable smartparens and remember its initial state."
-  ;; Remember the initial smartparens state only once, when expanding a top-level snippet.
-  (setq spacemacs--smartparens-enabled-initially (or spacemacs--smartparens-enabled-initially smartparens-mode smartparens-strict-mode))
-  (spacemacs//deactivate-smartparens))
+Disable smartparens and remember that it was enabled."
+  ;; In a nested snippet smartparens is already disabled.
+  (when (or (bound-and-true-p smartparens-mode)
+            (bound-and-true-p smartparens-strict-mode))
+    (setq spacemacs--smartparens-enabled-initially t)
+    (spacemacs//deactivate-smartparens)))
 
 (defun spacemacs//smartparens-restore-after-exit-snippet ()
   "Handler for `yas-after-exit-snippet-hook'.
  Restore the initial state of smartparens."
   (when spacemacs--smartparens-enabled-initially
+    (setq spacemacs--smartparens-enabled-initially nil)
     (spacemacs//activate-smartparens)))

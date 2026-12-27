@@ -43,10 +43,13 @@ You will also need to install the Claude Code CLI tool:
   brew install anthropic/tap/claude-code
 #+END_SRC
 
+The sessions run in =vterm= by default, which the =shell= layer provides. Add that
+layer too, or set =claude-code-ide-terminal-backend= to another installed terminal.
+
 For more installation information, please check the [[https://docs.anthropic.com/en/docs/claude-code][Claude Code Documentation]].
 
 * Configuration
-Before using this layer, ensure the =claude-code= command works in your terminal.
+Before using this layer, ensure the =claude= command works in your terminal.
 User settings are defined in =~/.claude/settings.json= and apply to all projects.
 Project settings are saved in your project directory:
 - =.claude/settings.json= for settings that are checked into source control and
@@ -66,19 +69,23 @@ options in your Spacemacs configuration:
                                claude-code-ide-window-width 100)))
 #+END_SRC
 
+When Claude proposes a change, the diff opens in Ediff and the Claude window is
+hidden until you quit it. To keep the window visible during a diff, set
+=claude-code-ide-show-claude-window-in-ediff= to =t=.
+
 For the full options, please refer the [[https://github.com/manzaltu/claude-code-ide.el][Claude Code IDE configuration]] section on
 its project page.
 
 * Usage
 This layer provides comprehensive integration with Claude Code through Emacs. The main
-entry point is the transient menu accessible via ~SPC a c y~.
+entry point is the transient menu accessible via ~SPC $ d y~.
 
 Basic workflow:
 - Open your project in Spacemacs
-- Use ~SPC a c y~ to open the Claude Code transient menu
-- Start a Claude Code session with ~SPC a c s~
-- Send prompts with ~SPC a c p~ or use helper functions
-- Continue conversations with ~SPC a c c~ or resume with ~SPC a c r~
+- Use ~SPC $ d y~ to open the Claude Code transient menu
+- Start a Claude Code session with ~SPC $ d s~
+- Send prompts with ~SPC $ d p~ or use helper functions
+- Continue conversations with ~SPC $ d c~ or resume with ~SPC $ d r~
 
 The layer includes helpful functions for common tasks:
 - Ask questions about symbols at point
@@ -95,8 +102,11 @@ And in the claude code terminal buffer,
 
 | Key binding  | Command                        | Description                          |
 |--------------+--------------------------------+--------------------------------------|
-| ~M-RET~      | claude-code-ide-insert-newline | Insert a newline in the prompt       |
+| ~S-<return>~ | claude-code-ide-insert-newline | Insert a newline in the prompt       |
 | ~C-<escape>~ | claude-code-ide-send-escape    | Send escape key to cancel operations |
+
+With the =vterm= backend and Evil, ~ESC~ in insert state returns to normal state.
+Press ~ESC~ again in normal state to send it to Claude.
 
 ** Session Management
 
@@ -106,8 +116,6 @@ And in the claude code terminal buffer,
 | ~SPC $ d c~ | Continue Claude Code for current project |
 | ~SPC $ d r~ | Resume a previous conversation           |
 | ~SPC $ d l~ | List and switch between sessions         |
-| ~SPC $ d b~ | Switch to Claude Code buffer             |
-| ~SPC $ d t~ | Toggle Claude Code window                |
 | ~SPC $ d q~ | Stop Claude Code for current project     |
 
 ** Navigation
@@ -128,16 +136,15 @@ And in the claude code terminal buffer,
 
 ** Debug Commands
 
-| Key binding | Description              |
-|-------------+--------------------------|
-| ~SPC $ d s~ | Check claude code status |
-| ~SPC $ d v~ | Show version             |
-| ~SPC $ d d~ | Toggle the debug mode    |
-| ~SPC $ d l~ | Show debug info          |
-| ~SPC $ d c~ | Clear debug info         |
-| ~SPC $ d v~ | Show version             |
-| ~SPC $ d m~ | Show MCP sessions        |
-| ~SPC $ d p~ | Show active ports        |
+| Key binding   | Description              |
+|---------------+--------------------------|
+| ~SPC $ d d S~ | Check claude code status |
+| ~SPC $ d d v~ | Show version             |
+| ~SPC $ d d d~ | Toggle the debug mode    |
+| ~SPC $ d d l~ | Show debug info          |
+| ~SPC $ d d c~ | Clear debug info         |
+| ~SPC $ d d m~ | Show MCP sessions        |
+| ~SPC $ d d p~ | Show active ports        |
 
 ** Assistant Functions
 

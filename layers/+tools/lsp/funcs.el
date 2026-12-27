@@ -25,6 +25,55 @@
   "Set jump handler for LSP with the given MODE."
   (add-to-list 'spacemacs-jump-handlers '(lsp-ui-peek-find-definitions :async t)))
 
+(defun spacemacs//lsp-setup-manual-backends ()
+  "Keep lsp-mode from changing `company-backends' if the user manages them.
+See `lsp-manage-backends-manually'."
+  (when (or (eq :all lsp-manage-backends-manually)
+            (memq major-mode lsp-manage-backends-manually))
+    (setq-local lsp-completion-provider :none)))
+
+(defun spacemacs//lsp-show-snippets-in-company ()
+  "Show snippets after the completions of the language server.
+`lsp-completion-mode' makes sure that `company-backends' has a plain
+`company-capf', which hides any later entry that includes the snippets.
+Without `:separate' Company would sort all candidates by name and lose the
+order chosen by the server."
+  (when (and lsp-completion-mode
+             ;; The user manages the backends.
+             (not (eq lsp-completion-provider :none))
+             auto-completion-enable-snippets-in-popup
+             (memq 'company-capf (bound-and-true-p company-backends)))
+    (let ((group '(company-capf :with company-yasnippet :separate)))
+      (setq-local company-backends
+                  ;; lsp-mode adds its entry each time the mode is enabled.
+                  (if (member group company-backends)
+                      (remq 'company-capf company-backends)
+                    (cl-substitute group 'company-capf company-backends))))))
+
+(defun spacemacs//lsp-require-client-packages ()
+  "Load `lsp-client-packages', most of them without a `load-path' search.
+Override for `lsp--require-packages', which searches the `load-path' for each
+of more than 150 clients when the first server starts."
+  (when (and lsp-auto-configure (not lsp--client-packages-required))
+    (let ((regexp (concat "\\`\\("
+                          (regexp-opt (mapcar #'symbol-name lsp-client-packages))
+                          "\\)" (regexp-opt (get-load-suffixes)) "\\'"))
+          (directories (make-hash-table :test #'equal))
+          (known-load-path (copy-sequence load-path)))
+      ;; As with `require', the first directory that has the client wins.
+      (dolist (directory (reverse load-path))
+        (setq directory (expand-file-name (or directory default-directory)))
+        (dolist (file (ignore-errors (directory-files directory nil regexp t)))
+          (puthash (replace-regexp-in-string regexp "\\1" file)
+                   directory directories)))
+      (dolist (package lsp-client-packages)
+        (let ((directory (gethash (symbol-name package) directories)))
+          ;; A client that was loaded before can change the `load-path'.
+          (if (and directory (equal load-path known-load-path))
+              (require package (expand-file-name (symbol-name package) directory) t)
+            (require package nil t)))))
+    (setq lsp--client-packages-required t)))
+
 
 ;; Key bindings
 
@@ -90,9 +139,9 @@
     ;; code actions
     "a" "code actions"
     "aa" #'lsp-execute-code-action
-    "af" #'spacemacs//lsp-action-placeholder
-    "ar" #'spacemacs//lsp-action-placeholder
-    "as" #'spacemacs//lsp-action-placeholder
+    "af" #'spacemacs/lsp-action-quickfix
+    "ar" #'spacemacs/lsp-action-refactor
+    "as" #'spacemacs/lsp-action-source
     ;; goto
     ;; N.B. implementation and references covered by xref bindings / lsp provider...
     "g" "goto"
@@ -120,6 +169,7 @@
     "TlS" #'spacemacs/lsp-ui-sideline-symb
     "TlI" #'spacemacs/lsp-ui-sideline-ignore-duplicate
     "Tll" #'lsp-lens-mode
+    "Tli" #'lsp-inlay-hints-mode
     ;; folders
     "F" "folder"
     "Fs" #'lsp-workspace-folders-switch
@@ -313,9 +363,20 @@ EXTRA is an additional parameter that's passed to the LSP function"
   (setq lsp-ui-sideline-ignore-duplicate
         (not lsp-ui-sideline-ignore-duplicate)))
 
-(defun spacemacs//lsp-action-placeholder ()
+(defun spacemacs/lsp-action-quickfix ()
+  "Execute a code action that fixes a problem at point."
   (interactive)
-  (message "Not supported yet... (to be implemented in 'lsp-mode')"))
+  (lsp-execute-code-action-by-kind "quickfix"))
+
+(defun spacemacs/lsp-action-refactor ()
+  "Execute a refactoring code action at point."
+  (interactive)
+  (lsp-execute-code-action-by-kind "refactor"))
+
+(defun spacemacs/lsp-action-source ()
+  "Execute a code action that applies to the whole file."
+  (interactive)
+  (lsp-execute-code-action-by-kind "source"))
 
 (defun spacemacs//lsp-client-server-id ()
   "Return the ID of the LSP server associated with current project."

@@ -28,11 +28,19 @@
 (defvar dap-enable-mouse-support t
   "If non-nil, enable `dap-mode''s mouse support.")
 
+(defvar dap-breakpoints-file (locate-user-emacs-file ".dap-breakpoints")
+  "File where `dap-mode' saves breakpoints.")
+
+;; When non-nil, `lsp-mode' loads `dap-mode' with the first LSP buffer, reads the
+;; saved breakpoints again with every other one (which moves the breakpoints of
+;; edited files), and turns DAP off everywhere when LSP stops in one buffer.
+;; This layer turns DAP on itself, with the first DAP command.
+(defvar lsp-enable-dap-auto-configure nil
+  "If non-nil, `lsp-mode' enables `dap-auto-configure-mode'.")
+
 (defvar dap-enable-ui-controls t
   "If non-nil, enable `dap-mode''s UI controls.")
 
-;; Force dap-mode's default for debugpy which is the new
-;; engine. `ptvsd` is now deprecated, but their default is
-;; hasn't yet been updated. `ptvsd` is currently broken
-;; with spacemacs.
-(setq dap-python-debugger 'debugpy)
+;; `dap-python' still defaults to `ptvsd', which debugpy has replaced.
+(defvar dap-python-debugger 'debugpy
+  "Debugger used by `dap-python'.")
