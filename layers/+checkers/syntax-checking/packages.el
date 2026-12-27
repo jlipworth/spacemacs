@@ -77,7 +77,7 @@
       (add-hook 'lsp-ui-sideline-mode-hook
                 #'spacemacs//flycheck-annotate-yield-to-lsp-ui))
     (advice-add 'flycheck-perform-deferred-syntax-check
-                :before #'spacemacs//flycheck-let-lsp-start-first)
+                :before-until #'spacemacs//flycheck-let-lsp-start-first)
     ;; Custom fringe/margin indicator
     (pcase-let ((`(,bitmap . ,margin-str) syntax-checking-indication-symbol))
       (when (booleanp syntax-checking-use-original-bitmaps)

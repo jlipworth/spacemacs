@@ -60,10 +60,16 @@
        (setq flycheck-deferred-syntax-check nil))
      (defvar-local flycheck-checker nil)
      (defvar flycheck-check-syntax-automatically '(save mode-enabled))
+     (defun flycheck-buffer ()
+       (flycheck-clean-deferred-check)
+       (setq syntax-checking-test-checks (1+ syntax-checking-test-checks)))
+     (defun flycheck-may-check-automatically (&optional condition)
+       (and (not buffer-read-only)
+            (or (not condition)
+                (memq condition flycheck-check-syntax-automatically))))
      (defun flycheck-buffer-automatically (&optional condition)
-       (when (or (not condition)
-                 (memq condition flycheck-check-syntax-automatically))
-         (setq syntax-checking-test-checks (1+ syntax-checking-test-checks))))
+       (when (flycheck-may-check-automatically condition)
+         (flycheck-buffer)))
      (defun flycheck-perform-deferred-syntax-check ()
        (when flycheck-deferred-syntax-check
          (flycheck-clean-deferred-check)
@@ -136,6 +142,41 @@
     (apply (pop timers))
     (should (= 1 syntax-checking-test-checks))
     (should-not timers)))
+
+(ert-deftest syntax-checking-first-check-is-not-repeated ()
+  "A check that ran while waiting for LSP replaces the first one."
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    (setq-local lsp-mode t)
+    (apply (pop timers))
+    ;; LSP took over and checked the buffer
+    (setq-local flycheck-checker 'lsp)
+    (setq flycheck-deferred-syntax-check t)
+    (flycheck-perform-deferred-syntax-check)
+    (should (= 1 syntax-checking-test-checks))
+    (apply (pop timers))
+    (should (= 1 syntax-checking-test-checks)))
+  ;; without LSP, the buffer was saved
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    (flycheck-buffer-automatically 'save)
+    (apply (pop timers))
+    (should (= 1 syntax-checking-test-checks))))
+
+(ert-deftest syntax-checking-first-check-survives-a-read-only-buffer ()
+  (dolist (checker '(nil lsp))
+    (syntax-checking-test--with-lsp-buffer
+      (flycheck-perform-deferred-syntax-check)
+      (setq-local buffer-read-only t
+                  flycheck-checker checker)
+      ;; commands while waiting
+      (flycheck-perform-deferred-syntax-check)
+      (should (= 0 syntax-checking-test-checks))
+      (apply (pop timers))
+      (should (= 1 syntax-checking-test-checks))
+      (setq buffer-read-only nil)
+      (flycheck-perform-deferred-syntax-check)
+      (should (= 1 syntax-checking-test-checks)))))
 
 (ert-deftest syntax-checking-postponed-check-needs-no-new-condition ()
   "A check deferred by saving a hidden buffer is not lost."
