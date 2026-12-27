@@ -78,7 +78,7 @@ Please be advised that tslint is now deprecated, and should only be used for
 legacy projects. [[https://github.com/palantir/tslint#tslint][See TSLint Repo for more]].
 
 ** Pre-requisites
-You will need =node.js v0.12.0= or greater.
+You will need =node.js=.
 
 If you want linting with eslint run:
 
@@ -208,7 +208,6 @@ See the [[file:../javascript/README.org][javascript layer]] documentation.
 |-------------+---------------------------------------------------------------------------------|
 | ~SPC m n i~ | Run the =npm install= command in the project root                               |
 | ~SPC m n r~ | Show a list of available npm scripts, and execute the selected one              |
-| ~SPC m n c~ | Run the =npm clean= command in the project root                                 |
 | ~SPC m n s~ | Prompt for the name of an npm package, install it and save to =dependencies=    |
 | ~SPC m n d~ | Prompt for the name of an npm package, install it and save to =devDependencies= |
 | ~SPC m n n~ | Initialize new project                                                          |
