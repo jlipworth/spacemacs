@@ -155,11 +155,15 @@ MODE parameter must match the :modes values used in the call to
        (remove-hook ',mode-hook-name 'company-mode))))
 
 (defun spacemacs//show-snippets-in-company (backend)
-  (if (or (not auto-completion-enable-snippets-in-popup)
-          (and (listp backend) (member 'company-yasnippet backend)))
-      backend
-    (append (if (consp backend) backend (list backend))
-            '(:with company-yasnippet))))
+  "Return BACKEND grouped with the snippets if they are enabled in the popup."
+  (cond
+   ((or (not auto-completion-enable-snippets-in-popup)
+        (and (listp backend) (member 'company-yasnippet backend)))
+    backend)
+   ((consp backend) (append backend '(:with company-yasnippet)))
+   ;; Company sorts the candidates of a group by name.  Use `:separate' to keep
+   ;; the order chosen by the backend, for example Merlin.
+   (t (list backend :with 'company-yasnippet :separate))))
 
 
 ;; idle loading
