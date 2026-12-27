@@ -98,7 +98,7 @@ Possible values are `on-visit', `on-project-switch' or `nil'.")
 (defvar python-enable-importmagic nil
   "If non-nil, enable the importmagic feature.")
 
-(defvar python-enable-tools '(pip pipenv poetry)
+(defvar python-enable-tools '(pip pipenv poetry uv)
   "List of Python package management tools to enable in Spacemacs.
 
 Possible values:

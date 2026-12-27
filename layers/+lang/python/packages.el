@@ -312,8 +312,6 @@
       "ul" 'uv-lock
       "ue" 'uv-edit-pyproject-toml
       "ub" 'uv-build
-      "up" 'uv-publish
-      "un" 'uv-new
       "ui" 'uv-init
       "ur" 'uv-run)))
 
