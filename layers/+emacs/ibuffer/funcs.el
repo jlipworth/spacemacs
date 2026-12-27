@@ -21,38 +21,25 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(defun spacemacs//ibuffer-get-major-modes-ibuff-rules-list (mm-list result-list)
-  (if mm-list
-      (let* ((cur-mm (car mm-list))
-             (next-res-list-el `(,(symbol-name cur-mm) (mode . ,cur-mm))))
-        (spacemacs//ibuffer-get-major-modes-ibuff-rules-list
-         (cdr mm-list) (cons next-res-list-el result-list)))
-    result-list))
-
-(defun spacemacs//ibuffer-get-major-modes-list ()
-  (mapcar
-   (function (lambda (buffer)
-               (buffer-local-value 'major-mode (get-buffer buffer))))
-   (buffer-list (selected-frame))))
-
 (defun spacemacs//ibuffer-create-buffs-group ()
-  (interactive)
-  (let* ((ignore-modes '(Buffer-menu-mode
-                         compilation-mode
-                         minibuffer-inactive-mode
-                         ibuffer-mode
-                         magit-process-mode
-                         messages-buffer-mode
-                         fundamental-mode
-                         completion-list-mode
-                         help-mode
-                         Info-mode))
-         (cur-bufs
-          (list (cons "Home"
-                      (spacemacs//ibuffer-get-major-modes-ibuff-rules-list
-                       (cl-set-difference
-                        (cl-remove-duplicates
-                         (spacemacs//ibuffer-get-major-modes-list))
-                        ignore-modes) '())))))
-    (setq ibuffer-saved-filter-groups cur-bufs)
-    (ibuffer-switch-to-saved-filter-groups "Home")))
+  "Group the buffers of the current IBuffer by major mode."
+  (require 'ibuf-ext)
+  (let ((ignore-modes '(Buffer-menu-mode
+                        compilation-mode
+                        minibuffer-inactive-mode
+                        ibuffer-mode
+                        magit-process-mode
+                        messages-buffer-mode
+                        fundamental-mode
+                        completion-list-mode
+                        help-mode
+                        Info-mode))
+        groups)
+    (dolist (buffer (buffer-list (selected-frame)))
+      (let ((mode (buffer-local-value 'major-mode buffer)))
+        (unless (or (memq mode ignore-modes)
+                    (assoc (symbol-name mode) groups))
+          (push `(,(symbol-name mode) (mode . ,mode)) groups))))
+    (setq ibuffer-filter-groups groups
+          ibuffer-hidden-filter-groups nil)
+    (ibuffer-update nil t)))
