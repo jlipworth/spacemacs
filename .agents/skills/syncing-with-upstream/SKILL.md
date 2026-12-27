@@ -70,6 +70,8 @@ not to merge the two.
      side-swap during rebase: `--ours` is upstream (the branch being rebased
      onto), `--theirs` is the local commit being replayed — so "keep
      upstream's version" is `git checkout --ours <file>`.
+   - **`.github/workflows/`**: this fork deleted the inherited workflows. Keep them
+     deleted (`git rm`), also new ones; `.fork-ci/` replaces them.
    - **Genuine conflict** (upstream moved code our fix touches): re-apply the
      local intent onto the new upstream shape, keeping the diff minimal per
      fork discipline.
