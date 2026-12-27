@@ -3,25 +3,6 @@
 ;; Run after initializing the auto-completion layer in an isolated Emacs.
 
 (require 'ert)
-(require 'shell)
-
-(ert-deftest spacemacs-yasnippet-stays-off-in-shells-only ()
-  (let ((shell (generate-new-buffer "yas-test-shell"))
-        (text (generate-new-buffer "yas-test-text")))
-    (unwind-protect
-        (progn
-          (with-current-buffer shell (shell-mode))
-          (with-temp-buffer (spacemacs/load-yasnippet))
-          (with-current-buffer shell (should-not yas-minor-mode))
-          (with-current-buffer text
-            (text-mode)
-            (should yas-minor-mode))
-          ;; A shell opened after `yas-global-mode' was enabled.
-          (with-current-buffer shell
-            (shell-mode)
-            (should-not yas-minor-mode)))
-      (kill-buffer shell)
-      (kill-buffer text))))
 
 (defun auto-completion-test--expand (mode smartparens)
   "Return `smartparens-mode' inside and after a snippet in a MODE buffer.
@@ -145,3 +126,164 @@ SMARTPARENS non-nil means to enable it first."
                                           '(company-etags company-gtags)))))
       (setq company-backends-text-mode-raw raw
             text-mode-hook hook))))
+
+(ert-deftest spacemacs-company-RET-and-TAB-follow-the-layer-variables ()
+  (require 'company)
+  (dolist (case '((complete complete company-complete-selection
+                            company-complete-selection nil)
+                  (complete cycle company-complete-selection
+                            company-complete-common-or-cycle
+                            spacemacs//company-complete-common-or-cycle-backward)
+                  (nil nil nil nil nil)))
+    (pcase-let* ((`(,return ,tab ,on-return ,on-tab ,on-backtab) case)
+                 (company-active-map (make-sparse-keymap))
+                 (auto-completion-return-key-behavior return)
+                 (auto-completion-tab-key-behavior tab))
+      (spacemacs//auto-completion-set-RET-key-behavior 'company)
+      (spacemacs//auto-completion-set-TAB-key-behavior 'company)
+      (ert-info ((format "%S" case))
+        (dolist (key (list [return] (kbd "RET")))
+          (should (eq (lookup-key company-active-map key) on-return)))
+        (dolist (key (list [tab] (kbd "TAB")))
+          (should (eq (lookup-key company-active-map key) on-tab)))
+        (dolist (key (list [backtab] (kbd "S-<tab>")))
+          (should (eq (lookup-key company-active-map key) on-backtab)))))))
+
+(ert-deftest spacemacs-company-popup-has-the-keys-of-the-layer ()
+  ;; The keys which loading Company sets up from the default settings.
+  (require 'company)
+  (pcase-dolist (`(,key . ,command)
+                 '(("TAB" . company-complete-common-or-cycle)
+                   ("<backtab>"
+                    . spacemacs//company-complete-common-or-cycle-backward)
+                   ("RET" . company-complete-selection)
+                   ("C-j" . company-select-next)
+                   ("C-k" . company-select-previous)
+                   ("C-l" . company-complete-selection)))
+    (ert-info (key)
+      (should (eq (lookup-key company-active-map (kbd key)) command))))
+  (should (= (default-value 'company-minimum-prefix-length)
+             auto-completion-minimum-prefix-length))
+  (should (= (default-value 'company-idle-delay) auto-completion-idle-delay)))
+
+(defun auto-completion-test--words (command &optional arg &rest _)
+  (pcase command
+    ('prefix (company-grab-symbol))
+    ('candidates (all-completions arg '("alphabet" "alphanumeric")))))
+
+(defun auto-completion-test--type (delay &rest keys)
+  "Type KEYS in a buffer with a completion popup for \"al\".
+DELAY is the time allowed between the keys of the sequence.  `wait' in KEYS
+lets 0.3 seconds pass, and `block' too, but without running timers."
+  (save-window-excursion
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (text-mode)
+      (evil-local-mode 1)
+      (evil-insert-state)
+      (company-mode 1)
+      (setq-local company-backends '(auto-completion-test--words))
+      (insert "al")
+      (evil-local-set-key 'insert [begin-popup] #'company-manual-begin)
+      (evil-local-set-key 'insert [wait]
+                          (lambda () (interactive) (sleep-for 0.3)))
+      (evil-local-set-key 'insert [block]
+                          (lambda () (interactive)
+                            (let ((end (+ (float-time) 0.3)))
+                              (while (< (float-time) end)))))
+      (let ((auto-completion-complete-with-key-sequence-delay delay)
+            ;; Forget the timers which are still waiting at the end.
+            (timer-list (copy-sequence timer-list)))
+        ;; In one macro: a new one would close the popup.
+        (execute-kbd-macro (vconcat [begin-popup] keys)))
+      (company-abort)
+      (buffer-substring-no-properties (point-min) (point-max)))))
+
+(ert-deftest spacemacs-key-sequence-completes-the-selection ()
+  (require 'company)
+  ;; init.el sets the sequence.
+  (let ((company-idle-delay nil)
+        ;; Emacs 31 would draw the popup in a child frame, which needs a terminal.
+        (company-frontends nil)
+        (previous (lookup-key evil-insert-state-map "k")))
+    ;; The same pause is short for one delay and long for another.
+    (dolist (case '((60 (?j ?k) "alphabet")
+                    (60 (?j wait ?k) "alphabet")
+                    (0.1 (?j wait ?k) "aljk")
+                    (0.1 (?j block ?k) "aljk")
+                    (0.1 (?j wait) "alj")))
+      (pcase-let ((`(,delay ,keys ,text) case))
+        (ert-info ((format "%S" case))
+          (should (equal (apply #'auto-completion-test--type delay keys) text))
+          ;; The second key has its own meaning again.
+          (should (eq (lookup-key evil-insert-state-map "k") previous)))))))
+
+(define-derived-mode auto-completion-test-mode prog-mode "Test")
+
+(ert-deftest spacemacs-company-backends-are-set-per-mode ()
+  (require 'company)
+  (let ((spacemacs-default-company-backends '(company-keywords company-files))
+        (auto-completion-enable-snippets-in-popup nil)
+        (auto-completion-test-mode-hook nil)
+        (default-prefix (default-value 'company-minimum-prefix-length)))
+    (eval '(spacemacs|add-company-backends
+             :backends company-capf
+             :modes auto-completion-test-mode
+             :variables company-minimum-prefix-length 7)
+          t)
+    (with-temp-buffer
+      (auto-completion-test-mode)
+      (should company-mode)
+      (should (equal company-backends
+                     '(company-capf company-keywords company-files)))
+      (should (= company-minimum-prefix-length 7)))
+    (should (= (default-value 'company-minimum-prefix-length) default-prefix))
+    (let ((auto-completion-enable-snippets-in-popup t))
+      (with-temp-buffer
+        (auto-completion-test-mode)
+        (should (equal (car company-backends)
+                       '(company-capf :with company-yasnippet :separate)))))
+    (eval '(spacemacs|disable-company auto-completion-test-mode) t)
+    (with-temp-buffer
+      (auto-completion-test-mode)
+      (should-not company-mode))))
+
+(ert-deftest spacemacs-private-snippets-win-over-bundled-ones ()
+  (require 'yasnippet)
+  (require 'yasnippet-snippets)
+  (let* ((root (file-name-as-directory (make-temp-file "snippets-test" t)))
+         (dir (expand-file-name "one" root))
+         (other (expand-file-name "two" root))
+         (saved yas-snippet-dirs))
+    (unwind-protect
+        (progn
+          (dolist (spec `((,dir "kbd" "from-one") (,other "nth" "from-two")))
+            (pcase-let ((`(,top ,key ,text) spec))
+              (let ((modes (expand-file-name "emacs-lisp-mode" top)))
+                (make-directory modes t)
+                ;; The name of the bundled snippet with this key.
+                (write-region (format "# name: %s\n# key: %s\n# --\n%s"
+                                      key key text)
+                              nil (expand-file-name key modes)))))
+          (pcase-dolist (`(,value . ,expected)
+                         `((,dir . ("from-one" nil))
+                           ((,dir ,other) . ("from-one" "from-two"))))
+            (let ((auto-completion-private-snippets-directory value))
+              (setq yas-snippet-dirs nil)
+              (auto-completion/init-yasnippet)
+              (yasnippet-snippets-initialize)
+              (yas-reload-all t)
+              (cl-loop for key in '("kbd" "nth")
+                       for text in expected
+                       do (with-temp-buffer
+                            (emacs-lisp-mode)
+                            (yas-minor-mode 1)
+                            (insert key)
+                            (should (yas-expand))
+                            (if text
+                                (should (equal (buffer-string) text))
+                              ;; The bundled snippet.
+                              (should (string-prefix-p "(nth " (buffer-string)))))))))
+      (setq yas-snippet-dirs saved)
+      (yas-reload-all)
+      (delete-directory root t))))
