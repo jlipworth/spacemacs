@@ -304,15 +304,19 @@ MODE parameter must match the :modes values used in the call to
       (define-key map (kbd "C-k") 'company-select-previous)
       (define-key map (kbd "C-l") 'company-complete-selection))
     ;; Fix company-quickhelp Evil C-k
-    (let ((prev nil))
-      (defun spacemacs//set-C-k-company-select-previous (&rest args)
-        (setf prev (lookup-key evil-insert-state-map (kbd "C-k")))
-        (define-key evil-insert-state-map (kbd "C-k") 'company-select-previous))
-      (defun spacemacs//restore-C-k-evil-insert-digraph (&rest args)
-        (define-key evil-insert-state-map (kbd "C-k") prev)))
-    (add-hook 'company-completion-started-hook 'spacemacs//set-C-k-company-select-previous)
-    (add-hook 'company-completion-finished-hook 'spacemacs//restore-C-k-evil-insert-digraph)
-    (add-hook 'company-completion-cancelled-hook 'spacemacs//restore-C-k-evil-insert-digraph))
+    (when auto-completion-enable-help-tooltip
+      (let ((prev nil))
+        (defun spacemacs//set-C-k-company-select-previous (&rest args)
+          (let ((binding (lookup-key evil-insert-state-map (kbd "C-k"))))
+            ;; Killing a buffer that shows a popup skips the restore function.
+            (unless (eq binding 'company-select-previous)
+              (setf prev binding)))
+          (define-key evil-insert-state-map (kbd "C-k") 'company-select-previous))
+        (defun spacemacs//restore-C-k-evil-insert-digraph (&rest args)
+          (define-key evil-insert-state-map (kbd "C-k") prev)))
+      (add-hook 'company-completion-started-hook 'spacemacs//set-C-k-company-select-previous)
+      (add-hook 'company-completion-finished-hook 'spacemacs//restore-C-k-evil-insert-digraph)
+      (add-hook 'company-completion-cancelled-hook 'spacemacs//restore-C-k-evil-insert-digraph)))
    (t
     (dolist (map (list company-active-map company-search-map))
       (define-key map (kbd "C-n") 'company-select-next)
