@@ -98,4 +98,25 @@
   (sql/post-init-flycheck)
   (should (equal sql-test--flycheck-modes '(sql-mode))))
 
+(ert-deftest sql-indent-parses-little-text-per-statement ()
+  (skip-unless (require 'sql-indent nil t))
+  (let ((sql-mode-hook nil)
+        (sqlind-minor-mode-hook nil)
+        (parsed 0)
+        (parse (symbol-function 'parse-partial-sexp)))
+    (sql/init-sql-indent)
+    (with-temp-buffer
+      (dotimes (i 1000)
+        (insert (format "insert into t (id, name)\n  values (%d, 'some text');\n" i)))
+      (sql-mode)
+      (should sqlind-minor-mode)
+      (syntax-ppss)
+      (cl-letf (((symbol-function 'parse-partial-sexp)
+                 (lambda (from to &rest args)
+                   (cl-incf parsed (max 0 (- to from)))
+                   (apply parse from to args))))
+        (sqlind-indent-line))
+      ;; About 27 million characters with the default `syntax-ppss-max-span'.
+      (should (< 0 parsed 8000000)))))
+
 ;;; sql-utest.el ends here
