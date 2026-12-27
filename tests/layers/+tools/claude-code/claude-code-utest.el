@@ -42,3 +42,13 @@
   (cl-progv '(claude-code-ide-show-claude-window-in-ediff) '(t)
     (load (expand-file-name "config.el" claude-code-test--layer-dir) nil t)
     (should (symbol-value 'claude-code-ide-show-claude-window-in-ediff))))
+
+(ert-deftest claude-code-explain-symbol-sends-a-question ()
+  (let (sent)
+    (cl-letf (((symbol-function 'claude-code-ide-send-prompt)
+               (lambda (&optional prompt _session)
+                 (setq sent (or prompt (read-string "Claude prompt: "))))))
+      (with-temp-buffer
+        (insert "foo")
+        (spacemacs/claude-code-explain-symbol-at-point)))
+    (should (equal sent "What does foo do?"))))
