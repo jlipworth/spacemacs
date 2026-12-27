@@ -555,6 +555,17 @@ Never send just the inner binding of a module or part of a recursive group."
 
 ;;; Merlin refactoring and type hints
 
+(defun spacemacs/ocaml-iedit-occurrences ()
+  "Edit all occurrences of the identifier at point until ESC is pressed."
+  (interactive)
+  (merlin-iedit-occurrences)
+  ;; Without its own Evil state, iedit stays active after ESC and later
+  ;; edits of one occurrence still change all of them.
+  (when (and (bound-and-true-p iedit-mode)
+             (eq (bound-and-true-p evil-state) 'normal)
+             (fboundp 'evil-iedit-state))
+    (evil-iedit-state)))
+
 (defun spacemacs//ocaml-check-extracted-comments (start end text)
   "Reject a replacement of START through END with TEXT if it loses comments."
   ;; Merlin pretty-prints the extracted expression. Comments inside it
