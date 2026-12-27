@@ -25,3 +25,12 @@
   "Conditionally setup docker backend."
   (when (eq docker-dockerfile-backend 'lsp)
     (lsp-deferred)))
+
+(defun spacemacs//docker-list-keys (map)
+  "Give the own keys of MAP, a docker.el list, priority over Evil motions.
+Only `l' and `N' stay motions; their commands are in the `?' menu."
+  (map-keymap-internal
+   (lambda (key command)
+     (when (and (characterp key) (not (memq key '(?l ?N))))
+       (evil-define-key* 'motion map (vector key) command)))
+   map))
