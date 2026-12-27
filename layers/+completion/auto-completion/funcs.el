@@ -233,6 +233,7 @@ Loading packages this way makes the first programming buffer open faster."
 
 (defvar spacemacs--auto-completion-time nil)
 (defvar spacemacs--auto-completion-complete-last-candidate nil)
+(defvar spacemacs--auto-completion-last-backend nil)
 (defvar spacemacs--auto-completion-shadowed-insert-binding nil)
 (defvar spacemacs--auto-completion-shadowed-emacs-binding nil)
 (defvar spacemacs--auto-completion-shadowed-hybrid-binding nil)
@@ -244,6 +245,7 @@ Loading packages this way makes the first programming buffer open faster."
   (setq spacemacs--auto-completion-complete-last-candidate
         (cond
          ((bound-and-true-p company-mode)
+          (setq spacemacs--auto-completion-last-backend company-backend)
           (nth company-selection company-candidates))))
   ;; enable second key of the sequence
   (let ((second-key (kbd (char-to-string
@@ -286,9 +288,11 @@ Loading packages this way makes the first programming buffer open faster."
         ;; if the auto-completion menu is still active then we don't need to
         ;; delete the last inserted first key of the sequence
         (delete-char -1))
-      (let ((company-idle-delay))
-        (company-auto-begin)
-        (company-finish spacemacs--auto-completion-complete-last-candidate)))))
+      ;; Unlike `company-auto-begin', this accepts a short prefix.
+      (let ((company-idle-delay)
+            (company-backends (list spacemacs--auto-completion-last-backend)))
+        (when (company-manual-begin)
+          (company-finish spacemacs--auto-completion-complete-last-candidate))))))
   (spacemacs//auto-completion-key-sequence-restore)
   (setq spacemacs--auto-completion-time nil))
 
