@@ -36,7 +36,7 @@
     (setq lsp-sourcekit-executable swift-lsp-executable-path)))
 
 (defun swift/post-init-company ()
-  (add-hook 'swift-mode-local-vars-hook 'spacemacs//swift-setup-company))
+  (spacemacs//swift-setup-company))
 
 (defun swift/post-init-flycheck ()
   (spacemacs/enable-flycheck 'swift-mode))
