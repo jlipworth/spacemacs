@@ -38,7 +38,7 @@
     (valign :location
             (recipe :fetcher github
                     :repo "jlipworth/valign"
-                    :commit "a36ae32cf1a1664e625120cc4fd8346acacdd4a1"))
+                    :commit "3197d44dca3a4517d05a9c3ff10febb69e3664d2"))
     (vmd-mode :toggle (eq 'vmd markdown-live-preview-engine))))
 
 (defun markdown/post-init-company ()
