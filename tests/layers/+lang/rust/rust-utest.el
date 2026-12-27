@@ -80,6 +80,21 @@
       (should (lsp-rust-analyzer-debug nil))
       (should (member "Rust::GDB Run Configuration" templates)))))
 
+(ert-deftest rust-dap-setup-commands-exist-before-dap-mode ()
+  "The commands that install the debug adapters can be called at any time."
+  (rust-test--run-isolated
+   '(progn
+      (test-provide 'dap-cpptools '(defun dap-cpptools-setup () (interactive) 1))
+      (test-provide 'dap-gdb-lldb '(defun dap-gdb-lldb-setup () (interactive) 2))
+      (defvar spacemacs--dap-supported-modes nil)
+      (test-load-layer)
+      (rust/pre-init-dap-mode)
+      (should (commandp 'dap-cpptools-setup))
+      (should (commandp 'dap-gdb-lldb-setup))
+      (should-not (featurep 'dap-cpptools))
+      (should (equal 1 (call-interactively 'dap-cpptools-setup)))
+      (should (equal 2 (call-interactively 'dap-gdb-lldb-setup))))))
+
 ;;; Formatting
 
 (defun rust-test--run-with-rustfmt (form)
