@@ -1,0 +1,85 @@
+;;; lsp-utest.el --- Unit tests for the LSP layer -*- lexical-binding: t; -*-
+
+;; Run in an isolated batch Emacs with `lsp-mode', `company' and `use-package'
+;; on `load-path'.  Each test starts a fresh Emacs, because the layer
+;; configures lsp-mode when that is loaded.
+(require 'ert)
+
+(defconst lsp-test--layer-dir
+  (expand-file-name "../../../../layers/+tools/lsp/"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(defun lsp-test--run-isolated (form)
+  "Run FORM in a fresh Emacs with the layer initialized."
+  (let ((script (make-temp-file "lsp-utest-" nil ".el"))
+        (state (file-name-as-directory (make-temp-file "lsp-utest-state-" t))))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (insert ";;; -*- lexical-binding: t; -*-\n")
+            (prin1
+             `(progn
+                (setq load-path ',load-path
+                      user-emacs-directory ,state
+                      native-comp-jit-compilation nil)
+                (require 'cl-lib)
+                (require 'ert)
+                (require 'use-package)
+                (defvar spacemacs-cache-directory ,state)
+                (defvar spacemacs-start-directory ,state)
+                (defvar spacemacs-jump-handlers nil)
+                (defvar auto-completion-enable-snippets-in-popup t)
+                (defvar lsp-test-keys nil)
+                (defun configuration-layer/package-used-p (&rest _) nil)
+                (defalias 'configuration-layer/package-usedp
+                  'configuration-layer/package-used-p)
+                (defun spacemacs/set-leader-keys-for-minor-mode (_mode &rest keys)
+                  (setq lsp-test-keys (append keys lsp-test-keys)))
+                (defun lsp-test-key (key)
+                  (cl-loop for (k command) on lsp-test-keys by #'cddr
+                           when (equal k key) return command))
+                (load ,(expand-file-name "config.el" lsp-test--layer-dir) nil t)
+                (load ,(expand-file-name "funcs.el" lsp-test--layer-dir) nil t)
+                (load ,(expand-file-name "packages.el" lsp-test--layer-dir) nil t)
+                (load "lsp-mode-autoloads" nil t)
+                (load "company-autoloads" nil t)
+                (setq lsp-diagnostics-provider :none)
+                (lsp/init-lsp-mode)
+                ,form)
+             (current-buffer)))
+          (with-temp-buffer
+            (let ((status (call-process
+                           (expand-file-name invocation-name invocation-directory)
+                           nil t nil "-Q" "--batch" "-l" script)))
+              (ert-info ((buffer-string))
+                (should (eql status 0))))))
+      (delete-file script)
+      (delete-directory state t))))
+
+(ert-deftest lsp-client-packages-are-loaded-without-searching ()
+  (lsp-test--run-isolated
+   '(let* ((directory (file-name-as-directory (make-temp-file "lsp-client-" t)))
+           (load-path (append load-path (list directory)))
+           searched)
+      (require 'lsp-mode)
+      (with-temp-file (expand-file-name "my-lsp-client.el" directory)
+        (insert "(provide 'my-lsp-client)"))
+      (setq lsp-client-packages '(lsp-bash lsp-dart lsp-java my-lsp-client))
+      (cl-letf* ((original (symbol-function 'require))
+                 ((symbol-function 'require)
+                  (lambda (feature &optional file noerror)
+                    (when (and (memq feature lsp-client-packages) (not file))
+                      (push feature searched))
+                    (funcall original feature file noerror)))
+                 ((symbol-function 'package-installed-p)
+                  (lambda (package &rest _) (eq package 'lsp-java))))
+        (lsp--require-packages)
+        (should (featurep 'lsp-bash))
+        ;; Not from a package, but the user asked for it.
+        (should (featurep 'my-lsp-client))
+        ;; lsp-dart is optional and not installed.
+        (should (equal (nreverse searched) '(lsp-java my-lsp-client)))
+        (setq searched nil)
+        (lsp--require-packages)
+        (should-not searched))
+      (delete-directory directory t))))
