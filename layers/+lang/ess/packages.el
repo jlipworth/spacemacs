@@ -88,9 +88,9 @@
     (with-eval-after-load 'ess-r-mode
       (spacemacs/ess-bind-keys-for-r)
       (spacemacs/declare-prefix-for-mode 'ess-r-mode "mg" "goto")
-      (unless (eq ess-r-backend 'lsp)
-        (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
-          "hh" #'ess-display-help-on-object)))
+      ;; `lsp-mode' shadows this key in the buffers where it is active.
+      (spacemacs/set-leader-keys-for-major-mode 'ess-r-mode
+        "hh" #'ess-display-help-on-object))
     (with-eval-after-load 'ess-inf
       (spacemacs/ess-bind-keys-for-inferior))))
 
