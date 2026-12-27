@@ -129,7 +129,7 @@
           '("el" "elinks" "htop" "less" "ssh" "tmux" "top"))
 
     ;; automatically truncate buffer after output
-    (when (boundp 'eshell-output-filter-functions)
+    (with-eval-after-load 'esh-mode
       (add-hook 'eshell-output-filter-functions #'eshell-truncate-buffer))))
 
 (defun shell/pre-init-evil-collection ()
