@@ -24,6 +24,10 @@
   (while bindings
     (push (list mode (pop bindings) (pop bindings)) swift-test--leader-keys)))
 
+(defvar swift-test--company nil)
+(defmacro spacemacs|add-company-backends (&rest props)
+  `(push ',props swift-test--company))
+
 (dolist (file '("config.el" "funcs.el" "packages.el"))
   (load (expand-file-name (concat "layers/+lang/swift/" file) swift-test--root)
         nil t))
@@ -78,3 +82,79 @@
     (validate-value value (custom-variable-type 'swift-lsp-executable-path)))
   (should-not (file-name-absolute-p
                (default-value 'swift-lsp-executable-path))))
+
+(ert-deftest swift-files-open-in-swift-mode-and-start-the-backend ()
+  (let ((auto-mode-alist (copy-sequence auto-mode-alist))
+        swift-mode-local-vars-hook
+        (started 0))
+    (swift/init-swift-mode)
+    (cl-letf (((symbol-function 'lsp-deferred) (lambda () (cl-incf started))))
+      (dolist (expected '((no-company . 0) (lsp . 1)))
+        (with-temp-buffer
+          (setq buffer-file-name "/no/such/a.swift")
+          (set-auto-mode)
+          (should (eq major-mode 'swift-mode))
+          (setq-local swift-backend (car expected))
+          (run-hooks 'swift-mode-local-vars-hook)
+          (setq buffer-file-name nil))
+        (should (= started (cdr expected)))))))
+
+(ert-deftest swift-lsp-server-is-the-configured-one ()
+  (let ((swift-lsp-executable-path "/opt/swift/sourcekit-lsp"))
+    (swift/init-lsp-sourcekit)
+    (should-not (featurep 'lsp-sourcekit))
+    (require 'lsp-mode)
+    (require 'lsp-sourcekit)
+    (should (equal lsp-sourcekit-executable "/opt/swift/sourcekit-lsp"))))
+
+(ert-deftest swift-backend-decides-about-packages-and-completion ()
+  (dolist (backend '(lsp no-company))
+    (let ((swift-backend backend)
+          (swift-test--company nil))
+      (should (eq (and (eval (plist-get (cdr (assq 'lsp-sourcekit swift-packages))
+                                        :toggle)
+                             t)
+                       t)
+                  (eq backend 'lsp)))
+      (swift/post-init-company)
+      (should (equal swift-test--company
+                     (and (eq backend 'lsp)
+                          '((:backends company-capf :modes swift-mode))))))))
+
+(ert-deftest swift-default-backend-follows-the-lsp-layer ()
+  (let ((old swift-backend))
+    (unwind-protect
+        (dolist (expected '((always . lsp) (ignore . no-company)))
+          (makunbound 'swift-backend)
+          (cl-letf (((symbol-function 'configuration-layer/layer-used-p)
+                     (car expected)))
+            (load (expand-file-name "layers/+lang/swift/config.el"
+                                    swift-test--root)
+                  nil t))
+          (should (eq swift-backend (cdr expected))))
+      (setq swift-backend old))))
+
+(ert-deftest swift-keys-send-code-to-the-repl ()
+  (setq swift-test--leader-keys nil)
+  (swift/init-swift-mode)
+  (require 'swift-mode)
+  (let (calls)
+    (cl-letf (((symbol-function 'swift-mode:run-repl)
+               (lambda (&rest _) (interactive) (push 'run calls)))
+              ((symbol-function 'swift-mode:send-buffer)
+               (lambda (&rest _) (interactive) (push 'buffer calls)))
+              ((symbol-function 'swift-mode:send-region)
+               (lambda (&rest _) (interactive) (push 'region calls))))
+      (dolist (key '("ss" "sb" "sr"))
+        (call-interactively
+         (nth 2 (seq-find (lambda (binding)
+                            (equal (seq-take binding 2) (list 'swift-mode key)))
+                          swift-test--leader-keys)))))
+    (should (equal (reverse calls) '(run buffer region)))))
+
+(ert-deftest swift-is-checked-by-flycheck ()
+  (let (checked)
+    (cl-letf (((symbol-function 'spacemacs/enable-flycheck)
+               (lambda (mode) (push mode checked))))
+      (swift/post-init-flycheck))
+    (should (equal checked '(swift-mode)))))
