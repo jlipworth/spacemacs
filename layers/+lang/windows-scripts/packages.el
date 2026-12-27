@@ -34,10 +34,6 @@
     :commands (bat-cmd-help bat-run bat-run-args bat-template)
     :mode (("\\.bat\\'" . bat-mode)
            ("\\.cmd\\'" . bat-mode))
-    :init
-    (spacemacs/declare-prefix-for-mode 'bat-mode "me" "eval")
-    (spacemacs/declare-prefix-for-mode 'bat-mode "mh" "help")
-    (spacemacs/declare-prefix-for-mode 'bat-mode "mi" "insert")
     :spacebind
     (:major
      (bat-mode
