@@ -399,18 +399,21 @@ MODE parameter must match the :modes values used in the call to
 ;; As `hippie-expand' is less frequently used than yasnippet I think it is
 ;; better to have smartparens state preserved with the default case.
 
-(defvar spacemacs--smartparens-enabled-initially nil
-  "Stored whether smartparens is originally enabled or not.")
+(defvar-local spacemacs--smartparens-enabled-initially nil
+  "Non-nil if expanding a snippet disabled smartparens in this buffer.")
 
 (defun spacemacs//smartparens-disable-before-expand-snippet ()
   "Handler for `yas-before-expand-snippet-hook'.
-Disable smartparens and remember its initial state."
-  ;; Remember the initial smartparens state only once, when expanding a top-level snippet.
-  (setq spacemacs--smartparens-enabled-initially (or spacemacs--smartparens-enabled-initially smartparens-mode smartparens-strict-mode))
-  (spacemacs//deactivate-smartparens))
+Disable smartparens and remember that it was enabled."
+  ;; In a nested snippet smartparens is already disabled.
+  (when (or (bound-and-true-p smartparens-mode)
+            (bound-and-true-p smartparens-strict-mode))
+    (setq spacemacs--smartparens-enabled-initially t)
+    (spacemacs//deactivate-smartparens)))
 
 (defun spacemacs//smartparens-restore-after-exit-snippet ()
   "Handler for `yas-after-exit-snippet-hook'.
  Restore the initial state of smartparens."
   (when spacemacs--smartparens-enabled-initially
+    (setq spacemacs--smartparens-enabled-initially nil)
     (spacemacs//activate-smartparens)))
