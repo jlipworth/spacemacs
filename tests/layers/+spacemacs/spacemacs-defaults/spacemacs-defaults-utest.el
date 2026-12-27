@@ -266,7 +266,8 @@
                      (concat spacemacs-auto-save-directory "site/"))))
           (let ((dotspacemacs-auto-save-file-location nil))
             (load config nil t)
-            (should-not auto-save-default))
+            (should-not auto-save-default)
+            (should-not auto-save-list-file-prefix))
           (auto-save-visited-mode -1)
           (let ((dotspacemacs-auto-save-file-location 'original))
             (load config nil t)
@@ -505,7 +506,16 @@
     (deactivate-mark)
     (spacemacs/align-repeat-equal (point) (point) nil)
     (should (equal (buffer-string)
-                   "head\na      = 1\nlonger = 2\nb      = 3\ntail   = x\n\nc = 4\n"))))
+                   "head\na      = 1\nlonger = 2\nb      = 3\ntail   = x\n\nc = 4\n")))
+  ;; By its key, in a buffer where no mark was ever set.
+  (defaults-test--in-buffer #'fundamental-mode "a = 1\nlonger = 2"
+    (should-not (mark t))
+    (search-forward "1")
+    (defaults-test--leader "x a =")
+    (should (equal (buffer-string) "a      = 1\nlonger = 2")))
+  (defaults-test--in-buffer #'fundamental-mode ""
+    (defaults-test--leader "x a =")
+    (should (equal (buffer-string) ""))))
 
 (ert-deftest spacemacs-defaults-align-before-or-after-the-separator ()
   (dolist (case '((spacemacs/align-repeat-comma nil
@@ -516,6 +526,8 @@
                    "a = 1\nccc = 2\n" "a   = 1\nccc = 2\n")
                   (spacemacs/align-repeat-math-oper nil
                    "1 + 2\n100 / 3\n" "1   + 2\n100 / 3\n")
+                  (spacemacs/align-repeat-math-oper nil
+                   "1 * 2\n100 - 3\n" "1   * 2\n100 - 3\n")
                   (spacemacs/align-repeat-bar nil
                    "a|b\nccc|d\n" "a   |b\nccc |d\n")))
     (cl-destructuring-bind (command switch text expected) case
@@ -543,6 +555,7 @@
                 (spacemacs/duplicate-line-or-region count)
                 (list (buffer-string) (line-number-at-pos) (current-column)))))
     (should (equal (run "(a)\n(b)\n" 2 1) '("(a)\n(a)\n(b)\n" 2 1)))
+    (should (equal (run "(a)\n(b)\n" 2 nil) '("(a)\n(a)\n(b)\n" 2 1)))
     (should (equal (run "(a)\n(b)\n" 2 2) '("(a)\n(a)\n(a)\n(b)\n" 2 1)))
     ;; The last line has no newline to copy.
     (should (equal (run "(a)" 2 1) '("(a)\n(a)" 2 1)))
