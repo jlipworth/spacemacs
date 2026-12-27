@@ -343,6 +343,65 @@ is achieved by adding the relevant text properties."
    ((configuration-layer/layer-used-p 'ivy)
     (define-key mode-map (kbd "M-r") 'spacemacs/counsel-vterm-search-history))))
 
+;; vterm
+
+(defvar-local spacemacs--vterm-cursor nil
+  "Position of the terminal cursor after the last redraw.")
+
+(defun spacemacs//vterm-keep-position (redraw buffer)
+  "Call REDRAW with BUFFER, but stay where the user reads earlier output.
+A redraw moves point to the terminal cursor.  Undo that in normal, visual
+and motion state when point was above the line of the cursor."
+  (let ((window (and (buffer-live-p buffer)
+                     (if (eq (window-buffer) buffer)
+                         (selected-window)
+                       (get-buffer-window buffer t)))))
+    (if (not window)
+        (funcall redraw buffer)
+      (with-current-buffer buffer
+        (let ((reading
+               (and spacemacs--vterm-cursor
+                    (memq (bound-and-true-p evil-state) '(normal visual motion))
+                    ;; Set when a key was sent to the terminal.
+                    (not vterm--redraw-immediately)
+                    (< (window-point window)
+                       (save-excursion
+                         (goto-char spacemacs--vterm-cursor)
+                         (line-beginning-position)))))
+              anchor anchor-line places)
+          (when reading
+            ;; A redraw replaces the lines of the screen, so markers do not
+            ;; work there.  Lines keep their number, except that the oldest
+            ;; ones are deleted; a line above the screen tells how many.
+            (let ((positions (list (window-point window) (window-start window)
+                                   (or (mark t) (point-min)))))
+              (save-excursion
+                (goto-char (point-max))
+                (forward-line (- (frame-height)))
+                (setq anchor (point-marker)
+                      anchor-line (line-number-at-pos)
+                      places (mapcar (lambda (position)
+                                       (goto-char position)
+                                       (cons (line-number-at-pos)
+                                             (current-column)))
+                                     positions)))))
+          (funcall redraw buffer)
+          (setq spacemacs--vterm-cursor (point))
+          (when reading
+            (let ((deleted (- anchor-line (line-number-at-pos anchor))))
+              (set-marker anchor nil)
+              (pcase-let ((`(,point ,start ,mark)
+                           (mapcar (lambda (place)
+                                     (goto-char (point-min))
+                                     (forward-line (- (car place) deleted 1))
+                                     (move-to-column (cdr place))
+                                     (point))
+                                   places)))
+                (when (mark t) (set-marker (mark-marker) mark))
+                (goto-char point)
+                (set-window-point window point)
+                (set-window-start window start t)))))))))
+
 ;; shell-pop
 
 (defun spacemacs//process-in-directory-p (process directory)
