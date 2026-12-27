@@ -360,7 +360,7 @@
                       spacemacs-cache-directory (expand-file-name ".cache/" user-emacs-directory)
                       native-comp-jit-compilation nil
                       native-comp-enable-subr-trampolines nil)
-                (when (fboundp 'startup-redirect-eln-cache)
+                (when (boundp 'native-comp-eln-load-path)
                   (startup-redirect-eln-cache (expand-file-name "eln-cache/" user-emacs-directory)))
                 (require 'ert)
                 (require 'evil)

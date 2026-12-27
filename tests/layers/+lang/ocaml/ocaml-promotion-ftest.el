@@ -31,6 +31,8 @@
            (kill-buffer source))))))
 
 (ert-deftest ocaml-dune-promotion-is-file-specific-and-runs-once ()
+  ;; Merlin starts on the first change of a file.
+  (skip-unless (executable-find "ocamlmerlin"))
   (ocaml-promotion--fixture
     (let ((confirmations 0)
           (accept t))

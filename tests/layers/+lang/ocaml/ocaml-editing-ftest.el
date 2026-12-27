@@ -24,6 +24,8 @@
 
 (ert-deftest ocaml-format-on-save-respects-project-files ()
   (skip-unless (executable-find "ocamlformat"))
+  ;; Merlin starts on the first change of a file.
+  (skip-unless (executable-find "ocamlmerlin"))
   (ert-with-temp-directory dir
     (let ((default-directory dir)
           (ocaml-format-on-save 'project))

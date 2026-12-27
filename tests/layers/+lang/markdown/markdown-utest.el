@@ -29,7 +29,7 @@
                       package-user-dir ,(expand-file-name "elpa" state)
                       package-gnupghome-dir ,(expand-file-name "gnupg" state)
                       native-comp-jit-compilation nil)
-                (when (fboundp 'startup-redirect-eln-cache)
+                (when (boundp 'native-comp-eln-load-path)
                   (startup-redirect-eln-cache ,(expand-file-name "eln-cache" state)))
                 (require 'cl-lib)
                 (require 'ert)

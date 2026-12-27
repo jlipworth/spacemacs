@@ -124,7 +124,11 @@
                  (lambda (_selection type &rest _)
                    (pcase type
                      ('TARGETS [text/html image/png])
-                     ('image/png latex-figure-test--png)))))
+                     ('image/png latex-figure-test--png))))
+                ;; Emacs 29 reads the data with this function.
+                ((symbol-function 'gui-backend-get-selection)
+                 (lambda (_selection type)
+                   (when (eq type 'image/png) latex-figure-test--png))))
         (spacemacs/latex-insert-figure '(4)))
       (should (equal yank-media--registered-handlers handlers)))
     (should (equal (with-temp-buffer
