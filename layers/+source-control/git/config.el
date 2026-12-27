@@ -30,6 +30,11 @@ see `spacemacs-useless-buffers-regexp'.")
 (defvar git-enable-magit-delta-plugin nil
   "If non nil, enable `magit-delta' plugin.")
 
+(defvar git-magit-delta-max-size 200000
+  "Size in characters above which diffs are shown without `magit-delta'.
+Delta costs almost two seconds per million characters, each time Magit
+refreshes the buffer.  If nil, use delta for diffs of any size.")
+
 (defvar git-enable-magit-gitflow-plugin nil
   "If non nil, enable `magit-gitflow' plugin.")
 

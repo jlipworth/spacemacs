@@ -49,6 +49,37 @@
   (setq magit-buffer-diff-args (remove "-w" magit-buffer-diff-args))
   (magit-refresh))
 
+(defun spacemacs//magit-delta-keep-text (colorize)
+  "Call COLORIZE on the diff in the buffer, but keep the text of the diff.
+Magit stages and discards hunks by applying the text in the buffer, while
+delta truncates long lines and drops carriage returns.  If the text changes,
+is longer than `git-magit-delta-max-size', or is a log with diffs, which Magit
+parses from point, show it in Magit's colors."
+  (let ((diff (and (bobp)
+                   (or (null git-magit-delta-max-size)
+                       (<= (- (point-max) (point)) git-magit-delta-max-size))
+                   (buffer-substring-no-properties (point-min) (point-max)))))
+    (when diff
+      (funcall colorize))
+    (unless (equal diff (buffer-substring-no-properties
+                         (point-min) (point-max)))
+      (when diff
+        (delete-region (point-min) (point-max))
+        (insert diff)
+        (goto-char (point-min)))
+      ;; `magit-delta-mode' hides the colors of Magit in the whole buffer.
+      (setq face-remapping-alist
+            (seq-remove (lambda (remapping)
+                          (string-prefix-p "magit-diff-"
+                                           (symbol-name (car remapping))))
+                        face-remapping-alist)))))
+
+(defun spacemacs//magit-delta-hide-magit-colors (&rest _)
+  "Hide Magit's diff colors again before `magit-delta-mode' buffers refresh.
+See `spacemacs//magit-delta-keep-text'."
+  (when (bound-and-true-p magit-delta-mode)
+    (magit-delta-mode)))
+
 (defun spacemacs/git-permalink ()
   "Allow the user to get a permalink via git-link in a git-timemachine buffer."
   (interactive)

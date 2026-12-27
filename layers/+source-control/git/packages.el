@@ -252,7 +252,12 @@
 
 (defun git/init-magit-delta ()
   (use-package magit-delta
-    :hook (magit-mode . magit-delta-mode)))
+    :hook (magit-mode . magit-delta-mode)
+    :config
+    (advice-add 'magit-delta-call-delta-and-convert-ansi-escape-sequences
+                :around #'spacemacs//magit-delta-keep-text)
+    (advice-add 'magit-refresh-buffer
+                :before #'spacemacs//magit-delta-hide-magit-colors)))
 
 (defun git/init-magit-gitflow ()
   (use-package magit-gitflow
