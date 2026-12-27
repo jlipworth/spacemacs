@@ -53,7 +53,7 @@
 (defun spacemacs//javascript-global-executable (program)
   "Return the file name of PROGRAM, or nil if it is not installed globally.
 Ignore the programs of the project, also when `node-add-modules-path' is
-non-nil: opening a file must not run them."
+non-nil, and links to them: opening a file must not run them."
   (let ((root (lsp--suggest-project-root)))
     (locate-file program
                  (cl-remove-if
@@ -63,7 +63,11 @@ non-nil: opening a file must not run them."
                                         (file-name-as-directory (file-truename dir)))
                         (and root (file-in-directory-p dir root))))
                   (delq nil (copy-sequence (default-value 'exec-path))))
-                 exec-suffixes 1)))
+                 exec-suffixes
+                 ;; `file-in-directory-p' follows links.
+                 (lambda (file)
+                   (and (file-executable-p file)
+                        (not (and root (file-in-directory-p file root))))))))
 
 (defun spacemacs//javascript-select-lsp-server ()
   "Use the language server of TypeScript 7 in this buffer if needed.
