@@ -107,7 +107,7 @@ load LSP, snippets, syntax checking and so on."
     (when (and (functionp mode) (not (get-buffer name)))
       (let ((text (buffer-substring-no-properties start end)))
         (with-current-buffer (get-buffer-create name)
-          (condition-case nil
+          (condition-case err
               (progn
                 ;; Some modes look at the text, for example for a shebang.
                 (let ((inhibit-modification-hooks nil))
@@ -118,5 +118,10 @@ load LSP, snippets, syntax checking and so on."
                         ,(intern (format "%S-local-vars-hook" major-mode))
                         ,@delayed-mode-hooks))
                 (run-mode-hooks))
-            ;; Let Org try with all hooks, and report the error.
-            (error (kill-buffer))))))))
+            (error
+             (if (eq major-mode mode)
+                 ;; The mode is on, so Org uses the buffer as it is.
+                 (message "Error in %s while fontifying Org source blocks: %s"
+                          mode (error-message-string err))
+               ;; Let Org try, and report the error.
+               (kill-buffer)))))))))
