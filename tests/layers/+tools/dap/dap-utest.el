@@ -186,6 +186,7 @@
       (let ((one (make-dap--debug-session :state 'running))
             (two (make-dap--debug-session :state 'running)))
         ;; A new session is not in the list of sessions yet.
+        (dap--set-cur-session one)
         (run-hook-with-args 'dap-session-created-hook one)
         (should dap-tooltip-mode)
         (should track-mouse)
@@ -209,3 +210,33 @@
           (funcall mode 1)))
       (should (equal evilified '("dap-ui-breakpoints-mode"
                                  "dap-ui-sessions-mode"))))))
+
+(ert-deftest dap-mouse-support-survives-overlapping-sessions ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (call-interactively #'dap-breakpoint-toggle)
+      (let ((one (make-dap--debug-session :name "one"))
+            (two (make-dap--debug-session :name "two")))
+        (cl-flet ((start (session)
+                    (dap--set-cur-session session)
+                    (run-hook-with-args 'dap-session-created-hook session))
+                  (end (session)
+                    (setf (dap--debug-session-state session) 'terminated)
+                    (run-hook-with-args 'dap-terminated-hook session)))
+          (start one)
+          (dap--set-sessions (list one))
+          (start two)
+          ;; End ONE before the adapter of TWO has answered.
+          (dap--switch-to-session one)
+          (end one)
+          (dap--set-sessions (list two one))
+          (should dap-tooltip-mode)
+          ;; Switching sessions keeps a manual setting.
+          (dap-tooltip-mode -1)
+          (dap--switch-to-session two)
+          (should-not dap-tooltip-mode)
+          (dap-tooltip-mode 1)
+          (end two)
+          (should-not dap-tooltip-mode))))))
