@@ -39,6 +39,8 @@ See `lsp-manage-backends-manually'."
 Without `:separate' Company would sort all candidates by name and lose the
 order chosen by the server."
   (when (and lsp-completion-mode
+             ;; The user manages the backends.
+             (not (eq lsp-completion-provider :none))
              auto-completion-enable-snippets-in-popup
              (memq 'company-capf (bound-and-true-p company-backends)))
     (let ((group '(company-capf :with company-yasnippet :separate)))
