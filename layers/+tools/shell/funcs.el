@@ -159,7 +159,7 @@ E.g. `evil-change-whole-line' won't wipe the prompt. This
 is achieved by adding the relevant text properties."
   (let ((inhibit-field-text-motion t))
     (add-text-properties
-     (point-at-bol)
+     (line-beginning-position)
      (point)
      '(rear-nonsticky t
                       inhibit-line-move-field-capture t
@@ -378,11 +378,3 @@ first, the cd would become a part of it and execute it."
           (t (unless (string= shell-pop-internal-mode "shell")
                (process-send-string process "\C-c"))
              t))))
-
-(defun spacemacs/shell-pop-with-eshell-history-write (orig-fun &rest args)
-  "Make sure that the eshell history is written before the window is closed."
-  (unless (one-window-p)
-    (when (string= shell-pop-internal-mode "eshell")
-      (eshell-write-history)
-      (eshell-write-last-dir-ring)
-      (apply orig-fun args))))
