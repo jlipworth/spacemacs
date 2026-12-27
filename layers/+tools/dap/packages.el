@@ -158,8 +158,8 @@
     :config
     (when (fboundp 'evil-evilified-state)
       (dolist (hook '(dap-ui-sessions-mode-hook
-                      dap-ui-breakpoints-ui-list-mode-hook
-                      dap-ui-locals-mode-hook))
+                      dap-ui-breakpoints-mode-hook
+                      dap-ui-breakpoints-ui-list-mode-hook))
         (add-hook hook #'evil-evilified-state)))
     ;; Enabling `dap-mode' again, on a dotfile reload, would replace the current
     ;; breakpoints with the saved ones.
