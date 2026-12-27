@@ -69,6 +69,10 @@ options in your Spacemacs configuration:
                                claude-code-ide-window-width 100)))
 #+END_SRC
 
+When Claude proposes a change, the diff opens in Ediff and the Claude window is
+hidden until you quit it. To keep the window visible during a diff, set
+=claude-code-ide-show-claude-window-in-ediff= to =t=.
+
 For the full options, please refer the [[https://github.com/manzaltu/claude-code-ide.el][Claude Code IDE configuration]] section on
 its project page.
 

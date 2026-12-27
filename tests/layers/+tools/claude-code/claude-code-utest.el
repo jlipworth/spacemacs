@@ -19,7 +19,7 @@
   (cl-loop for (key command) on bindings by #'cddr
            do (push (cons key command) claude-code-test--keys)))
 
-(dolist (file '("funcs.el" "packages.el"))
+(dolist (file '("config.el" "funcs.el" "packages.el"))
   (load (expand-file-name file claude-code-test--layer-dir) t t))
 (claude-code/init-claude-code-ide)
 
@@ -34,3 +34,11 @@
 (ert-deftest claude-code-commands-without-package-autoloads-are-available ()
   (dolist (key '("$dC" "$ddd" "$ddm" "$ddp" "$ddv"))
     (should (commandp (cdr (assoc key claude-code-test--keys))))))
+
+(ert-deftest claude-code-diffs-hide-the-claude-window-by-default ()
+  (should (boundp 'claude-code-ide-show-claude-window-in-ediff))
+  (should-not (symbol-value 'claude-code-ide-show-claude-window-in-ediff))
+  ;; Loading the layer again keeps the value chosen by the user.
+  (cl-progv '(claude-code-ide-show-claude-window-in-ediff) '(t)
+    (load (expand-file-name "config.el" claude-code-test--layer-dir) nil t)
+    (should (symbol-value 'claude-code-ide-show-claude-window-in-ediff))))
