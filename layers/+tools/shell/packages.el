@@ -378,6 +378,7 @@
       [return] 'vterm-send-return
       (kbd "p") 'vterm-yank
       (kbd "u") 'vterm-undo)
+    (advice-add 'vterm--delayed-redraw :around #'spacemacs//vterm-keep-position)
     (add-hook 'vterm-mode-hook 'spacemacs/disable-hl-line-mode)
     (with-eval-after-load 'centered-cursor-mode
       (add-hook 'vterm-mode-hook 'spacemacs//inhibit-global-centered-cursor-mode))))

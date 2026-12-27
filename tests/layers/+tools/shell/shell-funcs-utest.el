@@ -115,3 +115,50 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
         (funcall comint-input-sender nil " man  ls "))
       (should (equal topics '("ls")))
       (should (equal sent '("manage.py runserver"))))))
+
+(defun shell-funcs-test--line ()
+  (buffer-substring-no-properties (line-beginning-position)
+                                  (line-end-position)))
+
+(ert-deftest spacemacs-vterm-keeps-the-position-while-reading ()
+  (skip-unless (locate-library "vterm-module"))
+  (require 'vterm)
+  (let ((vterm-shell "/bin/sh")
+        (process-environment (cons "ENV=" process-environment))
+        (vterm-timer-delay 0.01)
+        (buffer (generate-new-buffer "*shell-funcs*")))
+    (cl-flet ((output (text)
+                ;; Output that is not the echo of a key.
+                (setq vterm--redraw-immediately nil)
+                (vterm--filter vterm--process text)
+                (shell-funcs-test--wait
+                 (lambda () (null vterm--redraw-timer)))))
+      (save-window-excursion
+        (unwind-protect
+            (progn
+              (switch-to-buffer buffer)
+              (vterm-mode)
+              (set-process-query-on-exit-flag vterm--process nil)
+              (should (shell-funcs-test--wait
+                       (lambda () (string-match-p "[$#%] " (buffer-string)))))
+              (output (mapconcat (lambda (n) (format "line %d\r\n" n))
+                                 (number-sequence 1 200) ""))
+              ;; On the line of the cursor, follow the output.
+              (evil-normal-state)
+              (output "more\r\n")
+              (should (> (point) (- (point-max) 3)))
+              ;; Both in the scrollback and on the screen, stay.
+              (dolist (line '("line 50" "line 199"))
+                (goto-char (point-min))
+                (search-forward line)
+                (beginning-of-line)
+                (dotimes (_ 3) (output "more\r\n"))
+                (should (equal (shell-funcs-test--line) line)))
+              ;; Also when the oldest lines are deleted.
+              (output (apply #'concat (make-list 900 "more\r\n")))
+              (should (equal (shell-funcs-test--line) "line 199"))
+              (evil-insert-state)
+              (output "more\r\n")
+              (should (> (point) (- (point-max) 3))))
+          (let (kill-buffer-query-functions)
+            (kill-buffer buffer)))))))
