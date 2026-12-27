@@ -153,14 +153,21 @@
           (setq buffer-file-name nil)
           (should (equal (nth 2 case) merlin-error-after-save)))))))
 
-(ert-deftest ocaml-iedit-uses-the-iedit-state-only-from-normal-state ()
-  (dolist (case '((t normal t) (t emacs nil) (t nil nil) (nil normal nil)))
+(ert-deftest ocaml-iedit-uses-the-iedit-state-from-normal-and-visual-state ()
+  (dolist (case '((t normal t) (t visual t) (t emacs nil) (t nil nil)
+                  (nil normal nil) (nil visual nil)))
     (with-temp-buffer
       (let (iedit-state)
         (setq-local iedit-mode nil
                     evil-state (nth 1 case))
         (cl-letf (((symbol-function 'merlin-iedit-occurrences)
-                   (lambda () (interactive) (setq iedit-mode (car case))))
+                   (lambda ()
+                     (interactive)
+                     ;; Point is after the selection until visual state ends.
+                     (should-not (eq evil-state 'visual))
+                     (setq iedit-mode (car case))))
+                  ((symbol-function 'evil-exit-visual-state)
+                   (lambda () (setq evil-state 'normal)))
                   ((symbol-function 'evil-iedit-state)
                    (lambda () (setq iedit-state t))))
           (spacemacs/ocaml-iedit-occurrences)

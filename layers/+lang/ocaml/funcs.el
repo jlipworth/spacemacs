@@ -564,6 +564,9 @@ Never send just the inner binding of a module or part of a recursive group."
 (defun spacemacs/ocaml-iedit-occurrences ()
   "Edit all occurrences of the identifier at point until ESC is pressed."
   (interactive)
+  ;; For commands, Evil puts point after the selection, on the next token.
+  (when (eq (bound-and-true-p evil-state) 'visual)
+    (evil-exit-visual-state))
   (merlin-iedit-occurrences)
   ;; Without its own Evil state, iedit stays active after ESC and later
   ;; edits of one occurrence still change all of them.
