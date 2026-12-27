@@ -125,4 +125,21 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
         '(setq lsp-disabled-clients '(ts-ls)))
       (should (equal (caar servers) 'deno-ls)))))
 
+(ert-deftest javascript-dap-adapters-wait-for-dap-mode ()
+  (javascript-test--run-isolated
+   '(progn
+      (dolist (library '(dap-mode dap-firefox dap-chrome))
+        (write-region (format "(provide '%s)" library) nil
+                      (expand-file-name (format "%s.el" library)
+                                        user-emacs-directory)
+                      nil 'silent))
+      (push user-emacs-directory load-path)
+      (setq javascript-backend 'lsp)
+      (spacemacs//javascript-setup-dap)
+      (should-not (featurep 'dap-mode))
+      (should-not (featurep 'dap-firefox))
+      (require 'dap-mode)
+      (should (featurep 'dap-firefox))
+      (should (featurep 'dap-chrome)))))
+
 ;;; javascript-utest.el ends here

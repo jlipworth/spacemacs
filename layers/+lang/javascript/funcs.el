@@ -37,7 +37,7 @@
     (spacemacs//tide-setup-company 'js2-mode)))
 
 (defun spacemacs//javascript-setup-dap ()
-  "Conditionally setup elixir DAP integration."
+  "Conditionally setup javascript DAP integration."
   ;; currently DAP is only available using LSP
   (when (eq javascript-backend 'lsp)
     (spacemacs//javascript-setup-lsp-dap)))
@@ -77,8 +77,9 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
 
 (defun spacemacs//javascript-setup-lsp-dap ()
   "Setup DAP integration."
-  (require 'dap-firefox)
-  (require 'dap-chrome))
+  (with-eval-after-load 'dap-mode
+    (require 'dap-firefox)
+    (require 'dap-chrome)))
 
 
 ;; tern
