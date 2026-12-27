@@ -48,6 +48,8 @@
 (defconst syntax-checking-test--flycheck
   '(progn
      (defvar syntax-checking-test-checks 0)
+     (defvar syntax-checking-test-hidden nil)
+     (defvar syntax-checking-test-idle-check nil)
      (defvar-local flycheck-deferred-syntax-check nil)
      (defvar-local flycheck-mode nil)
      (defvar flycheck-annotate-current-line-style 'below)
@@ -69,7 +71,10 @@
                 (memq condition flycheck-check-syntax-automatically))))
      (defun flycheck-buffer-automatically (&optional condition)
        (when (flycheck-may-check-automatically condition)
-         (flycheck-buffer)))
+         (setq syntax-checking-test-idle-check nil)
+         (if syntax-checking-test-hidden
+             (setq flycheck-deferred-syntax-check t)
+           (flycheck-buffer))))
      (defun flycheck-perform-deferred-syntax-check ()
        (when flycheck-deferred-syntax-check
          (flycheck-clean-deferred-check)
@@ -105,7 +110,9 @@
                  flycheck-mode t
                  lsp--buffer-deferred t)
      (let ((syntax-checking-test-checks 0) timers)
-       (cl-letf (((symbol-function 'run-with-idle-timer)
+       (cl-letf (((symbol-function 'get-buffer-window)
+                  (lambda (&rest _) (not syntax-checking-test-hidden)))
+                 ((symbol-function 'run-with-idle-timer)
                   (lambda (_secs _repeat function &rest args)
                     (push (cons function args) timers)))
                  ((symbol-function 'run-with-timer)
@@ -113,6 +120,8 @@
                     (push (cons function args) timers))))
          ,@body))))
 (defvar syntax-checking-test-checks)
+(defvar syntax-checking-test-hidden)
+(defvar syntax-checking-test-idle-check)
 
 (ert-deftest syntax-checking-first-check-waits-for-lsp ()
   (syntax-checking-test--with-lsp-buffer
@@ -177,6 +186,26 @@
       (setq buffer-read-only nil)
       (flycheck-perform-deferred-syntax-check)
       (should (= 1 syntax-checking-test-checks)))))
+
+(ert-deftest syntax-checking-first-check-stays-deferred-in-a-hidden-buffer ()
+  (dolist (read-only '(nil t))
+    (syntax-checking-test--with-lsp-buffer
+      (flycheck-perform-deferred-syntax-check)
+      (let ((syntax-checking-test-hidden t)
+            (buffer-read-only read-only))
+        (apply (pop timers))
+        (should (= 0 syntax-checking-test-checks)))
+      (flycheck-perform-deferred-syntax-check)
+      (should (= 1 syntax-checking-test-checks)))))
+
+(ert-deftest syntax-checking-first-check-replaces-the-idle-check ()
+  (syntax-checking-test--with-lsp-buffer
+    (flycheck-perform-deferred-syntax-check)
+    ;; the user is typing
+    (let ((syntax-checking-test-idle-check t))
+      (apply (pop timers))
+      (should (= 1 syntax-checking-test-checks))
+      (should-not syntax-checking-test-idle-check))))
 
 (ert-deftest syntax-checking-postponed-check-needs-no-new-condition ()
   "A check deferred by saving a hidden buffer is not lost."
