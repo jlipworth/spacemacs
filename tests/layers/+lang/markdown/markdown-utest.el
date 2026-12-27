@@ -408,7 +408,7 @@
         (markdown/init-markdown-mode)
         ;; Keep `.mdk' and `.mdx' (markdown-mode 2.7 lacked `.mdx' autoload).
         (should (equal (sort (mapcar #'car auto-mode-alist) #'string<)
-                       '("\\.mdk\\'" "\\.mdx\\'"))))
+                       '("\\.[Rq]md\\'" "\\.mdk\\'" "\\.mdx\\'"))))
       (markdown/init-gh-md)
       (markdown/init-markdown-toc)
       (bibtex/post-init-markdown-mode)
