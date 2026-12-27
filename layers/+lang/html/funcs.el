@@ -48,12 +48,14 @@
       (while (and ok (re-search-forward "[#@]{" end t))
         (when-let* ((quote (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
           ;; Accept only what cannot end the string or hide the "}".
-          (setq ok (looking-at-p
-                    (pcase quote
-                      (?\" "\\(?:[^\"'{}\\\n]\\|'[^\"'{}\\\n]*'\\)*}")
-                      (?\' "\\(?:[^\"'{}\\\n]\\|\"[^\"'{}\\\n]*\"\\)*}")
-                      ;; an URL without quotes, which also ends with ")"
-                      (_ "[^\"'){}\\\n]*}"))))))
+          (setq ok (and (looking-at
+                         (pcase quote
+                           (?\" "\\(?:[^\"'{}\\\n]\\|'[^\"'{}\\\n]*'\\)*}")
+                           (?\' "\\(?:[^\"'{}\\\n]\\|\"[^\"'{}\\\n]*\"\\)*}")
+                           ;; an URL without quotes, which also ends with ")"
+                           (_ "[^\"'){}\\\n]*}")))
+                        ;; comments
+                        (not (string-match-p "/[*/]" (match-string 0)))))))
       ok)))
 
 ;; The "{" of #{...} and @{...} does not open a block.
