@@ -74,7 +74,9 @@ or else the innermost block around point."
             ((not (eq (and close (char-after close)) ?}))
              (user-error "The braces of this CSS block do not match"))
             ;; Emacs does not know that "#{"a;b"}" is a single string.
+            ;; Look at the selector too.
             ((progn (goto-char open)
+                    (beginning-of-line)
                     (cl-loop while (re-search-forward "[#@]{" close t)
                              thereis (nth 3 (save-excursion
                                               (syntax-ppss (1- (point)))))))

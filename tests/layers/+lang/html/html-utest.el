@@ -107,7 +107,8 @@
 
 (ert-deftest html-css-fold-refuses-unclear-blocks ()
   (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"
-                  "a { b: \"#{\"a;b\"}\"; }\n" "a { b: url(#{$x};y); }\n"))
+                  "a { b: \"#{\"a;b\"}\"; }\n" "a { b: url(#{$x};y); }\n"
+                  "[a=\"#{\"{b}\"}\"] {top:0;}\n"))
     (should-error (html-test--fold #'spacemacs/css-expand-statement text)
                   :type 'user-error)))
 
