@@ -258,6 +258,11 @@ Current dap-mode versions find =lldb-dap= or =lldb-vscode= on =exec-path=
 automatically. If the executable is installed somewhere Emacs cannot see, add
 that directory to =exec-path= or customize =dap-lldb-debug-program=.
 
+The template =LLDB (VS Code) :: Run Configuration= asks for the program to
+debug. To choose it in another way, set the layer variable
+=dap-lldb-debugged-program-function= to a function that returns its file name.
+~SPC m d d l~ debugs the last program again without asking.
+
 *** Eglot
 Eglot support is provided via the [[file:../../+tools/eglot/README.org][eglot layer]].
 

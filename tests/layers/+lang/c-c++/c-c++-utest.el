@@ -49,4 +49,26 @@
           (should (featurep 'c-c++-test-adapter)))
       (delete-directory dir t))))
 
+(ert-deftest c-c++-lldb-asks-for-the-program ()
+  "`dap-lldb' must not debug the source file, and calls commands interactively."
+  (should (commandp dap-lldb-debugged-program-function))
+  (let (asked)
+    (cl-letf (((symbol-function 'read-file-name)
+               (lambda (_prompt &optional dir &rest _)
+                 (push dir asked)
+                 "~/build/app")))
+      (let ((default-directory "/src/"))
+        (should (equal (call-interactively dap-lldb-debugged-program-function)
+                       (expand-file-name "~/build/app")))
+        (cl-letf (((symbol-function 'projectile-project-root)
+                   (lambda (&rest _) "/project/")))
+          (call-interactively dap-lldb-debugged-program-function)))
+      (should (equal asked '("/project/" "/src/"))))))
+
+(ert-deftest c-c++-lldb-program-function-can-be-customized ()
+  "A value set before the layer is loaded, as a layer variable, is kept."
+  (let ((dap-lldb-debugged-program-function 'ignore))
+    (load (expand-file-name "config.el" c-c++-test--layer-dir) nil t)
+    (should (eq dap-lldb-debugged-program-function 'ignore))))
+
 ;;; c-c++-utest.el ends here
