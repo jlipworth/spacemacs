@@ -45,6 +45,7 @@
                dap-eval-region
                dap-eval-thing-at-point
                dap-go-to-output-buffer
+               dap-mode-mouse-set-clear-breakpoint
                dap-next
                dap-restart-frame
                dap-step-in
@@ -55,6 +56,7 @@
     :init
     (autoload 'dap-ui-breakpoints "dap-ui" nil t)
     (autoload 'dap-ui-expressions-add "dap-ui" nil t)
+    (add-hook 'lsp-after-open-hook #'spacemacs//dap-load-for-saved-breakpoints)
 
     ;; mouse support
     (spacemacs|add-toggle dap-mouse
@@ -133,6 +135,11 @@
       ;; language layers register their own debug keys (e.g. elixir/php `db'),
       ;; without eagerly loading `dap-mode' or `dap-ui'.
       (with-eval-after-load 'lsp-mode
+        ;; `dap-mode-map' has these too, but only once `dap-mode' is loaded.
+        (dolist (area '(left-fringe left-margin))
+          (define-key lsp-mode-map (vector area 'mouse-1)
+                      #'dap-mode-mouse-set-clear-breakpoint))
+
         (dolist (mode spacemacs--dap-supported-modes)
 
           ;; avoid clash with other debug key bindings
@@ -154,8 +161,13 @@
                       dap-ui-breakpoints-ui-list-mode-hook
                       dap-ui-locals-mode-hook))
         (add-hook hook #'evil-evilified-state)))
-    (dap-mode 1)
+    ;; Enabling `dap-mode' again, on a dotfile reload, would replace the current
+    ;; breakpoints with the saved ones.
+    (unless dap-mode
+      (dap-mode 1))
     (dap-ui-mode 1)
+    (dap-ui-many-windows-mode 1)
+    (spacemacs//dap-setup-open-buffers)
     (when dap-enable-mouse-support
       (spacemacs/toggle-dap-mouse-on))
     (when dap-enable-ui-controls
