@@ -34,6 +34,7 @@ This layer adds markdown support to Spacemacs.
 ** Features:
 - markdown files support via [[http://jblevins.org/git/markdown-mode.git/][markdown-mode]]
 - [[https://github.com/mdx-js/mdx][mdx]] file support via [[http://jblevins.org/git/markdown-mode.git/][markdown-mode]]
+- R Markdown (=.Rmd=) and Quarto (=.qmd=) files, without running their code
 - Fast GitHub-flavored live preview via [[https://github.com/blak3mill3r/vmd-mode][vmd-mode]]
 - Inline [[https://mermaid.js.org/][Mermaid]] diagrams (optional)
 - TOC generation via [[https://github.com/ardumont/markdown-toc][markdown-toc]]
