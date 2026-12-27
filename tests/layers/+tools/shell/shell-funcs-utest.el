@@ -26,7 +26,7 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
   `(let* ((root (file-name-as-directory
                  (file-truename (make-temp-file "shell-funcs" t))))
           (default-directory root)
-          (process-environment (append '("ENV=" "PS1=ready> " "TERM=dumb")
+          (process-environment (append '("ENV=" "TERM=dumb")
                                        process-environment)))
      (make-directory "a")
      (make-directory "b")
@@ -36,7 +36,10 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
                              (make-process :name "shell-funcs" :noquery t
                                            :buffer (current-buffer)
                                            :connection-type 'pty
-                                           :command '("/bin/sh" "-i")))))
+                                           :command
+                                           ;; As term and vterm do.
+                                           '("/bin/sh" "-c"
+                                             "stty sane; PS1='ready> ' exec /bin/sh -i")))))
              (unwind-protect
                  (progn
                    (should (shell-funcs-test--wait
@@ -45,7 +48,7 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
                (delete-process ,process))))
        (delete-directory root t))))
 
-(ert-deftest spacemacs-shell-pop-cd-aborts-a-half-typed-command ()
+(ert-deftest spacemacs-shell-pop-cd-deletes-a-half-typed-command ()
   (skip-unless (not (memq system-type '(windows-nt ms-dos))))
   (require 'shell-pop)
   (shell-funcs-test--with-shell process
@@ -58,6 +61,27 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
       (should (shell-funcs-test--wait
                (lambda () (file-exists-p (concat root "b/done")))))
       (should-not (directory-files (concat root "a") nil "^[^.]")))))
+
+;; `process-running-child-p' takes all of these for a shell at its prompt.
+(ert-deftest spacemacs-shell-pop-cd-interrupts-nothing ()
+  (skip-unless (not (memq system-type '(windows-nt ms-dos))))
+  (require 'shell-pop)
+  (require 'term)
+  (dolist (command '("exec sh -c 'echo $((40+2)); cat; echo survived >../log'"
+                     "echo $((40+2)); read line; echo survived >../log"
+                     "set +m; sh -c 'echo $((40+2)); cat; echo survived >../log'"))
+    (ert-info (command :prefix "Command: ")
+      (shell-funcs-test--with-shell process
+        (let ((shell-pop-internal-mode "ansi-term")
+              (term-raw-map (make-sparse-keymap)))
+          (process-send-string process (concat command "\n"))
+          (should (shell-funcs-test--wait
+                   (lambda () (string-match-p "^42" (buffer-string)))))
+          (should-not (process-running-child-p process))
+          (shell-pop--cd-to-cwd (concat root "b/"))
+          (process-send-string process "\n\C-d")
+          (should (shell-funcs-test--wait
+                   (lambda () (file-exists-p (concat root "log"))))))))))
 
 (ert-deftest spacemacs-shell-pop-cd-only-when-needed ()
   (skip-unless (and (not (memq system-type '(windows-nt ms-dos)))
