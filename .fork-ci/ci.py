@@ -403,6 +403,8 @@ def main():
     parser.add_argument("--group", type=int, choices=range(GROUPS))
     parser.add_argument("--tools", action="store_true",
                         help="tests: also run the suites which need external programs")
+    parser.add_argument("--each", action="store_true",
+                        help="tests: run every test in an Emacs of its own, so that none relies on another")
     parser.add_argument("--gui", action="store_true", help="session: use a graphical frame")
     parser.add_argument("--keep", action="store_true", help="keep the disposable directory")
     parser.add_argument("--reuse", metavar="DIR", help="reuse the packages of a kept directory")

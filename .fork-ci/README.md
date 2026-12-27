@@ -20,6 +20,10 @@ It copies the checkout into a disposable HOME and refuses to start when the
 package directory is anywhere else, so it cannot touch the live `~/.emacs.d`.
 Graphical sessions use an X server of their own.
 `--keep` keeps that directory, and `--reuse DIR` skips the installation next time.
+`tests --each` runs every test in an Emacs of its own, which finds tests that only
+pass after another one. It takes about ten minutes for all of them, so Woodpecker
+does not do it: run it for the suites you change. The unit tests of LaTeX, which
+have a runner of their own, and tests defined by macros still run together.
 `.fork-ci/run mirror DIR` downloads all packages of all layers; with
 `CI_MIRROR=DIR` every command installs from there instead of from the network.
 
