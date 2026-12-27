@@ -41,10 +41,17 @@ Otherwise they would stay invisible until the first DAP command."
                  (search-forward (prin1-to-string file) nil t)))
       (require 'dap-mode))))
 
-(defun spacemacs//dap-update-mouse-support (session)
-  "Turn on mouse support if SESSION or another debug session is running.
-Otherwise turn it off: a mouse movement would only cancel key sequences."
-  (dap-tooltip-mode
-   (if (seq-some #'dap--session-running (cons session (dap--get-sessions)))
-       1
-     -1)))
+(defvar spacemacs--dap-session-running nil
+  "Whether a debug session was running at the last session change.")
+
+(defun spacemacs//dap-update-mouse-support (&rest _)
+  "Turn mouse support on with the first debug session and off with the last.
+Without a session, a mouse movement would only cancel key sequences.
+In between, leave it alone, so that it can be toggled by hand."
+  ;; A new session is the current one before it is in the list.
+  (let ((running (and (seq-some #'dap--session-running
+                                (cons (dap--cur-session) (dap--get-sessions)))
+                      t)))
+    (unless (eq running spacemacs--dap-session-running)
+      (setq spacemacs--dap-session-running running)
+      (dap-tooltip-mode (if running 1 -1)))))
