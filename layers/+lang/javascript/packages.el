@@ -52,6 +52,10 @@
   (add-hook 'js2-mode-local-vars-hook #'spacemacs//javascript-setup-company))
 
 (defun javascript/pre-init-dap-mode ()
+  ;; The adapters load with `dap-mode', but are installed before its first use.
+  (autoload 'dap-js-setup "dap-js" nil t)
+  (autoload 'dap-firefox-setup "dap-firefox" nil t)
+  (autoload 'dap-chrome-setup "dap-chrome" nil t)
   (when (eq javascript-backend 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'js2-mode))
   (add-hook 'js2-mode-local-vars-hook #'spacemacs//javascript-setup-dap))

@@ -164,6 +164,18 @@ first.  In the subprocess, `servers' has the result."
             (cons "bin/typescript-language-server" local) setup)
           (should (equal (mapcar #'car servers) '(ts-ls ts-ls ts-ls))))))))
 
+(ert-deftest javascript-dap-setup-commands-exist-before-dap-mode ()
+  (javascript-test--run-isolated
+   '(progn
+      (defvar spacemacs--dap-supported-modes nil)
+      (setq javascript-backend 'lsp)
+      (javascript/pre-init-dap-mode)
+      (dolist (command '(dap-js-setup dap-firefox-setup dap-chrome-setup))
+        (ert-info ((symbol-name command))
+          (should (commandp command))
+          (should (locate-library (cadr (symbol-function command))))))
+      (should-not (featurep 'dap-mode)))))
+
 (ert-deftest javascript-dap-adapters-wait-for-dap-mode ()
   (javascript-test--run-isolated
    '(progn
