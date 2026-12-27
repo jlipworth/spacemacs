@@ -423,8 +423,19 @@ For example: To unfold from a magit diff buffer, evaluate the following:
 ;; Based on the suggestion here:
 ;; https://orgmode.org/manual/Breaking-Down-Tasks.html
 (defun spacemacs/org-summary-todo-naive-auto (_n-done n-not-done)
-  "Switch entry to DONE when all subentries are done, to TODO otherwise."
-  (org-todo (if (= n-not-done 0) "DONE" "TODO")))
+  "Switch entry to DONE when all subentries are done, to TODO otherwise.
+In files whose own keywords don't include DONE or TODO, use the first
+keyword of the same kind instead."
+  (if (= n-not-done 0)
+      (org-todo (if (member "DONE" org-done-keywords)
+                    "DONE"
+                  (car org-done-keywords)))
+    (org-todo (if (member "TODO" org-not-done-keywords)
+                  "TODO"
+                (car org-not-done-keywords)))
+    ;; When a repeating subentry goes back to its TODO state, logging is off
+    ;; and `org-todo' keeps the CLOSED timestamp it added a moment before.
+    (org-add-planning-info nil nil 'closed)))
 
 (defun spacemacs/org-summary-todo-semiauto (_n-done n-not-done)
   "Prompt to change entry state when the state of the subentries imply it."

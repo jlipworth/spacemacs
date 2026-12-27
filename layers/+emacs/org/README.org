@@ -134,8 +134,8 @@ configuration variable.
 Setting it to ~'naive-auto~, will cause an entry to switch to =DONE= when all its
 subentries are done, and to =TODO= otherwise. This does not result in extra
 prompts for the user, but doesn't work well with more workflow states because of
-the literal =DONE= and =TODO=; it is an excellent place for beginners and
-minimalists:
+the literal =DONE= and =TODO= (files that define neither use their first keyword
+of the same kind); it is an excellent place for beginners and minimalists:
 
 #+BEGIN_SRC emacs-lisp
   (setq-default dotspacemacs-configuration-layers '(
