@@ -358,9 +358,9 @@ MODE parameter must match the :modes values used in the call to
     (yas-global-mode 1))
   (yas-minor-mode 1))
 
-(defun spacemacs/force-yasnippet-off ()
-  (yas-minor-mode -1)
-  (setq yas-dont-activate t))
+(defun spacemacs//yasnippet-inhibited-p ()
+  "Return non-nil if `yas-global-mode' should skip the current buffer."
+  (derived-mode-p 'term-mode 'shell-mode 'eshell-mode 'vterm-mode))
 
 
 ;; Auto-Yasnippet

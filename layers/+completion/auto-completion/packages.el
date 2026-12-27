@@ -315,16 +315,13 @@
       :mode yas-minor-mode
       :documentation "Enable snippets."
       :evil-leader "ty")
-    (spacemacs/add-to-hooks
-     'spacemacs/force-yasnippet-off '(term-mode-hook
-                                      shell-mode-hook
-                                      eshell-mode-hook))
     (spacemacs/add-to-hooks 'spacemacs/load-yasnippet '(prog-mode-hook
                                                         markdown-mode-hook
                                                         org-mode-hook))
 
     :config
     (spacemacs|diminish yas-minor-mode " ⓨ" " y")
+    (add-hook 'yas-dont-activate-functions #'spacemacs//yasnippet-inhibited-p)
     ;; Try to expand yasnippet snippets based on prefix
     (add-to-list 'hippie-expand-try-functions-list 'yas-hippie-try-expand)))
 
