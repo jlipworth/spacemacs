@@ -72,11 +72,13 @@
     (should (eq major-mode 'yaml-mode))
     (should (bound-and-true-p ansible))
     (should ansible-doc-mode)
+    (should (eq (car company-backends) 'company-ansible))
     (should (eq (key-binding (kbd "M-m m h a")) 'ansible-doc)))
   (ansible-test--with-file "compose/app.yml"
     (should (eq major-mode 'yaml-mode))
     (should-not (bound-and-true-p ansible))
     (should-not (bound-and-true-p ansible-doc-mode))
+    (should-not (memq 'company-ansible company-backends))
     (should-not (eq (key-binding (kbd "M-m m h a")) 'ansible-doc))))
 
 (ert-deftest ansible-templates-and-variable-files-get-their-modes ()

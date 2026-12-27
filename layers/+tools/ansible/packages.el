@@ -62,9 +62,9 @@
     :defer t
     :init
     (unless yaml-enable-lsp
-      ;; append this hook at the end to execute it last so `company-backends'
-      ;; variable is buffer local
-      (add-hook 'yaml-mode-hook 'spacemacs/ansible-company-maybe-enable t)
+      ;; run this hook after the one of the yaml layer, which is appended too
+      ;; and sets the buffer local value of `company-backends'
+      (add-hook 'yaml-mode-hook 'spacemacs/ansible-company-maybe-enable 100)
       (spacemacs|add-company-backends :backends company-ansible
                                       :modes ansible))))
 
