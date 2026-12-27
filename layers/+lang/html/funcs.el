@@ -142,6 +142,11 @@ Newlines in or right after a comment to the end of the line are kept."
       (lsp-deferred)
     (message "`lsp' layer is not installed, please add `lsp' layer to your dotfile.")))
 
+(defun spacemacs//setup-lsp-for-css-buffer ()
+  "Turn on lsp in CSS, but not in Less and SCSS, whose modes are derived."
+  (when (eq major-mode 'css-mode)
+    (spacemacs//setup-lsp-for-web-mode-buffers)))
+
 (defun spacemacs//setup-lsp-for-html-buffer ()
   "Turn on lsp if the buffer visits a file with the extension html."
   (when (and buffer-file-name

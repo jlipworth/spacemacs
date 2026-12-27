@@ -255,12 +255,8 @@
               (html/init-css-mode)
               (html/init-less-css-mode)
               (html/init-web-mode)
-              ;; A template in web-mode gets no server.  Less is derived from
-              ;; CSS: only check it while `css-enable-lsp' is off.
-              (mapc #'html-test--mode
-                    (if css-enable-lsp
-                        '("a.css" "a.html" "a.erb")
-                      '("a.css" "a.less" "a.html" "a.erb")))
+              ;; A template in web-mode gets no server.
+              (mapc #'html-test--mode '("a.css" "a.less" "a.html" "a.erb"))
               (should (equal (nreverse started) expected))
               (should (eq (and (seq-some (lambda (it)
                                            (string-match-p "`lsp' layer" it))
