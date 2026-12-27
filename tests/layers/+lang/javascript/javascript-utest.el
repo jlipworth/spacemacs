@@ -195,16 +195,22 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
       (should (featurep 'js2-refactor))
       (should (featurep 'js-doc)))))
 
-(ert-deftest javascript-module-files-open-in-typescript-mode ()
+(ert-deftest javascript-module-and-jsonc-files-open-in-their-modes ()
   (javascript-test--run-isolated
    '(progn
+      (setq json-backend nil
+            json-fmt-tool 'prettier)
       (typescript/init-typescript-mode)
-      (dolist (file '(("a.mts" . typescript-mode) ("a.cts" . typescript-mode)))
+      (json/init-json-mode)
+      (json/pre-init-prettier-js)
+      (dolist (file '(("a.mts" . typescript-mode) ("a.cts" . typescript-mode)
+                      ("wrangler.jsonc" . jsonc-mode)))
         (with-temp-buffer
           (setq buffer-file-name (expand-file-name (car file) user-emacs-directory))
           (set-auto-mode)
           (should (eq major-mode (cdr file)))
           (set-buffer-modified-p nil)
-          (setq buffer-file-name nil))))))
+          (setq buffer-file-name nil)))
+      (should (memq 'jsonc-mode spacemacs--prettier-modes)))))
 
 ;;; javascript-utest.el ends here
