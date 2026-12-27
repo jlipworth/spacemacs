@@ -121,5 +121,13 @@
       (should (eq 'spacemacs/css-contract-statement (html-test--key mode "zc")))
       (should (eq 'spacemacs/css-expand-statement (html-test--key mode "zo"))))))
 
+(ert-deftest html-css-rules-key-with-lsp ()
+  (dolist (lsp '(nil t))
+    (let ((css-enable-lsp lsp) html-test--keys)
+      (html/init-helm-css-scss)
+      (dolist (mode '(css-mode scss-mode))
+        (should (eq 'helm-css-scss (html-test--key mode "gh")))
+        (should (eq (and lsp 'helm-css-scss) (html-test--key mode "gR")))))))
+
 (provide 'html-utest)
 ;;; html-utest.el ends here

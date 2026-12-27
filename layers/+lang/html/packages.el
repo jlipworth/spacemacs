@@ -132,14 +132,20 @@
     :init (cl-loop for (mode . mode-hook) in '((css-mode . css-mode-hook)
                                                (scss-mode . scss-mode-hook))
                    do (add-hook mode-hook 'counsel-css-imenu-setup)
-                   (spacemacs/set-leader-keys-for-major-mode mode "gh" 'counsel-css))))
+                   (spacemacs/set-leader-keys-for-major-mode mode "gh" 'counsel-css)
+                   ;; lsp uses "gh" as a prefix
+                   (when (or css-enable-lsp scss-enable-lsp)
+                     (spacemacs/set-leader-keys-for-major-mode mode "gR" 'counsel-css)))))
 
 (defun html/init-helm-css-scss ()
   (use-package helm-css-scss
     :defer t
     :init
     (dolist (mode '(css-mode scss-mode))
-      (spacemacs/set-leader-keys-for-major-mode mode "gh" 'helm-css-scss))))
+      (spacemacs/set-leader-keys-for-major-mode mode "gh" 'helm-css-scss)
+      ;; lsp uses "gh" as a prefix
+      (when (or css-enable-lsp scss-enable-lsp)
+        (spacemacs/set-leader-keys-for-major-mode mode "gR" 'helm-css-scss)))))
 
 (defun html/init-impatient-mode ()
   (use-package impatient-mode
@@ -226,6 +232,11 @@
       "rr" 'web-mode-element-rename
       "rw" 'web-mode-element-wrap
       "z" 'web-mode-fold-or-unfold)
+    ;; lsp hides "gb" and "gs"
+    (when html-enable-lsp
+      (spacemacs/set-leader-keys-for-major-mode 'web-mode
+        "gB" 'web-mode-element-beginning
+        "gn" 'web-mode-element-sibling-next))
     ;; TODO element close would be nice but broken with evil.
     :mode
     (("\\.phtml\\'"      . web-mode)

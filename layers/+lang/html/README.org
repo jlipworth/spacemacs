@@ -101,6 +101,16 @@ For html files, you will need to install =vscode-html-languageserver-bin=
 #+END_SRC
 
 Don't forget to set the corresponding layer variables mentioned above to =t=
+With LSP, its own bindings replace some keys of this layer. Use these instead:
+
+| Without LSP | With LSP    | Description                            |
+|-------------+-------------+----------------------------------------|
+| ~SPC m g b~ | ~SPC m g B~ | go to the beginning of current element |
+| ~SPC m g s~ | ~SPC m g n~ | go to next sibling                     |
+| ~SPC m g h~ | ~SPC m g R~ | quickly navigate CSS rules             |
+
+~SPC m r r~ then renames with LSP, which also changes both tags of an element.
+
 
 * Live display in browser
 Use ~SPC m I~ to enable impatient mode, opening a live view of a HTML file in
