@@ -252,6 +252,7 @@
       (unless (equal (safe-persp-name persp) persp-last-persp-name)
         (setq spacemacs--last-selected-layout persp-last-persp-name)))
     (add-hook 'persp-mode-hook 'spacemacs//layout-autosave)
+    (add-hook 'persp-before-kill-functions #'spacemacs//undedicate-layout-windows)
     (advice-add 'persp-load-state-from-file
                 :before 'spacemacs//layout-wait-for-modeline)
     (when layouts-enable-local-variables
