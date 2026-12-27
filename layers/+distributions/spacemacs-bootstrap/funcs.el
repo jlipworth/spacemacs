@@ -230,7 +230,7 @@ Example: (evil-map visual \"<\" \"<gv\")"
                              (run-hooks 'post-command-hook)
                              (setq this-command orig-this-command)
                              (execute-kbd-macro ,(substring seq 1)))
-                        (execute-kbd-macro ,seq)))))))
+                        `(execute-kbd-macro ,seq)))))))
 
 (defvar spacemacs--diminish-minor-mode-alist-head nil
   "Last `minor-mode-alist' cons head processed by `spacemacs//apply-diminish'.")
