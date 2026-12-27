@@ -50,12 +50,27 @@
 
 ;; lsp
 
+(defun spacemacs//javascript-select-lsp-server ()
+  "Use the language server of TypeScript 7 in this buffer if needed.
+TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
+`lsp-mode' selects `ts-ls' anyway and then fails."
+  (require 'lsp-javascript)
+  (unless (or (not (boundp 'lsp-clients-tsgo-path))
+              (not (executable-find "tsc"))
+              lsp-clients-typescript-prefer-use-project-ts-server
+              (lsp--client-disabled-p major-mode 'ts-ls)
+              (ignore-errors (lsp-package-path 'typescript)))
+    (setq-local lsp-disabled-clients (cons 'ts-ls lsp-disabled-clients))
+    (unless (executable-find lsp-clients-tsgo-path)
+      (setq-local lsp-clients-tsgo-path "tsc"))))
+
 (defun spacemacs//javascript-setup-lsp ()
   "Setup lsp backend."
   (if (configuration-layer/layer-used-p 'lsp)
       (progn
         (unless javascript-lsp-linter
           (setq-local lsp-diagnostics-provider :none))
+        (spacemacs//javascript-select-lsp-server)
         (lsp-deferred))
     (message (concat "`lsp' layer is not installed, "
                      "please add `lsp' layer to your dotfile."))))

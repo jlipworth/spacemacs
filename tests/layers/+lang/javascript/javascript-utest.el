@@ -1,0 +1,128 @@
+;;; javascript-utest.el --- Unit tests for the JavaScript layers -*- lexical-binding: t; -*-
+
+;; Covers the javascript, typescript, react and json layers.
+;; Run in an isolated batch Emacs with the packages of these layers, `lsp-mode'
+;; and `use-package' on `load-path'.
+(require 'cl-lib)
+(require 'ert)
+
+(defconst javascript-test--layers-dir
+  (expand-file-name "../../../../layers/"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(defun javascript-test--run-isolated (form)
+  "Run FORM in a fresh isolated `emacs -Q --batch' process with `load-path'."
+  (let ((script (make-temp-file "javascript-utest-" nil ".el"))
+        (state (file-name-as-directory
+                (make-temp-file "javascript-utest-state-" t))))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (insert ";;; -*- lexical-binding: t; -*-\n")
+            (prin1
+             `(progn
+                (setq load-path ',load-path
+                      user-emacs-directory ,state
+                      temporary-file-directory ,state
+                      native-comp-jit-compilation nil)
+                (require 'cl-lib)
+                (require 'ert)
+                (require 'use-package)
+                (defvar test-keys nil)
+                (defvar spacemacs-js2-mode-map (make-sparse-keymap))
+                (defvar spacemacs-rjsx-mode-map (make-sparse-keymap))
+                (defvar spacemacs--prettier-modes nil)
+                (defmacro spacemacs|define-jump-handlers (&rest _) nil)
+                (defun configuration-layer/layer-used-p (layer) (eq layer 'lsp))
+                (defun configuration-layer/package-used-p (&rest _) nil)
+                (defun spacemacs/declare-prefix-for-mode (&rest _) nil)
+                (defun spacemacs/set-leader-keys-for-major-mode (_mode &rest keys)
+                  (setq test-keys (append keys test-keys)))
+                (defun test-executable (name)
+                  (let ((file (expand-file-name name ,state)))
+                    (write-region "#!/bin/sh\n" nil file nil 'silent)
+                    (set-file-modes file #o755)))
+                (dolist (layer '("+lang/javascript/" "+lang/typescript/"
+                                 "+frameworks/react/" "+lang/json/"))
+                  (dolist (file '("config.el" "funcs.el" "packages.el"))
+                    (load (concat ,javascript-test--layers-dir layer file) nil t)))
+                ,form)
+             (current-buffer)))
+          (with-temp-buffer
+            (let ((status (call-process
+                           (expand-file-name invocation-name invocation-directory)
+                           nil t nil "-Q" "--batch" "-l" script)))
+              (ert-info ((buffer-string))
+                (should (eql status 0))))))
+      (delete-file script)
+      (delete-directory state t))))
+
+(defun javascript-test--selected-servers (executables &optional setup)
+  "Check which LSP server each layer selects with EXECUTABLES installed.
+Evaluate SETUP first.  In the subprocess, `servers' has the result."
+  `(progn
+     (require 'lsp-mode)
+     (require 'lsp-javascript)
+     (setq exec-path (list user-emacs-directory)
+           lsp-server-install-dir (expand-file-name "lsp/" user-emacs-directory))
+     (mapc #'test-executable ',executables)
+     ,setup
+     (defalias 'lsp-deferred #'ignore)
+     (defvar servers
+       (mapcar
+        (lambda (setup)
+          (with-temp-buffer
+            (setq buffer-file-name (expand-file-name "a.ts" user-emacs-directory))
+            (funcall setup)
+            ;; The order in which `lsp' selects a client.
+            (let ((client (car (sort (lsp--filter-clients
+                                      (lambda (client)
+                                        (and (lsp--supports-buffer? client)
+                                             (lsp--server-binary-present? client))))
+                                     (lambda (a b) (> (lsp--client-priority a)
+                                                      (lsp--client-priority b)))))))
+              (list (and client (lsp--client-server-id client))
+                    (and (boundp 'lsp-clients-tsgo-path) lsp-clients-tsgo-path)))))
+        '(spacemacs//javascript-setup-lsp
+          spacemacs//typescript-setup-lsp
+          spacemacs//react-setup-lsp)))))
+
+(ert-deftest javascript-typescript-7-server-replaces-ts-ls ()
+  (javascript-test--run-isolated
+   `(progn
+      ,(javascript-test--selected-servers '("tsc" "typescript-language-server"))
+      (should (equal servers '((tsgo "tsc") (tsgo "tsc") (tsgo "tsc"))))
+      ;; Other buffers are not affected.
+      (should-not (memq 'ts-ls (default-value 'lsp-disabled-clients))))))
+
+(ert-deftest javascript-installed-tsgo-is-preferred-to-tsc ()
+  (javascript-test--run-isolated
+   `(progn
+      ,(javascript-test--selected-servers
+        '("tsc" "tsgo" "typescript-language-server"))
+      (should (equal (car servers) '(tsgo "tsgo"))))))
+
+(ert-deftest javascript-older-typescript-keeps-ts-ls ()
+  (javascript-test--run-isolated
+   `(progn
+      ,(javascript-test--selected-servers
+        '("tsc" "tsserver" "typescript-language-server"))
+      (should (equal (mapcar #'car servers) '(ts-ls ts-ls ts-ls))))))
+
+(ert-deftest javascript-configured-lsp-servers-are-kept ()
+  ;; The TypeScript version of the project.
+  (javascript-test--run-isolated
+   `(progn
+      ,(javascript-test--selected-servers
+        '("tsc" "typescript-language-server")
+        '(setq lsp-clients-typescript-prefer-use-project-ts-server t))
+      (should (equal (caar servers) 'ts-ls))))
+  ;; Deno, with ts-ls disabled by the user.
+  (javascript-test--run-isolated
+   `(progn
+      ,(javascript-test--selected-servers
+        '("tsc" "typescript-language-server" "deno")
+        '(setq lsp-disabled-clients '(ts-ls)))
+      (should (equal (caar servers) 'deno-ls)))))
+
+;;; javascript-utest.el ends here
