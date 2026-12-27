@@ -145,7 +145,11 @@
     ('lsp-ccls (add-to-list 'spacemacs--dap-supported-modes 'c-mode)
                (add-to-list 'spacemacs--dap-supported-modes 'c++-mode)))
   (add-hook 'c-mode-local-vars-hook #'spacemacs//c-c++-setup-dap)
-  (add-hook 'c++-mode-local-vars-hook #'spacemacs//c-c++-setup-dap))
+  (add-hook 'c++-mode-local-vars-hook #'spacemacs//c-c++-setup-dap)
+  ;; `dap-mode' has no autoloads for the commands that install the adapters.
+  (autoload 'dap-codelldb-setup "dap-codelldb" nil t)
+  (autoload 'dap-cpptools-setup "dap-cpptools" nil t)
+  (autoload 'dap-gdb-lldb-setup "dap-gdb-lldb" nil t))
 
 (defun c-c++/init-disaster ()
   (use-package disaster
