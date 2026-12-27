@@ -49,6 +49,17 @@
           (should (featurep 'c-c++-test-adapter)))
       (delete-directory dir t))))
 
+(ert-deftest c-c++-dap-setup-commands-exist-from-the-start ()
+  "The commands that install the adapters don't wait for `dap-mode'."
+  (defvar spacemacs--dap-supported-modes)
+  (let (spacemacs--dap-supported-modes
+        c-mode-local-vars-hook
+        c++-mode-local-vars-hook)
+    (load (expand-file-name "packages.el" c-c++-test--layer-dir) nil t)
+    (c-c++/pre-init-dap-mode)
+    (dolist (command '(dap-codelldb-setup dap-cpptools-setup dap-gdb-lldb-setup))
+      (should (commandp command)))))
+
 (ert-deftest c-c++-lldb-asks-for-the-program ()
   "`dap-lldb' must not debug the source file, and calls commands interactively."
   (should (commandp dap-lldb-debugged-program-function))
