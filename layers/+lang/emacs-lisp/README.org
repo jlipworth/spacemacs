@@ -9,6 +9,7 @@
   - [[#features][Features:]]
 - [[#install][Install]]
 - [[#auto-compile][Auto-compile]]
+- [[#format-on-save][Format on save]]
 - [[#working-with-lisp-files-barfage-slurpage--more][Working with lisp files (barfage, slurpage & more)]]
 - [[#debugging-elisp][Debugging Elisp]]
   - [[#using-the-inspector][Using the inspector]]
@@ -59,6 +60,16 @@ feature use this line in your =dotspacemacs/user-config= function.
 #+END_SRC
 
 You can also exclude the =auto-compile= package.
+
+* Format on save
+Emacs Lisp files are indented and cleaned of superfluous whitespace on every
+save. To disable this set the layer variable =emacs-lisp-format-on-save= to
+=nil=.
+
+#+BEGIN_SRC emacs-lisp
+  (setq-default dotspacemacs-configuration-layers '(
+    (emacs-lisp :variables emacs-lisp-format-on-save nil)))
+#+END_SRC
 
 * Working with lisp files (barfage, slurpage & more)
 Spacemacs comes with a special =lisp-state= for working with lisp code that
@@ -185,13 +196,14 @@ When enabled the symbol =🆂= should be displayed in the mode-line.
 | ~SPC m e f~                | evaluation current function                            |
 | ~SPC m e r~                | evaluate current region                                |
 | ~SPC m ​,​~                  | toggle =lisp state=                                    |
-| ~SPC m t b~                | run tests of current buffer                            |
-| ~SPC m t q~                | run =ert=                                              |
 | ~SPC m d m~                | open [[https://github.com/joddie/macrostep][macrostep]] transient-state                         |
-| ~SPC m :~                  | toggle nameless minor mode                             |
+| ~SPC m T n~                | toggle nameless minor mode                             |
 
 ** Additional testing functions with overseer
-Function related to test are present under the ~SPC m t~ prefix:
+Function related to test are present under the ~SPC m t~ prefix. They run
+=ert-runner= with [[https://github.com/cask/cask][Cask]], so the project needs a =Cask= file. To run the tests of the
+current buffer in Emacs itself use ~M-x spacemacs/ert-run-tests-buffer~, or
+~M-x ert~ for all loaded tests.
 
 | Key binding | Description   |
 |-------------+---------------|
@@ -203,6 +215,7 @@ Function related to test are present under the ~SPC m t~ prefix:
 | ~SPC m t g~ | test tags     |
 | ~SPC m t p~ | test prompt   |
 | ~SPC m t q~ | test quiet    |
+| ~SPC m t v~ | test verbose  |
 | ~SPC m t h~ | test help     |
 
 ** Additional evaluation functions
@@ -215,15 +228,15 @@ If =smartparens= is used the following additional key bindings are available:
 
 ** Format code
 Code formatting is provided by spacemacs core. In addition formatting with
-semantic can be used if the [[https://github.com/syl20bnr/spacemacs/blob/develop/layers/%2Bemacs/semantic/README.org][semantic]] layer is installed.
+=srefactor= can be used if the [[https://github.com/syl20bnr/spacemacs/blob/develop/layers/%2Bemacs/semantic/README.org][semantic]] layer is installed.
 
 | Key binding | Description                                   |
 |-------------+-----------------------------------------------|
 | ~SPC m = =~ | format current buffer or region with the core |
-| ~SPC m = b~ | format current buffer with semantic           |
-| ~SPC m = d~ | format current function with semantic         |
-| ~SPC m = o~ | format all on one line with semantic          |
-| ~SPC m = s~ | format current sexp with semantic             |
+| ~SPC m = b~ | format current buffer with srefactor          |
+| ~SPC m = d~ | format current function with srefactor        |
+| ~SPC m = o~ | format all on one line with srefactor         |
+| ~SPC m = s~ | format current sexp with srefactor            |
 
 ** Debugging
 To start debugging:
@@ -325,6 +338,8 @@ line)
 | ~L~         | navigate to previous object |
 | ~q~         | quit inspector              |
 
-*backtrace buffer*
+*backtrace buffer*, once the inspector has been used in the session
 
-| ~i~ | inspect object |
+| Key binding | Description    |
+|-------------+----------------|
+| ~i~         | inspect object |
