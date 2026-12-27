@@ -108,3 +108,16 @@ SMARTPARENS non-nil means to enable it first."
       ;; An existing group with snippets is left alone.
       (should (equal (spacemacs//show-snippets-in-company company-backend)
                      company-backend)))))
+
+(ert-deftest spacemacs-text-mode-does-not-load-the-tag-backends ()
+  (require 'company)
+  (let (backends)
+    (cl-letf (((symbol-function 'company-init-backend)
+               (lambda (backend) (push backend backends))))
+      (with-temp-buffer
+        (text-mode)
+        (should company-mode)))
+    (setq backends (flatten-tree backends))
+    (should (memq 'company-files backends))
+    (should (memq 'company-dabbrev backends))
+    (should-not (seq-intersection backends '(company-etags company-gtags)))))
