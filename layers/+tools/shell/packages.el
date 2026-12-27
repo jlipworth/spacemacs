@@ -245,7 +245,7 @@
           shell-pop-term-shell      shell-default-term-shell
           shell-pop-full-span       shell-default-full-span)
 
-    (advice-add 'shell-pop--cd-to-cwd :before-while #'spacemacs//shell-pop-prepare-cd)
+    (advice-add 'shell-pop--cd-to-cwd :before-while #'spacemacs//shell-pop-cd-p)
 
     (make-shell-pop-command "eshell" eshell)
     (make-shell-pop-command "term" term shell-pop-term-shell)
