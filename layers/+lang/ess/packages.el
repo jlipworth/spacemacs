@@ -102,7 +102,10 @@
       (dolist (mode '(ess-r-mode inferior-ess-r-mode))
         (spacemacs/set-leader-keys-for-major-mode mode
           "hp" #'ess-R-dv-pprint
-          "ht" #'ess-R-dv-ctable)))))
+          "ht" #'ess-R-dv-ctable)))
+    :config
+    (advice-add 'ess-R-dv-type-of :override #'spacemacs//ess-R-dv-type-of)
+    (advice-add 'ess-R-dv-get :override #'spacemacs//ess-R-dv-get)))
 
 (defun ess/pre-init-golden-ratio ()
   (spacemacs|use-package-add-hook golden-ratio
