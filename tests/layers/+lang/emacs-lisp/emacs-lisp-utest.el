@@ -90,4 +90,18 @@
           (run-hooks 'flycheck-mode-hook)))
       (should (equal (sort calls #'string<) '(elsa package))))))
 
+(ert-deftest emacs-lisp-ert-run-tests-buffer-can-be-rerun ()
+  (emacs-lisp-test--with-file "sample.el"
+    (insert "(ert-deftest emacs-lisp-test-sample () (should t))\n")
+    (let (selector)
+      (unwind-protect
+          (progn
+            (cl-letf (((symbol-function 'ert)
+                       (lambda (s &rest _) (setq selector s))))
+              (spacemacs/ert-run-tests-buffer))
+            ;; ERT keeps the selector and evaluates it again for a rerun.
+            (should (equal (mapcar #'ert-test-name (ert-select-tests selector t))
+                           '(emacs-lisp-test-sample))))
+        (ert-delete-test 'emacs-lisp-test-sample)))))
+
 ;;; emacs-lisp-utest.el ends here

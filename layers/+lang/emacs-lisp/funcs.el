@@ -176,8 +176,10 @@ definition is unknown."
   (save-buffer)
   (load-file (buffer-file-name))
   (let ((cbuf (current-buffer)))
-    (ert '(satisfies (lambda (test)
-                       (eq cbuf (spacemacs//find-ert-test-buffer test)))))))
+    ;; Insert the buffer itself: ERT evaluates the selector again when it
+    ;; reruns the tests, where `cbuf' is no longer bound.
+    (ert `(satisfies (lambda (test)
+                       (eq ,cbuf (spacemacs//find-ert-test-buffer test)))))))
 
 (defun spacemacs//overseer-enable-mode-maybe ()
   "Enable `overseer-mode' in test files.
