@@ -130,9 +130,9 @@ and the optional ones that are not installed need no search at all."
     ;; code actions
     "a" "code actions"
     "aa" #'lsp-execute-code-action
-    "af" #'spacemacs//lsp-action-placeholder
-    "ar" #'spacemacs//lsp-action-placeholder
-    "as" #'spacemacs//lsp-action-placeholder
+    "af" #'spacemacs/lsp-action-quickfix
+    "ar" #'spacemacs/lsp-action-refactor
+    "as" #'spacemacs/lsp-action-source
     ;; goto
     ;; N.B. implementation and references covered by xref bindings / lsp provider...
     "g" "goto"
@@ -160,6 +160,7 @@ and the optional ones that are not installed need no search at all."
     "TlS" #'spacemacs/lsp-ui-sideline-symb
     "TlI" #'spacemacs/lsp-ui-sideline-ignore-duplicate
     "Tll" #'lsp-lens-mode
+    "Tli" #'lsp-inlay-hints-mode
     ;; folders
     "F" "folder"
     "Fs" #'lsp-workspace-folders-switch
@@ -353,9 +354,20 @@ EXTRA is an additional parameter that's passed to the LSP function"
   (setq lsp-ui-sideline-ignore-duplicate
         (not lsp-ui-sideline-ignore-duplicate)))
 
-(defun spacemacs//lsp-action-placeholder ()
+(defun spacemacs/lsp-action-quickfix ()
+  "Execute a code action that fixes a problem at point."
   (interactive)
-  (message "Not supported yet... (to be implemented in 'lsp-mode')"))
+  (lsp-execute-code-action-by-kind "quickfix"))
+
+(defun spacemacs/lsp-action-refactor ()
+  "Execute a refactoring code action at point."
+  (interactive)
+  (lsp-execute-code-action-by-kind "refactor"))
+
+(defun spacemacs/lsp-action-source ()
+  "Execute a code action that applies to the whole file."
+  (interactive)
+  (lsp-execute-code-action-by-kind "source"))
 
 (defun spacemacs//lsp-client-server-id ()
   "Return the ID of the LSP server associated with current project."
