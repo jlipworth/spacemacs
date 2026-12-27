@@ -38,7 +38,23 @@
     (when (string-match-p "\\.html\\'" (buffer-name))
       (imp-visit-buffer))))
 
-;; The "{" of #{...} (SCSS) and @{...} (Less) does not open a block.
+;; Emacs does not know that a string can contain another one in #{...} (SCSS)
+;; or @{...} (Less).  It is wrong about everything after such a string.
+(defun spacemacs//css-parsed-p (end)
+  "Return non-nil if Emacs parses the strings before END correctly."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((ok t))
+      (while (and ok (re-search-forward "[#@]{" end t))
+        (when-let* ((quote (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
+          (setq ok (and (looking-at "[^{}\\\n]*}")
+                        (not (string-match-p
+                              ;; an URL without quotes also ends with ")"
+                              (if (eq quote t) "[\"')]" (string quote))
+                              (match-string 0)))))))
+      ok)))
+
+;; The "{" of #{...} and @{...} does not open a block.
 (defun spacemacs//css-block-open-p (pos)
   "Return non-nil if a block opens at POS, which is not in a string or comment."
   (and (eq (char-after pos) ?{)
@@ -57,9 +73,11 @@ or else the innermost block around point."
                      (while (re-search-forward "[{};]" (line-end-position) t)
                        (let* ((pos (1- (point)))
                               (state (save-excursion (syntax-ppss pos))))
-                         (unless (nth 8 state)
+                         ;; Skip strings, comments and escapes.
+                         (unless (or (nth 8 state) (nth 5 state))
                            (cond ((spacemacs//css-block-open-p pos)
                                   (throw 'found pos))
+                                 ((eq (char-after pos) ?{))
                                  ((or (null (nth 1 state))
                                       (spacemacs//css-block-open-p (nth 1 state)))
                                   (throw 'found nil)))))))))
@@ -71,9 +89,13 @@ or else the innermost block around point."
              (user-error "No CSS block here"))
             ((not (eq (and close (char-after close)) ?}))
              (user-error "The braces of this CSS block do not match"))
+            ((not (spacemacs//css-parsed-p close))
+             (user-error "Cannot tell where the strings before the end of this CSS block end"))
             ;; The space or newline belongs to the escape.
             ((progn (goto-char open)
-                    (re-search-forward "\\\\[ \t\n]" close t))
+                    (re-search-forward
+                     "\\\\\\(?:[ \t\n]\\|[[:xdigit:]]\\{1,6\\}[ \t]*\n\\)"
+                     close t))
              (user-error "This CSS block has escaped spaces or newlines")))
       (cons open close))))
 
@@ -91,8 +113,10 @@ or else the innermost block around point."
         (break-line)
         (while (search-forward ";" end t)
           (let ((state (save-excursion (syntax-ppss (1- (point))))))
-            ;; Skip strings, comments, URLs and nested blocks.
-            (when (and (not (nth 8 state)) (eq (nth 1 state) open))
+            ;; Skip strings, comments, URLs, escapes and nested blocks.
+            (when (and (not (nth 8 state))
+                       (not (nth 5 state))
+                       (eq (nth 1 state) open))
               (break-line))))
         (goto-char end)
         (skip-chars-backward " \t")
@@ -100,7 +124,9 @@ or else the innermost block around point."
           (break-line))
         ;; lsp would format this part of the file with the server.
         (let (indent-region-function)
-          (indent-region open (1+ end))))
+          (goto-char open)
+          (forward-line)
+          (indent-region (point) (1+ end))))
       (set-marker end nil))))
 
 (defun spacemacs/css-contract-statement ()
@@ -113,7 +139,8 @@ Newlines in or right after a comment to the end of the line are kept."
       (unless (save-excursion (nth 8 (syntax-ppss)))
         (delete-region (progn (skip-chars-backward " \t") (point))
                        (progn (skip-chars-forward " \t\n") (point)))
-        (unless (or (memq (char-before) '(?{ ?\n)) (eq (char-after) ?}))
+        (unless (or (looking-back "\\(?:^\\|[^\\]\\){\\|\n" (- (point) 2))
+                    (eq (char-after) ?}))
           (insert " ")
           (backward-char))))
     (goto-char open)
