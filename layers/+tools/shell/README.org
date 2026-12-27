@@ -351,7 +351,7 @@ number of shell is indicated on the mode-line.
 in the current buffer instead of a popup.
 
 *Note:* When a shell is shown again from another directory, it changes to that
-directory and discards a half-typed command. It stays where it is while a
+directory and deletes a half-typed command. It stays where it is while a
 program, such as another shell, is running in it. Set
 =shell-pop-autocd-to-working-dir= to nil to never change the directory.
 

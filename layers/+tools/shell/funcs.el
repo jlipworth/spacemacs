@@ -425,7 +425,7 @@ Ask the operating system, most shells do not tell Emacs where they are."
 
 `shell-pop' types \"cd CWD\" and \"clear\" whenever it shows a shell.  Do
 not let it type into a program running in the shell, nor erase the output
-of a shell that already is in CWD.  Otherwise abort a half-typed command
+of a shell that already is in CWD.  Otherwise delete a half-typed command
 first, the cd would become a part of it and execute it."
   (let ((process (get-buffer-process (current-buffer))))
     (cond ((or (null process) (string= shell-pop-internal-mode "eshell")))
@@ -435,6 +435,8 @@ first, the cd would become a part of it and execute it."
           ;; This is t instead of a number when it cannot be determined.
           ((numberp (process-running-child-p process)) nil)
           ((spacemacs//process-in-directory-p process cwd) nil)
+          ;; Not C-c: a program started with exec or without job control, and
+          ;; a builtin like read, look like a shell at its prompt.
           (t (unless (string= shell-pop-internal-mode "shell")
-               (process-send-string process "\C-c"))
+               (process-send-string process "\C-u"))
              t))))
