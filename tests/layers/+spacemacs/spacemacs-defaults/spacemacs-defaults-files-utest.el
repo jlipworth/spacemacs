@@ -209,6 +209,22 @@ and the buffers which BODY creates are killed."
       (should (equal buffer-file-name (concat dir "sub/old.txt")))
       (should (file-exists-p buffer-file-name)))))
 
+(ert-deftest defaults-rename-current-buffer-file-keeps-unsaved-edits ()
+  (defaults-test--in-directory dir
+    (let ((old (defaults-test--file (concat dir "old.txt")))
+          (new (concat dir "new.txt")))
+      (switch-to-buffer (find-file-noselect old))
+      (insert "unsaved ")
+      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) new)))
+        (spacemacs/rename-current-buffer-file))
+      ;; The edits are only in the buffer, so Emacs must still ask to save them.
+      (should (equal (defaults-test--contents new) "one\ntwo\n"))
+      (should (equal (buffer-string) "unsaved one\ntwo\n"))
+      (should (buffer-modified-p))
+      (save-buffer)
+      (should (equal (defaults-test--contents new) "unsaved one\ntwo\n"))
+      (should-not (file-exists-p old)))))
+
 (ert-deftest defaults-rename-buffer-without-a-file ()
   (defaults-test--in-directory _dir
     (get-buffer-create "defaults-taken")

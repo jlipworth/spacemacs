@@ -526,8 +526,8 @@ projectile cache and updates recentf list."
                (make-directory old-directory t)))
            (rename-file old-filename new-name 1)
            (rename-buffer new-name)
-           (set-visited-file-name new-name)
-           (set-buffer-modified-p nil)
+           ;; Unsaved edits stay unsaved.
+           (set-visited-file-name new-name nil t)
            (when (fboundp 'recentf-add-file)
              (recentf-add-file new-name)
              (recentf-remove-if-non-kept old-filename))
