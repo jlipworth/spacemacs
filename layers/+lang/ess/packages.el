@@ -116,4 +116,7 @@
 
 (defun ess/pre-init-org ()
   (spacemacs|use-package-add-hook org
-    :post-config (add-to-list 'org-babel-load-languages '(R . t))))
+    :post-config (add-to-list 'org-babel-load-languages '(R . t)))
+  (with-eval-after-load 'ob-R
+    (advice-add 'org-babel-R-initiate-session
+                :before #'spacemacs//ess-load-for-babel-session)))
