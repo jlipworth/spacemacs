@@ -19,6 +19,7 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+(require 'cl-lib)
 (require 'ert)
 
 (ert-deftest test-spacemacs-editing-global-indent-toggles ()
@@ -35,3 +36,21 @@
       (should-not (memq 'spacemacs-whitespace-cleanup/clean-up before-save-hook))
       (spacemacs/toggle-whitespace-cleanup-off)
       (should-not ws-butler-mode))))
+
+(ert-deftest test-dired-gnu-ls-is-checked-once-per-remote-host ()
+  (let (spacemacs--dired-gnu-ls-hosts
+        (calls 0)
+        (status 1))
+    (cl-letf (((symbol-function 'process-file)
+               (lambda (&rest _) (cl-incf calls) status)))
+      (let ((default-directory "/tmp/"))
+        (should (spacemacs//dired-gnu-ls-p)))
+      (should (= calls 0))
+      (let ((default-directory "/ssh:bsd:/tmp/"))
+        (should-not (spacemacs//dired-gnu-ls-p))
+        (should-not (spacemacs//dired-gnu-ls-p)))
+      (should (= calls 1))
+      (setq status 0)
+      (let ((default-directory "/ssh:gnu:/tmp/"))
+        (should (spacemacs//dired-gnu-ls-p)))
+      (should (= calls 2)))))

@@ -120,6 +120,8 @@
         (dired-quick-sort-setup))
       (advice-remove 'dired-noselect 'dired-noselect@quick-sort-setup))
     :config
+    (advice-add 'dired-quick-sort-set-switches :before-while
+                #'spacemacs//dired-gnu-ls-p)
     (evil-define-key 'normal dired-mode-map "s" 'dired-quick-sort-transient)
     (with-eval-after-load 'evil-collection
       ;; prevent `evil-collection' from changing this binding

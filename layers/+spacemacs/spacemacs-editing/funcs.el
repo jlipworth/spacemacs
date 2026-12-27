@@ -22,6 +22,26 @@
 
 
 
+;; dired-quick-sort
+
+(defvar spacemacs--dired-gnu-ls-hosts nil
+  "Alist of remote hosts and whether their ls is GNU ls.")
+
+(defun spacemacs//dired-gnu-ls-p ()
+  "Return non-nil unless the current directory is on a host without GNU ls.
+Other versions reject the switches of `dired-quick-sort', which leaves the
+Dired buffer empty."
+  (let ((host (file-remote-p default-directory)))
+    (or (not host)
+        (cdr (or (assoc host spacemacs--dired-gnu-ls-hosts)
+                 (car (push (cons host
+                                  (eql 0 (ignore-errors
+                                           (process-file "ls" nil nil nil
+                                                         "--version"))))
+                            spacemacs--dired-gnu-ls-hosts)))))))
+
+
+
 ;; smartparens
 
 (defun spacemacs/smartparens-pair-newline (id action context)
