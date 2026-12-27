@@ -99,11 +99,8 @@ Format Rust code according to style guidelines using [[https://github.com/rust-l
 To enable automatic buffer formatting on save, set the variable
 =rustic-format-trigger= to =on-save=.
 
-If the language server is connected, it formats the buffer, with the edition of
-the crate. Otherwise, or if you set =rustic-rustfmt-args=,
-=rustic-rustfmt-config-alist= or =rustic-format-on-save-method=, Rustic runs
-=rustfmt= itself. It does not pass the edition, so set it in =rustfmt.toml= or in
-=rustic-rustfmt-args=.
+=rustfmt= gets the edition of the crate from Cargo. To use another one, add
+=--edition= to =rustic-rustfmt-args=.
 
 ** Clippy
 [[https://github.com/rust-lang/rust-clippy][Clippy]] provides a collection of lints to catch common mistakes and improve your code.

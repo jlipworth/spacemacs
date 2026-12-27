@@ -2,7 +2,7 @@
 
 ;; Run with `emacs -Q --batch'.  The tests of Rustic itself need `rustic',
 ;; `flycheck' and `use-package' with their dependencies on the `load-path',
-;; and are skipped otherwise.  No external programs are needed.
+;; and are skipped otherwise.  The fake programs need `/bin/sh'.
 (require 'cl-lib)
 (require 'ert)
 
@@ -82,64 +82,93 @@
 
 ;;; Formatting
 
-(ert-deftest rust-format-on-save-uses-the-language-server ()
-  "Rustic formats only without a server, or if its own options are set."
+(defun rust-test--run-with-rustfmt (form)
+  "Run FORM in a Rust buffer, with fake versions of cargo and rustfmt.
+The fake rustfmt adds a line with its arguments to the file."
   (rust-test--run-isolated
-   '(progn
-      (defvar rustic-format-on-save-method 'rustic-format-file)
-      (defvar rustic-rustfmt-args "")
-      (defvar rustic-rustfmt-config-alist nil)
-      (defvar rustic-cargo-clippy-trigger-fix nil)
-      (defvar lsp-managed-mode t)
-      (defvar test-format-p t)
-      (defvar test-calls nil)
-      (defun rustic-format-on-save-p () test-format-p)
-      (defun lsp-feature? (_method) t)
-      (defun lsp-format-buffer () (push 'lsp test-calls))
-      (defun test-rustic (&rest args) (push (cons 'rustic args) test-calls))
+   `(let* ((dir (file-truename user-emacs-directory))
+           (file (expand-file-name "main.rs" dir))
+           (script (lambda (name text)
+                     (let ((path (expand-file-name name dir)))
+                       (write-region (concat "#!/bin/sh\n" text "\n") nil path)
+                       (set-file-modes path #o755)
+                       path))))
+      (setq test-layers nil)
+      (defvar rustic-lsp-client nil)
+      (require 'use-package)
       (test-load-layer)
-      (cl-flet ((calls (&rest args)
-                  (setq test-calls nil)
-                  (apply #'spacemacs//rust-format-with-lsp #'test-rustic args)
-                  test-calls))
-        (should (equal (calls) '(lsp)))
-        (let ((buffer (current-buffer)))
-          (with-temp-buffer
-            (should (equal (calls buffer) '(lsp)))))
-        (let ((lsp-managed-mode nil))
-          (should (equal (calls) '((rustic))))
-          (should (equal (calls (current-buffer))
-                         `((rustic ,(current-buffer))))))
-        (let ((test-format-p nil))
-          (should (equal (calls) '((rustic)))))
-        (let ((rustic-rustfmt-args "+nightly"))
-          (should (equal (calls) '((rustic)))))
-        (let ((rustic-cargo-clippy-trigger-fix 'on-save))
-          (should (equal (calls) '((rustic)))))))))
+      (rust/init-rustic)
+      (require 'rustic)
+      (write-region "" nil (expand-file-name "Cargo.toml" dir))
+      (write-region "" nil file)
+      (setq rustic-format-trigger 'on-save
+            make-backup-files nil
+            rustic-cargo-bin
+            (funcall script "cargo"
+                     (format "echo '%s'"
+                             (json-serialize
+                              `((root . ,(expand-file-name "Cargo.toml" dir))
+                                (packages . [((manifest_path . "/other/Cargo.toml")
+                                              (edition . "2018"))
+                                             ((manifest_path
+                                               . ,(expand-file-name "Cargo.toml" dir))
+                                              (edition . "2024"))])))))
+            rustic-rustfmt-bin
+            (funcall script "rustfmt"
+                     "for f; do :; done; echo \"// $*\" | sed 's, -- .*,,' >> \"$f\""))
+      (find-file file)
+      (rustic-mode)
+      (cl-flet ((save (text)
+                  (erase-buffer)
+                  (insert text)
+                  (save-buffer)
+                  (should-not (buffer-modified-p))
+                  (should (equal (buffer-string)
+                                 (with-temp-buffer
+                                   (insert-file-contents file)
+                                   (buffer-string))))
+                  (buffer-string)))
+        ,form))))
 
-(ert-deftest rust-format-after-a-cargo-save-saves-the-result ()
-  "The edits of the server are written if the buffer was saved already."
-  (rust-test--run-isolated
-   '(let* ((file (expand-file-name "main.rs" user-emacs-directory))
-           (buffer (progn (write-region "fn main(){}\n" nil file)
-                          (find-file-noselect file))))
-      (defvar rustic-format-on-save-method 'rustic-format-file)
-      (defvar rustic-rustfmt-args "")
-      (defvar rustic-rustfmt-config-alist nil)
-      (defvar rustic-cargo-clippy-trigger-fix nil)
-      (defvar lsp-managed-mode t)
-      (defun rustic-format-on-save-p () t)
-      (defun lsp-feature? (_method) t)
-      (defun lsp-format-buffer ()
-        (goto-char (point-min))
-        (when (search-forward "(){" nil t) (replace-match "() {")))
-      (test-load-layer)
-      (with-temp-buffer
-        (spacemacs//rust-format-with-lsp #'ignore buffer))
-      (should-not (buffer-modified-p buffer))
-      (with-temp-buffer
-        (insert-file-contents file)
-        (should (equal (buffer-string) "fn main() {}\n"))))))
+(ert-deftest rust-rustfmt-gets-the-edition-of-the-crate ()
+  "The edition comes from Cargo, unless the user sets one."
+  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
+  (rust-test--run-with-rustfmt
+   '(progn
+      (should (equal (save "fn a() {}\n") "fn a() {}\n// --edition 2024\n"))
+      ;; A cargo command saves the buffer first, then formats the file.
+      (erase-buffer)
+      (insert "fn b() {}\n")
+      (let ((compilation-ask-about-save nil)
+            (rustic-list-project-buffers-function 'buffer-list))
+        (rustic-save-some-buffers t))
+      (should (equal (buffer-string) "fn b() {}\n// --edition 2024\n"))
+      (let ((rustic-rustfmt-args "--edition 2021"))
+        (should (equal (save "fn c() {}\n") "fn c() {}\n// --edition 2021\n")))
+      ;; Cargo fails: as before.
+      (let ((rustic-cargo-bin "false"))
+        (should (equal (save "fn d() {}\n") "fn d() {}\n//\n"))))))
+
+(ert-deftest rust-format-on-save-leaves-cargo-alone ()
+  "Saving formats beside a running program, and does not ask to kill it."
+  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
+  (rust-test--run-with-rustfmt
+   '(let (questions
+          (program (make-process :name rustic-run-process-name :noquery t
+                                 :command '("sleep" "30"))))
+      (cl-letf (((symbol-function 'yes-or-no-p)
+                 (lambda (question) (push question questions) nil)))
+        (should (equal (save "fn a() {}\n") "fn a() {}\n// --edition 2024\n"))
+        (should-not questions)
+        (should (process-live-p program))
+        ;; Commands that need cargo still ask.
+        (should-error (rustic-compilation-process-live t))
+        (delete-process program)
+        ;; A second rustfmt would use the same buffer.
+        (setq program (make-process :name rustic-format-process-name :noquery t
+                                    :command '("sleep" "30")))
+        (should (equal (save "fn b() {}\n") "fn b() {}\n"))
+        (delete-process program)))))
 
 ;;; Loading Rustic
 
@@ -157,8 +186,6 @@
       (dolist (command '(rustic-cargo-clippy-fix rustic-popup rustic-format-file
                          rustic-doc-search rustic-setup-lsp))
         (should (fboundp command)))
-      (dolist (function '(rustic-before-save-hook rustic-maybe-format-after-save))
-        (should (advice-member-p #'spacemacs//rust-format-with-lsp function)))
       (require 'org)
       (should (featurep 'rustic-babel)))))
 
