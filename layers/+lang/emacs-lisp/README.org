@@ -200,23 +200,24 @@ When enabled the symbol =🆂= should be displayed in the mode-line.
 | ~SPC m T n~                | toggle nameless minor mode                             |
 
 ** Additional testing functions with overseer
-Function related to test are present under the ~SPC m t~ prefix. They run
-=ert-runner= with [[https://github.com/cask/cask][Cask]], so the project needs a =Cask= file. To run the tests of the
-current buffer in Emacs itself use ~M-x spacemacs/ert-run-tests-buffer~, or
-~M-x ert~ for all loaded tests.
+Function related to test are present under the ~SPC m t~ prefix. ~SPC m t b~ and
+~SPC m t q~ run tests in Emacs itself. The others run =ert-runner= with [[https://github.com/cask/cask][Cask]], so the
+project needs a =Cask= file.
 
-| Key binding | Description   |
-|-------------+---------------|
-| ~SPC m t a~ | overseer test |
-| ~SPC m t A~ | test debug    |
-| ~SPC m t t~ | run test      |
-| ~SPC m t b~ | test buffer   |
-| ~SPC m t f~ | test file     |
-| ~SPC m t g~ | test tags     |
-| ~SPC m t p~ | test prompt   |
-| ~SPC m t q~ | test quiet    |
-| ~SPC m t v~ | test verbose  |
-| ~SPC m t h~ | test help     |
+| Key binding | Description                                  |
+|-------------+----------------------------------------------|
+| ~SPC m t a~ | overseer test                                |
+| ~SPC m t A~ | test debug                                   |
+| ~SPC m t t~ | run test                                     |
+| ~SPC m t b~ | run the tests of the current buffer with ERT |
+| ~SPC m t B~ | test buffer                                  |
+| ~SPC m t f~ | test file                                    |
+| ~SPC m t g~ | test tags                                    |
+| ~SPC m t p~ | test prompt                                  |
+| ~SPC m t q~ | select loaded tests and run them with ERT    |
+| ~SPC m t Q~ | test quiet                                   |
+| ~SPC m t v~ | test verbose                                 |
+| ~SPC m t h~ | test help                                    |
 
 ** Additional evaluation functions
 If =smartparens= is used the following additional key bindings are available:
