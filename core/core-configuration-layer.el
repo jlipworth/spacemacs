@@ -1840,23 +1840,29 @@ RNAME is the name symbol of another existing layer."
             (window-height . 0.2)))))
     ;; ensure we have quelpa available first
     (configuration-layer//configure-quelpa)
-    (let* ((upkg-names (configuration-layer//get-to-install-packages packages))
-           (not-inst-count (length upkg-names))
-           installed-count)
+    (let ((upkg-names (configuration-layer//get-to-install-packages packages))
+          not-inst-count installed-count)
       ;; installation
       (when upkg-names
         (spacemacs-buffer/set-mode-line "Installing packages..." t)
-        ;; Prevent built-in org from being loaded when updating consult, for example.
-        (dolist (pkg-name configuration-layer--used-packages)
-          (when (and (package-built-in-p pkg-name)
-                     (not (memq pkg-name upkg-names)))
-            (package-activate pkg-name)))
         (let ((delayed-warnings-backup delayed-warnings-list))
+          (spacemacs-buffer/append "Installing new packages...\n")
+          (configuration-layer/retrieve-package-archives)
+          ;; Only now the archives are loaded for sure, and tell which built-in
+          ;; packages have a newer version.
+          (setq upkg-names (append upkg-names
+                                   (configuration-layer//get-newer-built-in-packages
+                                    packages upkg-names))
+                not-inst-count (length upkg-names)
+                installed-count 0)
           (spacemacs-buffer/append
            (format "Found %s new package(s) to install...\n"
                    not-inst-count))
-          (configuration-layer/retrieve-package-archives)
-          (setq installed-count 0)
+          ;; Prevent built-in org from being loaded when updating consult, for example.
+          (dolist (pkg-name configuration-layer--used-packages)
+            (when (and (package-built-in-p pkg-name)
+                       (not (memq pkg-name upkg-names)))
+              (package-activate pkg-name)))
           (spacemacs//redisplay)
 
           ;; We sort the packages to be installed as follows:
@@ -1969,6 +1975,20 @@ RNAME is the name symbol of another existing layer."
                           (not (assq x package-alist))
                           (not (configuration-layer//prefer-built-in-p pkg x)))
                      (not (package-installed-p x min-version)))))))
+
+(defun configuration-layer//get-newer-built-in-packages (pkg-names known)
+  "Return the built-in packages to install among PKG-NAMES, except KNOWN.
+Frozen, unused and held packages stay at their built-in version. So do loaded
+packages, since the new version would be compiled against the loaded one."
+  (cl-remove-if
+   (lambda (x)
+     (or (memq x known)
+         (featurep x)
+         (memq x dotspacemacs-frozen-packages)
+         (not (configuration-layer/package-used-p x))
+         (package-disabled-p x (package-desc-version
+                                (cadr (assq x package-archive-contents))))))
+   (configuration-layer//get-to-install-packages pkg-names)))
 
 (defun configuration-layer//prefer-built-in-p (pkg pkg-name)
   "Return non-nil if the built-in PKG-NAME should be used instead of
