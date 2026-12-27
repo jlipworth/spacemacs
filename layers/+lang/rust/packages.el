@@ -35,6 +35,9 @@
   (when (eq rust-backend 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'rustic-mode)
     (add-hook 'rustic-mode-local-vars-hook #'spacemacs//rust-setup-dap)
+    ;; Commands to install the adapters, which are only loaded with `dap-mode'.
+    (autoload 'dap-cpptools-setup "dap-cpptools" nil t)
+    (autoload 'dap-gdb-lldb-setup "dap-gdb-lldb" nil t)
     (advice-add 'lsp-rust-analyzer-debug :before #'spacemacs//rust-load-dap)))
 
 (defun rust/post-init-flycheck ()
