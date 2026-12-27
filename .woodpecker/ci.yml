@@ -1,0 +1,120 @@
+# The CI of this fork, see .fork-ci/README.md. The first step downloads the
+# packages of all layers once. Everything else then runs at the same time and
+# installs from there. Every command also runs locally.
+when:
+  - event: push
+    branch: working
+  - event: [pull_request, manual]
+  - event: cron
+    cron: nightly
+
+labels:
+  backend: kubernetes
+
+variables:
+  - &emacs29 silex/emacs:29.4-ci@sha256:51da1f6bb622e1ac8030f92ffbc72902c2850ff56552ece377ed7e274e7d7d4b
+  - &emacs30 silex/emacs:30.2-ci@sha256:149388b9504adafe748491277dd15ce2f305751f699daf426ee1b07e277e0d8e
+  - &emacs31 silex/emacs:31.1-ci@sha256:309ab900e183135c210edcdea0caffa88ae32e74f31514ebb7676d6cccaede17
+  # A graphical Emacs with native compilation, and more programs.
+  - &debian debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+  - &check
+    depends_on: [packages]
+    environment:
+      CI_MIRROR: .cache/ci-packages
+      CI_JOBS: 6
+    backend_options:
+      kubernetes:
+        resources:
+          requests: {cpu: 2000m, memory: 2Gi}
+          limits: {cpu: 6000m, memory: 8Gi}
+
+steps:
+  - name: packages
+    image: *emacs30
+    commands:
+      - .fork-ci/image-setup
+      - .fork-ci/run mirror .cache/ci-packages
+
+  - name: static
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run static]
+
+  # Breaks a copy of the repository: only when the checks themselves change.
+  - name: selftest
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run selftest]
+    when:
+      - event: pull_request
+        path: [".fork-ci/**", ".woodpecker/**"]
+      - event: [cron, manual]
+
+  # Every ERT suite, on the oldest, current and next Emacs.
+  - name: tests-emacs29
+    <<: *check
+    image: *emacs29
+    commands: [.fork-ci/image-setup, .fork-ci/run tests]
+  - name: tests-emacs30
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run tests]
+  - name: tests-emacs31
+    <<: *check
+    image: *emacs31
+    commands: [.fork-ci/image-setup, .fork-ci/run tests]
+  - name: tests-toolchains
+    <<: *check
+    image: *debian
+    commands: [.fork-ci/image-setup tools, .fork-ci/run tests ocaml latex --tools]
+
+  # Install all layers of a group, then start and check each alone. ci.py
+  # assigns every layer to one of the groups.
+  - name: layers-0
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 0]
+  - name: layers-1
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 1]
+  - name: layers-2
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 2]
+  - name: layers-3
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 3]
+  - name: layers-4
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 4]
+  - name: layers-5
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 5]
+  - name: layers-6
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 6]
+  - name: layers-7
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run layers --group 7]
+
+  # Press keys in a real Emacs.
+  - name: session-terminal
+    <<: *check
+    image: *emacs30
+    commands: [.fork-ci/image-setup, .fork-ci/run session]
+  - name: session-graphical
+    <<: *check
+    image: *debian
+    commands:
+      - .fork-ci/image-setup gui
+      - .fork-ci/run session default --gui
+  - name: session-lsp
+    <<: *check
+    image: *debian
+    commands: [.fork-ci/image-setup tools, .fork-ci/run session lsp]
