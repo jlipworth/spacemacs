@@ -572,7 +572,7 @@ Never send just the inner binding of a module or part of a recursive group."
   ;; Without its own Evil state, iedit stays active after ESC and later
   ;; edits of one occurrence still change all of them.
   (when (and (bound-and-true-p iedit-mode)
-             (eq (bound-and-true-p evil-state) 'normal)
+             (not (memq (bound-and-true-p evil-state) '(nil emacs)))
              (fboundp 'evil-iedit-state))
     (evil-iedit-state)))
 
