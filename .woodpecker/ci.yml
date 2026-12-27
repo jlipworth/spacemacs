@@ -113,7 +113,7 @@ steps:
     image: *debian
     commands:
       - .fork-ci/image-setup gui
-      - .fork-ci/run session default --gui
+      - .fork-ci/run session default full --gui
   - name: session-lsp
     <<: *check
     image: *debian
