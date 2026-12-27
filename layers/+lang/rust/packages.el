@@ -34,7 +34,8 @@
 (defun rust/pre-init-dap-mode ()
   (when (eq rust-backend 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'rustic-mode)
-    (add-hook 'rustic-mode-local-vars-hook #'spacemacs//rust-setup-dap)))
+    (add-hook 'rustic-mode-local-vars-hook #'spacemacs//rust-setup-dap)
+    (advice-add 'lsp-rust-analyzer-debug :before #'spacemacs//rust-load-dap)))
 
 (defun rust/post-init-flycheck ()
   (spacemacs/enable-flycheck 'rustic-mode))
