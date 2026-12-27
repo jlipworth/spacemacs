@@ -158,6 +158,32 @@
         (should (featurep 'lsp-dart))
         (should (featurep 'my-lsp-client))
         (should-not (featurep 'lsp-java))
-        (should-not searched))
+        ;; Only the missing one needs the search.
+        (should (equal searched '(lsp-java))))
       (delete-directory early t)
       (delete-directory late t))))
+
+(ert-deftest lsp-client-packages-may-change-the-load-path ()
+  (lsp-test--run-isolated
+   '(let* ((first (file-name-as-directory (make-temp-file "lsp-client-" t)))
+           (second (file-name-as-directory (make-temp-file "lsp-client-" t)))
+           (load-path (cons first load-path)))
+      (require 'lsp-mode)
+      (make-directory (expand-file-name "clients" first))
+      (with-temp-file (expand-file-name "clients/my-language.el" first)
+        (insert "(provide 'clients/my-language)"))
+      (with-temp-file (expand-file-name "my-client.el" first)
+        (insert (format "(push %S load-path) (provide 'my-client)" second)))
+      (with-temp-file (expand-file-name "my-late-client.el" second)
+        (insert "(provide 'my-late-client)"))
+      ;; Now comes before the client of lsp-mode.
+      (with-temp-file (expand-file-name "lsp-bash.el" second)
+        (insert "(defvar test-lsp-bash t) (provide 'lsp-bash)"))
+      (setq lsp-client-packages
+            '(clients/my-language my-client my-late-client lsp-bash))
+      (lsp--require-packages)
+      (dolist (package lsp-client-packages)
+        (should (featurep package)))
+      (should (boundp 'test-lsp-bash))
+      (delete-directory first t)
+      (delete-directory second t))))
