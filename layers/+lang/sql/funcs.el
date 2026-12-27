@@ -38,6 +38,13 @@
   (when (eq sql-backend 'lsp)
     (lsp-deferred)))
 
+(defun spacemacs//sql-indent-setup-syntax-cache ()
+  "Cache the syntax state more densely than by default.
+To indent a line, sql-indent asks for the syntax state of every earlier
+statement, from the last one to the first.  Each of these requests parses up to
+`syntax-ppss-max-span' characters."
+  (setq-local syntax-ppss-max-span 2000))
+
 (defun spacemacs//sql-product-completion-table ()
   "Return an alist of (PRODUCT-PRETTY-NAME . PRODUCT-SYMBOL)."
   (mapcar

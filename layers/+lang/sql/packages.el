@@ -100,7 +100,9 @@
 (defun sql/init-sql-indent ()
   (use-package sql-indent
     :defer t
-    :init (add-hook 'sql-mode-hook 'sqlind-minor-mode)
+    :init
+    (add-hook 'sql-mode-hook 'sqlind-minor-mode)
+    (add-hook 'sqlind-minor-mode-hook 'spacemacs//sql-indent-setup-syntax-cache)
     :config (spacemacs|hide-lighter sqlind-minor-mode)))
 
 (defun sql/init-sqlfmt ()
