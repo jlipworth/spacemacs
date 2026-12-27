@@ -20,6 +20,9 @@
         native-comp-jit-compilation nil
         ;; Mocking a primitive compiles a trampoline: share them.
         native-comp-enable-subr-trampolines (concat runtime "trampolines/"))
+  ;; The trash of macOS is that of the user, whatever HOME is.
+  (fmakunbound 'system-move-file-to-trash)
+  (setq trash-directory (concat runtime "trash/"))
   (when (boundp 'native-comp-eln-load-path)
     (startup-redirect-eln-cache (expand-file-name "eln-cache/" dir)))
   ;; Only the install step may install or delete packages. Starting with a
