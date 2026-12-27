@@ -53,3 +53,5 @@
             (goto-char orig-point))
           (message "sqlfmt applied"))
       (error "sqlfmt failed, see %s buffer for details." (buffer-name tmpbuf)))))
+
+(provide 'sqlfmt)
