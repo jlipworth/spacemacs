@@ -47,6 +47,15 @@
               (lambda ()
                 (add-hook 'after-revert-hook
                           #'spacemacs//pdf-clamp-pages-after-revert nil t)))
+    ;; pdf-links calls this function without loading its library.
+    (autoload 'pdf-roll-page-overlay "pdf-roll")
+    (with-eval-after-load 'pdf-links
+      ;; ImageMagick from Homebrew has no default font for the link labels.
+      (when (and (spacemacs/system-is-mac)
+                 (not (member "-font" pdf-links-read-link-convert-commands)))
+        (setq pdf-links-read-link-convert-commands
+              `("-font" "/System/Library/Fonts/Menlo.ttc"
+                ,@pdf-links-read-link-convert-commands))))
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "ma" "annotations")
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "mf" "fit")
     (spacemacs/declare-prefix-for-mode 'pdf-view-mode "ms" "slice/search")

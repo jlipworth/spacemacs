@@ -33,11 +33,18 @@
     :defer t
     :init
     (spacemacs/set-leader-keys "atd" #'docker)
-    (evil-define-key 'normal docker-image-mode-map (kbd "q") 'quit-window)
-    (evil-define-key 'normal docker-container-mode-map (kbd "q") 'quit-window)
-    (evil-define-key 'normal docker-volume-mode-map (kbd "q") 'quit-window)
-    (evil-define-key 'normal docker-network-mode-map (kbd "q") 'quit-window)
-    (evil-define-key 'normal docker-machine-mode-map (kbd "q") 'quit-window)))
+    (with-eval-after-load 'docker-container
+      (spacemacs//docker-list-keys docker-container-mode-map))
+    (with-eval-after-load 'docker-context
+      (spacemacs//docker-list-keys docker-context-mode-map))
+    (with-eval-after-load 'docker-image
+      (spacemacs//docker-list-keys docker-image-mode-map))
+    (with-eval-after-load 'docker-network
+      (spacemacs//docker-list-keys docker-network-mode-map))
+    (with-eval-after-load 'docker-volume
+      (spacemacs//docker-list-keys docker-volume-mode-map))
+    (with-eval-after-load 'docker-compose
+      (spacemacs//docker-list-keys docker-compose-project-mode-map))))
 
 (defun docker/init-dockerfile-mode ()
   (use-package dockerfile-mode
@@ -54,4 +61,9 @@
           "p" 'docker-containers))))
 
 (defun docker/post-init-flycheck ()
-  (spacemacs/enable-flycheck 'dockerfile-mode))
+  (spacemacs/enable-flycheck 'dockerfile-mode)
+  ;; With LSP on, Flycheck uses only the `lsp' checker: run hadolint after it.
+  (with-eval-after-load 'flycheck
+    (with-eval-after-load 'lsp-diagnostics
+      (lsp-diagnostics-lsp-checker-if-needed)
+      (flycheck-add-next-checker 'lsp 'dockerfile-hadolint))))
