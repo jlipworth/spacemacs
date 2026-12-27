@@ -63,7 +63,7 @@ Spell Commands^^            Add To Dictionary^^               Other
 [_n_] next spell error
 [_c_] correct before point
 [_s_] correct at point"
-      :on-enter (flyspell-mode)
+      :on-enter (spacemacs/toggle-spelling-checking-on)
       :bindings
       ("B" spacemacs/add-word-to-dict-buffer)
       ("b" flyspell-buffer)
@@ -72,7 +72,7 @@ Spell Commands^^            Add To Dictionary^^               Other
       ("G" spacemacs/add-word-to-dict-global)
       ("n" flyspell-goto-next-error)
       ("c" flyspell-correct-wrapper)
-      ("Q" flyspell-mode :exit t)
+      ("Q" spacemacs/toggle-spelling-checking-off :exit t)
       ("q" nil :exit t)
       ("S" spacemacs/add-word-to-dict-session)
       ("s" flyspell-correct-at-point)

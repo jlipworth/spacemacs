@@ -53,4 +53,48 @@
   (should-not spell-checking-test--undefined)
   (should-not spell-checking-test--add-word-error))
 
+(defmacro spell-checking-test--with-flyspell (&rest body)
+  "Run BODY without a spell checker; `mode' records how Flyspell was started."
+  (declare (indent 0))
+  `(progn
+     (require 'flyspell)
+     (let (mode)
+       (cl-letf (((symbol-function 'flyspell-mode)
+                  (lambda (&optional arg)
+                    (interactive)
+                    (setq mode 'all
+                          flyspell-mode (not (and (numberp arg) (< arg 0))))))
+                 ((symbol-function 'flyspell-prog-mode)
+                  (lambda () (setq mode 'prog flyspell-mode t)))
+                 ((symbol-function 'flyspell-mode-off)
+                  (lambda () (setq flyspell-mode nil))))
+         ,@body))))
+
+(ert-deftest spell-checking-transient-state-checks-only-comments-in-code ()
+  (spell-checking-test--with-flyspell
+    (let ((enter (plist-get spell-checking-test--state :on-enter)))
+      (with-temp-buffer
+        (prog-mode)
+        (eval enter t)
+        (should flyspell-mode)
+        (should (eq mode 'prog)))
+      (with-temp-buffer
+        (text-mode)
+        (eval enter t)
+        (should flyspell-mode)
+        (should (eq mode 'all))))))
+
+(ert-deftest spell-checking-transient-state-Q-always-disables ()
+  (spell-checking-test--with-flyspell
+    (let ((quit (nth 1 (assoc "Q" (spacemacs/mplist-get-values
+                                   spell-checking-test--state :bindings)))))
+      (dolist (enabled '(t nil))
+        (with-temp-buffer
+          (setq-local flyspell-mode enabled)
+          (cl-letf (((symbol-function 'flyspell-mode)
+                     (lambda (&optional _) (interactive)
+                       (setq flyspell-mode (not flyspell-mode)))))
+            (call-interactively quit))
+          (should-not flyspell-mode))))))
+
 ;;; spell-checking-utest.el ends here
