@@ -42,7 +42,6 @@
   (if (configuration-layer/layer-used-p 'lsp)
       (progn
         (lsp-deferred)
-        (spacemacs/declare-prefix-for-mode 'rustic-mode "ms" "switch")
         (spacemacs/set-leader-keys-for-major-mode 'rustic-mode
           (if lsp-use-upstream-bindings "wR" "bR") 'spacemacs/lsp-rust-analyzer-reload-workspace))
     (spacemacs//lsp-layer-not-installed-message)))
