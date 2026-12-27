@@ -240,3 +240,55 @@
               (should (eq (and keep-buffers t) (and (buffer-live-p buffer) t))))
           (set-window-dedicated-p nil nil)
           (when (buffer-live-p buffer) (kill-buffer buffer)))))))
+
+(defmacro layouts-test-with-window-layout (&rest body)
+  "Run BODY with two windows: `own' shows layout B, `other' layout A of the frame.
+The buffers `a' and `b' belong to these layouts, `shared' to both."
+  (declare (indent 0))
+  `(layouts-test-with-layouts
+     (let ((a (get-buffer-create "layouts-a"))
+           (b (get-buffer-create "layouts-b"))
+           (shared (get-buffer-create "layouts-shared")))
+       (persp-switch "B")
+       (persp-add-buffer (list b shared) (persp-get-by-name "B") nil)
+       (persp-switch "A")
+       (persp-add-buffer (list a shared) (persp-get-by-name "A") nil)
+       (delete-other-windows)
+       (let* ((other (selected-window))
+              (own (split-window)))
+         (unwind-protect
+             (progn
+               (set-window-buffer other a)
+               (set-window-buffer own b)
+               (set-window-persp (persp-get-by-name "B") own)
+               (should (equal (safe-persp-name (get-current-persp nil own)) "B"))
+               (should (persp-contain-buffer-p shared (persp-get-by-name "A")))
+               (should (persp-contain-buffer-p shared (persp-get-by-name "B")))
+               ,@body)
+           (dolist (window (window-list))
+             (set-window-dedicated-p window nil))
+           (when (window-live-p own)
+             (clear-window-persp own)
+             (when (window-live-p other) (delete-window own)))
+           (mapc #'kill-buffer (list a b shared)))))))
+
+(ert-deftest spacemacs-layouts-kill-a-window-layout-keeps-other-dedicated-windows ()
+  (dolist (selected '(own other))
+    (layouts-test-with-window-layout
+      (set-window-dedicated-p other t)
+      (set-window-dedicated-p own t)
+      (select-window (if (eq selected 'own) own other))
+      (spacemacs//kill-layouts '("B") t)
+      (should-not (member "B" (persp-names)))
+      (should (eq (window-buffer other) a))
+      (should (window-dedicated-p other)))))
+
+(ert-deftest spacemacs-layouts-kill-a-frame-layout-from-a-window-layout ()
+  (dolist (own-buffer '(b shared))
+    (layouts-test-with-window-layout
+      (set-window-buffer own (if (eq own-buffer 'b) b shared))
+      (set-window-dedicated-p other t)
+      (set-window-dedicated-p own t)
+      (select-window own)
+      (spacemacs//kill-layouts '("A") t)
+      (should-not (member "A" (persp-names))))))

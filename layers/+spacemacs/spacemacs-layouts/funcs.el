@@ -252,10 +252,15 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
   "Let the windows that show the layout PERSP display other buffers.
 While killing a layout, persp-mode replaces its buffers in these windows, which
 signals an error in dedicated windows."
-  (dolist (frame (frame-list))
-    (when (eq persp (get-current-persp frame))
-      (dolist (window (window-list frame 'no-minibuf))
-        (set-window-dedicated-p window nil)))))
+  ;; The same windows as in `persp-switch-to-prev-buffer'.  A window can have
+  ;; its own layout, different from the one of its frame.
+  (pcase-let ((`(,frames . ,windows) (persp-frames-and-windows-with-persp persp)))
+    (dolist (buffer (safe-persp-buffers persp))
+      (dolist (frame frames)
+        (setq windows (append (get-buffer-window-list buffer 'no-minibuf frame)
+                              windows))))
+    (dolist (window windows)
+      (set-window-dedicated-p window nil))))
 
 (defun spacemacs//read-layout (prompt)
   "Read the name of a layout other than the default one with PROMPT."
