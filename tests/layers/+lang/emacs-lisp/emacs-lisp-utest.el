@@ -1,0 +1,66 @@
+;;; emacs-lisp-utest.el --- Tests for the emacs-lisp layer -*- lexical-binding: t; -*-
+
+;; Run in a fresh isolated batch Emacs: emacs -Q --batch -l ert -l FILE
+;; -f ert-run-tests-batch-and-exit
+;; No installed packages are needed, stubs stand in for them.
+(require 'cl-lib)
+(require 'ert)
+
+(defconst emacs-lisp-test--root
+  (expand-file-name "../../../../"
+                    (file-name-directory (or load-file-name buffer-file-name))))
+
+(add-to-list 'load-path (expand-file-name "core/" emacs-lisp-test--root))
+(add-to-list 'load-path (expand-file-name "core/libs/" emacs-lisp-test--root))
+(require 'core-hooks)
+(require 'use-package)
+
+(defmacro spacemacs|define-jump-handlers (&rest _))
+(defmacro evilified-state-evilify-map (&rest _))
+(defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+
+(dolist (file '("config.el" "funcs.el" "packages.el"))
+  (load (expand-file-name (concat "layers/+lang/emacs-lisp/" file)
+                          emacs-lisp-test--root)
+        nil t))
+
+(defvar flycheck-mode)
+(defvar flycheck-mode-hook)
+
+(defmacro emacs-lisp-test--with-file (name &rest body)
+  "Visit a new file called NAME in `emacs-lisp-mode' and evaluate BODY there."
+  (declare (indent 1))
+  `(let* ((dir (make-temp-file "emacs-lisp-test" t))
+          (buffer (find-file-noselect (expand-file-name ,name dir))))
+     (unwind-protect
+         (with-current-buffer buffer ,@body)
+       (with-current-buffer buffer (set-buffer-modified-p nil))
+       (kill-buffer buffer)
+       (delete-directory dir t))))
+
+(ert-deftest emacs-lisp-overseer-loads-only-for-test-files ()
+  (let ((emacs-lisp-mode-hook '(overseer-enable-mode))
+        calls)
+    (cl-letf (((symbol-function 'overseer-enable-mode)
+               (lambda () (push 'autoload calls)))
+              ((symbol-function 'overseer-mode)
+               (lambda (&rest _) (push (buffer-name) calls))))
+      (emacs-lisp/init-overseer)
+      (emacs-lisp-test--with-file "foo.el")
+      (emacs-lisp-test--with-file "foo-tests.el")
+      (with-temp-buffer (emacs-lisp-mode))
+      (should-not calls)
+      (emacs-lisp-test--with-file "foo-test.el")
+      (should (equal calls '("foo-test.el"))))))
+
+(ert-deftest emacs-lisp-overseer-commands-are-autoloaded ()
+  (let ((emacs-lisp-mode-hook nil)
+        keys)
+    (cl-letf (((symbol-function 'spacemacs/set-leader-keys-for-major-mode)
+               (lambda (_mode &rest bindings) (setq keys bindings))))
+      (emacs-lisp/init-overseer))
+    (should keys)
+    (cl-loop for (_key command) on keys by #'cddr
+             do (should (commandp command)))))
+
+;;; emacs-lisp-utest.el ends here

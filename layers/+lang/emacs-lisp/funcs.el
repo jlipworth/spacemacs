@@ -179,6 +179,13 @@ definition is unknown."
     (ert '(satisfies (lambda (test)
                        (eq cbuf (spacemacs//find-ert-test-buffer test)))))))
 
+(defun spacemacs//overseer-enable-mode-maybe ()
+  "Enable `overseer-mode' in test files.
+Unlike `overseer-enable-mode' this doesn't load Overseer in other buffers."
+  (when (and buffer-file-name
+             (string-match-p "-test\\.el\\'" buffer-file-name))
+    (overseer-mode)))
+
 
 ;; setup flycheck, but not for `lisp-interaction-mode'
 ;;
