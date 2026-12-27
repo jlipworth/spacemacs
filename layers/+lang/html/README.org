@@ -155,6 +155,7 @@ A transient-state is also defined, start it with ~SPC m .~ or ~, .~
 | ~j~         | next element                                                   |
 | ~J~ / ~gj~  | next sibling element                                           |
 | ~h~         | parent element                                                 |
+| ~SPC m I~   | open live view in browser (CSS)  |
 | ~k~         | previous element                                               |
 | ~K~ / ~gk~  | previous sibling element                                       |
 | ~l~         | first child element                                            |
