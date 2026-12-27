@@ -160,3 +160,13 @@ See https://github.com/emacs-ess/ESS/issues/300"
   (when comint-prompt-read-only
     (setq-local comint-use-prompt-regexp nil)
     (setq-local inhibit-field-text-motion nil)))
+
+
+;; Org Babel
+
+(defun spacemacs//ess-load-for-babel-session (session &rest _)
+  "Load ESS before Org starts the R session SESSION.
+Org binds `ess-directory' and `ess-directory-function' while it loads
+ESS, which then fails to define them as variable aliases."
+  (unless (equal session "none")
+    (require 'ess-r-mode)))
