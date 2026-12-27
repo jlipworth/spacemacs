@@ -569,3 +569,35 @@
         (xx-mode)
         (dolist (call '(company lsp backend user))
           (should (memq call calls)))))))
+
+(ert-deftest spacemacs-org-src-blocks-run-failing-hooks-once ()
+  (org-test--run-isolated
+   `(progn
+      (defmacro evil-define-key (&rest _))
+      (load ,(expand-file-name "funcs.el" org-test--spacemacs-org-dir) nil t)
+      (load ,(expand-file-name "packages.el" org-test--spacemacs-org-dir) nil t)
+      (spacemacs-org/init-default-org-config)
+      (require 'org)
+      (defvar calls nil)
+      (defun lsp-deferred () (push 'lsp calls))
+      (define-derived-mode xx-mode prog-mode "XX"
+        (push 'mode calls)
+        (setq font-lock-defaults '((("foo" . 'bold)))))
+      (add-hook 'xx-mode-hook
+                (lambda ()
+                  (push 'user calls)
+                  (file-name-directory buffer-file-name)))
+      (add-hook 'xx-mode-hook #'lsp-deferred)
+      (with-temp-buffer
+        (insert "#+begin_src xx\nfoo\n#+end_src\n"
+                "#+begin_src xx\nfoo\n#+end_src\n")
+        (org-mode)
+        (font-lock-ensure)
+        (should (equal '(mode user) (reverse calls)))
+        (goto-char (point-min))
+        (dotimes (_ 2)
+          (search-forward "\nfoo")
+          (should (memq 'bold (ensure-list
+                               (get-text-property (1- (point)) 'face))))))
+      (with-current-buffer "*Messages*"
+        (should (string-search "Error in xx-mode" (buffer-string)))))))
