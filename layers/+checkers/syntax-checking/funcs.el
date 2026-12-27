@@ -64,13 +64,26 @@ If LSP is starting, give it some seconds to connect, unless WAITED is non-nil."
         ;; no condition: it was already met when the check was deferred
         (flycheck-buffer-automatically)))))
 
+(defun spacemacs//flycheck-annotate ()
+  "Annotate errors where Flycheck is on, unless this was already decided.
+LSP calls `flycheck-mode' repeatedly, also after annotations were turned off."
+  (when (and flycheck-mode (not (local-variable-p 'flycheck-annotate-mode)))
+    (flycheck-annotate-mode)))
+
+(defvar-local spacemacs--flycheck-annotate-saved-style nil
+  "State of `flycheck-annotate-current-line-style' before lsp-ui hid it.")
+
 (defun spacemacs//flycheck-annotate-yield-to-lsp-ui ()
   "Do not annotate the current line if `lsp-ui-sideline-mode' shows its errors."
-  (if (and lsp-ui-sideline-mode lsp-ui-sideline-show-diagnostics)
-      (setq-local flycheck-annotate-current-line-style nil)
-    (kill-local-variable 'flycheck-annotate-current-line-style))
-  (when (bound-and-true-p flycheck-annotate-mode)
-    (flycheck-annotate-mode 1)))        ; redraw
+  (let ((yield (and lsp-ui-sideline-mode lsp-ui-sideline-show-diagnostics)))
+    (unless (eq (not yield) (not spacemacs--flycheck-annotate-saved-style))
+      (if yield
+          (setq spacemacs--flycheck-annotate-saved-style
+                (buffer-local-set-state flycheck-annotate-current-line-style nil))
+        (buffer-local-restore-state spacemacs--flycheck-annotate-saved-style)
+        (setq spacemacs--flycheck-annotate-saved-style nil))
+      (when (bound-and-true-p flycheck-annotate-mode)
+        (flycheck-annotate-mode 1)))))  ; redraw
 
 ;; toggle flycheck window
 (defun spacemacs/toggle-flycheck-error-list ()
