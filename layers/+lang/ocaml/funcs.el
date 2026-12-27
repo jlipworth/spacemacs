@@ -377,7 +377,10 @@ The layer can also use packages installed by Spacemacs and tools on PATH."
   "Enable Flycheck for Merlin.  LSP clients manage their own diagnostics."
   (when (and (derived-mode-p 'tuareg-mode)
              (bound-and-true-p merlin-mode)
-             (bound-and-true-p syntax-checking-enable-by-default))
+             (bound-and-true-p syntax-checking-enable-by-default)
+             ;; Merlin helps inside the actions of a lexer, but reads the
+             ;; whole file as OCaml and reports syntax errors in any lexer.
+             (not (equal "mll" (file-name-extension (or buffer-file-name "")))))
     ;; flycheck-ocaml declines some files (e.g. outside a Dune project).
     ;; Its predicate checks for duplicate diagnostics, so probe with
     ;; Merlin's own checker off before handing the buffer to Flycheck.

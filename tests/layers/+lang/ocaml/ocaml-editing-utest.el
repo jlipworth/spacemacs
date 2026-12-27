@@ -121,6 +121,22 @@
         (should (local-variable-p 'merlin-error-after-save))
         (should-not merlin-error-after-save)))))
 
+;; Merlin reads a lexer as plain OCaml and reports a syntax error in every one.
+(ert-deftest ocaml-flycheck-stays-off-in-lexers ()
+  (dolist (case '(("lexer.mll" 0) ("demo.ml" 1) ("demo.mli" 1)))
+    (with-temp-buffer
+      (let ((calls 0))
+        (cl-letf (((symbol-function 'flycheck-may-use-checker) #'identity)
+                  ((symbol-function 'flycheck-mode) (lambda (_) (cl-incf calls)))
+                  ((symbol-function 'configuration-layer/package-used-p) #'identity))
+          (setq major-mode 'tuareg-mode)
+          (setq buffer-file-name (expand-file-name (car case)))
+          (setq-local syntax-checking-enable-by-default t
+                      merlin-mode t)
+          (spacemacs//ocaml-setup-flycheck)
+          (setq buffer-file-name nil)
+          (should (equal (cdr case) (list calls))))))))
+
 (ert-deftest ocaml-opam-switch-is-opt-in-and-buffer-local ()
   (ert-with-temp-directory root
     (let ((original (getenv "OPAMSWITCH"))
