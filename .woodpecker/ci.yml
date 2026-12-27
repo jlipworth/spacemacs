@@ -117,4 +117,4 @@ steps:
   - name: session-lsp
     <<: *check
     image: *debian
-    commands: [.fork-ci/image-setup tools, .fork-ci/run session lsp]
+    commands: [.fork-ci/image-setup lsp, .fork-ci/run session lsp]
