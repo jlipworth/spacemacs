@@ -583,7 +583,7 @@ projectile cache and updates recentf list."
 If the buffer isn't visiting a file, ask if it should
 be saved to a file, or just renamed.
 
-If called without a prefix argument, the prompt is
+If called with a prefix argument, the prompt is
 initialized with the current directory instead of filename."
   (interactive "P")
   (let ((file (buffer-file-name)))
@@ -1494,8 +1494,8 @@ default VISIT action suppressing the latter prompt.  With prefix
 FILENAME  a non-empty string as the name of the saved file.
 VISIT     When it's `:current', open FILENAME in current window.  When it's
           `:other', open FILENAME in another window.  When it's nil, only
-          save to FILENAME but does not visit it.  (Default to `:current'
-          when called from a LISP program.)
+          save to FILENAME but does not visit it.  (When called from a
+          LISP program, nil means `:other'.)
 
 When FILENAME already exists, it also asks the user whether to
 overwrite it."
@@ -1556,7 +1556,7 @@ With negative N, comment out original line and use the absolute value."
           (insert text))))
     (if use-region nil        ; Only if we're working with a line (not a region)
       (let ((pos (- (point) (line-beginning-position)))) ; Save column
-        (if (> 0 n)                     ; Comment out original with negative arg
+        (if (> 0 (or n 1))              ; Comment out original with negative arg
             (comment-region (line-beginning-position) (line-end-position)))
         (forward-line 1)
         (forward-char pos)))))
