@@ -44,8 +44,27 @@ def text(pattern):
     return lambda s: re.search(pattern, s["text"]), f"text {pattern!r}"
 
 
+def formatted_on_save(patterns):
+    """All PATTERNS are there in this order, and none was when the save began."""
+    return lambda s: re.search("".join(patterns), s["text"]) and not any(re.search(p, s["unsaved"]) for p in patterns), \
+        f"text {''.join(patterns)!r} through the save only"
+
+
 def windows(count):
     return lambda s: s["windows"] == count, f"{count} windows"
+
+
+def minor(name):
+    return lambda s: name in s["modes"], name
+
+
+def unloaded(feature):
+    return lambda s: feature not in s["features"], f"{feature} not loaded"
+
+
+def flycheck(checker, program):
+    """Flycheck shows what the stub of PROGRAM reports to CHECKER."""
+    return lambda s: f"{checker}: from {program}" in s["errors"], f"a problem in Flycheck, {checker}: from {program}"
 
 
 def changed(what):
@@ -123,8 +142,74 @@ LSP = [
     ("rename a function", " mrr", [PROMPT]),
     ("answer with a new name", "gh" + RET, [NO_PROMPT, text(r"def fgh\(x\)"), text(r"print\(fgh\(1\)\)")]),
 ]
-# Sessions which need programs from the image kind `tools'.
-TOOLS = {"lsp": ["pylsp"]}
+# What takes long to load, or a sign that much else was loaded.
+HEAVY = ["org", "org-agenda", "ox", "ob-core", "helm", "magit", "transient", "flycheck", "lsp-mode", "dap-mode", "treemacs",
+         "markdown-mode", "python", "tuareg", "merlin", "latex", "ess", "rustic", "web-mode", "js2-mode", "typescript-mode",
+         "swift-mode", "sql", "vterm", "eshell", "pdf-tools", "kubernetes", "docker", "claude-code-ide", "flyspell", "gnus"]
+GLOBAL = ["global-auto-revert-mode", "savehist-mode", "save-place-mode", "recentf-mode", "winner-mode", "editorconfig-mode",
+          "which-key-mode", "persp-mode"]
+# File, its text, its mode and the language server; with "lsp" as the checker.
+SERVED = [
+    ("a.py", "import sys", "python-mode", "pyright-langserver"),
+    ("a.ts", "const a = 1;", "typescript-mode", "typescript-language-server"),
+    ("a.tsx", "const A = () => <a/>;", "typescript-tsx-mode", "typescript-language-server"),
+    ("a.js", "const a = 1;", "js2-mode", "typescript-language-server"),
+    ("a.jsx", "const A = () => <a/>;", "rjsx-mode", "typescript-language-server"),
+    ("a.rs", "fn main() {}", "rustic-mode", "rust-analyzer"),
+    ("a.c", "int a;", "c-mode", "clangd"),
+    ("a.cpp", "int a;", "c++-mode", "clangd"),
+    ("a.sh", "echo a", "sh-mode", "bash-language-server"),
+    ("a.vim", "let a = 1", "vimrc-mode", "vim-language-server"),
+    ("a.R", "a <- 1", "ess-r-mode", "R"),
+    ("a.sql", "SELECT 1;", "sql-mode", "sqls"),
+    ("a.tex", "\\documentclass{article}", "LaTeX-mode", "texlab"),
+    ("a.yaml", "a: 1", "yaml-mode", "yaml-language-server"),
+    ("a.json", "{}", "json-mode", "vscode-json-language-server"),
+    ("a.html", "<p>a</p>", "web-mode", "vscode-html-language-server"),
+    ("a.css", "a { color: red; }", "css-mode", "vscode-css-language-server"),
+    ("a.scss", "a { color: red; }", "scss-mode", "vscode-css-language-server"),
+    ("a.less", "a { color: red; }", "less-css-mode", "vscode-css-language-server"),
+    ("Dockerfile", "FROM debian", "dockerfile-mode", "docker-langserver"),
+    ("a.swift", "let a = 1", "swift-mode", "sourcekit-lsp"),
+    ("a.tf", 'variable "a" {}', "terraform-mode", "terraform-ls"),
+]
+OTHERS = [
+    ("a.md", "# A", "markdown-mode"),
+    ("a.toml", "a = 1", "toml-mode"),
+    ("a.csv", "a,b", "csv-mode"),
+    ("nginx.conf", "server { }", "nginx-mode"),
+    ("a.ps1", "Write-Output 1", "powershell-mode"),
+]
+# What saving a changed file adds or changes, in this order.
+PRETTIER = [r"// prettier\n"]
+FORMATTED = {"a.py": [r"# ruff check --select I --fix\n", r"# ruff format\n"], "a.js": PRETTIER, "a.jsx": PRETTIER,
+             "a.ts": PRETTIER, "a.tsx": PRETTIER, "a.rs": [r"// rustfmt\n"], "a.el": [r"\n  \(message"]}
+FULL_FILES = {"a.el": "(defun a ()\n(message \"a\"))", "a.ml": "let a = 1", "a.zsh": "echo a", "dune-project": "(lang dune 3.0)", "a.org": "* A",
+              **{file: text for file, text, *_ in SERVED + OTHERS}}
+
+
+def visit(file, *conditions):
+    steps = [(f"open {file}", ("visit", "{home}/work/" + file), [buffer(re.escape(file)), *conditions])]
+    if file in FORMATTED:
+        steps.append((f"change and save {file}", "Ox" + ESC + "x fs",
+                      [ran("save-buffer"), SAVED, formatted_on_save(FORMATTED[file])]))
+    return steps
+
+
+FULL = [
+    ("home buffer", "", [buffer(r"\*spacemacs\*"), NO_PROMPT, *map(minor, GLOBAL)]),
+    ("nothing heavy was loaded", "", [(lambda s: s["startup"], "the end of the startup"), *map(unloaded, HEAVY)]),
+    *[step for file, _, major, server in SERVED for step in visit(file, mode(major), flycheck("lsp", server))],
+    *visit("a.zsh", mode("sh-mode"), flycheck("sh-zsh", "zsh")),  # without a server only `global-flycheck-mode' enables it
+    *visit("a.ml", mode("tuareg-mode"), flycheck("ocaml-merlin", "ocamlmerlin")),
+    *visit("a.el", mode("emacs-lisp-mode"), minor("company-mode"), minor("smartparens-mode"), minor("yas-minor-mode")),
+    *visit("a.org", mode("org-mode"), minor("org-indent-mode"), minor("valign-mode"), minor("org-sticky-header-mode")),
+    *[step for file, _, major in OTHERS for step in visit(file, mode(major))],
+]
+# Sessions which only run when named, with the programs they need.
+TOOLS = {"lsp": ["pylsp"], "full": []}
+# Programs replaced by stub.py.
+STUBS = {"full": ["ruff", "prettier", "rustfmt", "cargo", "zsh", "ocamlmerlin", "tsserver", *{server for *_, server in SERVED}]}
 STEPS = {
     "lsp": LSP,
     "default": COMMON + EDIT + GIT + TREE + RELOAD,
@@ -134,6 +219,7 @@ STEPS = {
                         for what, keys, conditions in EDIT],
     "emacs": EMACS_STYLE,
     "base": COMMON[:2],
+    "full": FULL,
 }
 
 
@@ -241,6 +327,13 @@ def run_profile(args, report, rt, name):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
     (work / "sample.py").write_text("import sys\nprint(sys.path)\n\n\ndef f(x):\n    return x\n\n\nprint(f(1))\n")
+    if name == "full":
+        for file, content in FULL_FILES.items():
+            (work / file).write_text(content + "\n")
+    for program in STUBS.get(name, ()):
+        stub = rt.dir / "bin" / program
+        stub.unlink(missing_ok=True)
+        stub.symlink_to(ci.HERE / "stub.py")
     for command in (["init", "-q"], ["add", "."], ["-c", "user.name=ci", "-c", "user.email=ci@localhost",
                                                     "commit", "-qm", "one"]):
         subprocess.run(["git", *command], cwd=work, env=rt.env(), check=True)
@@ -266,13 +359,15 @@ def run_profile(args, report, rt, name):
             state, unmet = wait_for(emacs, state_file, before, conditions, 90 if index == 0 else 25,
                                     repeat=CG if keys and set(keys) == {CG} else None)
             if unmet:
-                last = {k: v for k, v in (state or {}).items() if k not in ("text", "commands", "messages", "before")}
+                last = {k: v for k, v in (state or {}).items() if k not in ("text", "commands", "messages", "before", "modes", "features", "unsaved")}
                 report.fail(f"{profile} {what}", f"expected {', '.join(unmet)}; state {json.dumps(last)[:700]}", crash=True)
                 if state:
                     print("  --- last messages\n" + state["messages"])
                 else:
                     print(re.sub(rb"\x1b\[[0-9;?]*[a-zA-Z]", b"", emacs.output)[-3000:].decode(errors="replace"))
                 return
+            if index == 1:
+                report.note(f"{profile} startup took {state['startup']:.1f}s")
             report.ok(f"{profile} {what}", time.time() - start if time.time() - start > 2 else None)
             before = {k: v for k, v in state.items() if k != "before"}
             for problem in state["problems"][problems:]:
