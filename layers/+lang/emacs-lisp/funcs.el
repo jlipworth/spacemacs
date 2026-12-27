@@ -187,17 +187,25 @@ Unlike `overseer-enable-mode' this doesn't load Overseer in other buffers."
     (overseer-mode)))
 
 
-;; setup flycheck, but not for `lisp-interaction-mode'
+;; setup flycheck
 ;;
-;; `lisp-interaction-mode' is commonly used as the major-mode for the *scratch*
-;; buffer created upon startup, but the flycheck-package and flycheck-elsa
-;; linters are meaningless in such a buffer.  In fact, they are meaningless for
-;; non-file-backed buffers, so just check that.
+;; The flycheck-package and flycheck-elsa linters are meaningless in buffers
+;; without a file, such as *scratch*.  Set them up once, when Flycheck is first
+;; enabled in an Emacs Lisp file: it is off in Emacs Lisp by default, and
+;; flycheck-package loads the large package-lint.
+
+(defun emacs-lisp//flycheck-file-p ()
+  "Return non-nil if Flycheck is enabled in a buffer visiting an elisp file."
+  (and flycheck-mode buffer-file-name (derived-mode-p 'emacs-lisp-mode)))
 
 (defun emacs-lisp//flycheck-package-setup ()
-  (when buffer-file-name
+  "Set up flycheck-package once, for the first Emacs Lisp file to check."
+  (when (emacs-lisp//flycheck-file-p)
+    (remove-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-package-setup)
     (flycheck-package-setup)))
 
 (defun emacs-lisp//flycheck-elsa-setup ()
-  (when buffer-file-name
+  "Set up flycheck-elsa once, for the first Emacs Lisp file to check."
+  (when (emacs-lisp//flycheck-file-p)
+    (remove-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-elsa-setup)
     (flycheck-elsa-setup)))

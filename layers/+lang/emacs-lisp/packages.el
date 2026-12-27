@@ -325,15 +325,13 @@
   (use-package flycheck-package
     :defer t
     :init
-    (spacemacs|add-transient-hook emacs-lisp-mode-hook
-      emacs-lisp//flycheck-package-setup)))
+    (add-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-package-setup)))
 
 (defun emacs-lisp/init-flycheck-elsa ()
   (use-package flycheck-elsa
     :defer t
     :init
-    (spacemacs|add-transient-hook emacs-lisp-mode-hook
-      emacs-lisp//flycheck-elsa-setup)))
+    (add-hook 'flycheck-mode-hook #'emacs-lisp//flycheck-elsa-setup)))
 
 (defun emacs-lisp/post-init-ggtags ()
   (add-hook 'emacs-lisp-mode-local-vars-hook #'spacemacs/ggtags-mode-enable))
