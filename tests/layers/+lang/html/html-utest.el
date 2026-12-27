@@ -129,5 +129,23 @@
         (should (eq 'helm-css-scss (html-test--key mode "gh")))
         (should (eq (and lsp 'helm-css-scss) (html-test--key mode "gR")))))))
 
+(ert-deftest html-impatient-mode-keys ()
+  (let (html-test--keys)
+    (html/init-impatient-mode)
+    (dolist (mode '(web-mode css-mode))
+      (should (eq 'spacemacs/impatient-mode (html-test--key mode "I"))))))
+
+(defvar pug-mode-hook)
+(defvar slim-mode-hook)
+(ert-deftest html-hooks-and-modes-exist ()
+  (let (modes css-mode-hook pug-mode-hook slim-mode-hook)
+    (cl-letf (((symbol-function 'spacemacs/enable-flycheck)
+               (lambda (mode) (push mode modes))))
+      (html/post-init-flycheck))
+    (should (memq 'less-css-mode modes))
+    (html/post-init-yasnippet)
+    (should (memq 'spacemacs/load-yasnippet pug-mode-hook))
+    (should (memq 'spacemacs/load-yasnippet slim-mode-hook))))
+
 (provide 'html-utest)
 ;;; html-utest.el ends here

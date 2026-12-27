@@ -114,7 +114,7 @@
 
 (defun html/post-init-flycheck ()
   (dolist (mode '(haml-mode
-                  less-mode
+                  less-css-mode
                   pug-mode
                   sass-mode
                   scss-mode
@@ -152,7 +152,7 @@
     :defer t
     :init
     (dolist (mode '(web-mode css-mode))
-      (spacemacs/set-leader-keys-for-major-mode 'web-mode "I" 'spacemacs/impatient-mode))))
+      (spacemacs/set-leader-keys-for-major-mode mode "I" 'spacemacs/impatient-mode))))
 
 (defun html/init-less-css-mode ()
   (use-package less-css-mode
@@ -258,8 +258,8 @@
 
 (defun html/post-init-yasnippet ()
   (spacemacs/add-to-hooks 'spacemacs/load-yasnippet '(css-mode-hook
-                                                      jade-mode
-                                                      slim-mode)))
+                                                      pug-mode-hook
+                                                      slim-mode-hook)))
 (defun html/pre-init-web-beautify ()
   (when (eq web-fmt-tool 'web-beautify)
     (add-to-list 'spacemacs--web-beautify-modes (cons 'css-mode 'web-beautify-css))
