@@ -319,7 +319,7 @@
       ;; arbitrary directories in `auto-completion-private-snippets-directory'
       (when auto-completion-private-snippets-directory
         (if (listp auto-completion-private-snippets-directory)
-            (setq yas-snippet-dirs (append yas-snippet-dirs auto-completion-private-snippets-directory))
+            (setq yas-snippet-dirs (append auto-completion-private-snippets-directory yas-snippet-dirs))
           (add-to-list 'yas-snippet-dirs auto-completion-private-snippets-directory))))
     (spacemacs|add-toggle yasnippet
       :mode yas-minor-mode
