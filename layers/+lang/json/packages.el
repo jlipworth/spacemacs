@@ -48,16 +48,19 @@
     :mode ("\\.jsonc\\'" . jsonc-mode)
     :init
     (unless (eq json-backend 'lsp)
-      (spacemacs/declare-prefix-for-mode 'json-mode "mT" "toggle")
-      (spacemacs/declare-prefix-for-mode 'json-mode "mh" "help")
-      (spacemacs/declare-prefix-for-mode 'json-mode "m=" "format"))
+      (dolist (mode '(json-mode jsonc-mode))
+        (spacemacs/declare-prefix-for-mode mode "mT" "toggle")
+        (spacemacs/declare-prefix-for-mode mode "mh" "help")
+        (spacemacs/declare-prefix-for-mode mode "m=" "format")))
     (add-hook 'json-mode-hook #'spacemacs//json-setup-backend)))
 
 (defun json/init-json-navigator ()
   (use-package json-navigator
     :defer t
-    :init (spacemacs/set-leader-keys-for-major-mode 'json-mode
-            "Th" 'spacemacs/json-navigator-dwim)
+    :init
+    (dolist (mode '(json-mode jsonc-mode))
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "Th" 'spacemacs/json-navigator-dwim))
     :config (evilified-state-evilify-map json-navigator-mode-map
               :mode json-navigator-mode)))
 
@@ -73,7 +76,9 @@
     :defer t
     :config
     (spacemacs/set-leader-keys-for-major-mode 'json-mode
-      "hp" 'jsons-print-path)))
+      "hp" 'jsons-print-path)
+    (spacemacs/set-leader-keys-for-major-mode 'jsonc-mode
+      "hp" 'spacemacs/jsonc-print-path)))
 
 (defun json/pre-init-prettier-js ()
   (when (eq json-fmt-tool 'prettier)
@@ -85,8 +90,10 @@
 
 (defun json/pre-init-web-beautify ()
   (when (eq json-fmt-tool 'web-beautify)
-    (add-to-list 'spacemacs--web-beautify-modes
-                 (cons 'json-mode 'web-beautify-js))
+    ;; json-reformat cannot read the comments of JSONC, this can.
+    (dolist (mode '(json-mode jsonc-mode))
+      (add-to-list 'spacemacs--web-beautify-modes
+                   (cons mode 'web-beautify-js)))
     (when (eq json-fmt-on-save t)
       (add-hook 'json-mode-hook
                 (lambda ()

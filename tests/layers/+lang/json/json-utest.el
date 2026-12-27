@@ -28,12 +28,36 @@
   (json-test--in-file "a.jsonc" "// c\n{}" (should (eq major-mode 'jsonc-mode))))
 
 (ert-deftest json-keys-format-with-web-beautify-by-default ()
-  (json-test--in-file "a.json" "{}"
-    (evil-normal-state)
-    ;; Both web-beautify and json-reformat bind this key.
-    (should (eq (key-binding ",==") 'web-beautify-js))
-    (should (eq (key-binding ",Th") 'spacemacs/json-navigator-dwim))
-    (should (eq (key-binding ",hp") 'jsons-print-path))))
+  (dolist (name '("a.json" "a.jsonc"))
+    (json-test--in-file name "{}"
+      (evil-normal-state)
+      ;; Both web-beautify and json-reformat bind this key in json-mode.
+      (should (eq (key-binding ",==") 'web-beautify-js))
+      (should (eq (key-binding ",Th") 'spacemacs/json-navigator-dwim))
+      (should (eq (key-binding ",hp") (if (equal name "a.json")
+                                          'jsons-print-path
+                                        'spacemacs/jsonc-print-path))))))
+
+(ert-deftest json-commands-ignore-the-comments-of-jsonc ()
+  (require 'json-navigator)
+  (json-test--in-file "a.jsonc"
+      "// c\n{ // version 2, \"x\"\n \"url\": \"http://a\", /* 3 src/*.js\n 4 */ \"b\": [1, 25]}\n"
+    (let ((text (buffer-string)) kill-ring (inhibit-message t))
+      (search-forward "25")
+      (backward-char)
+      (spacemacs/jsonc-print-path)
+      (should (equal (car kill-ring) "[\"b\"][1]"))
+      (setq-local jsons-path-printer 'jsons-print-path-jq)
+      (spacemacs/jsonc-print-path)
+      (should (equal (car kill-ring) ".b[1]"))
+      (let (shown)
+        (cl-letf (((symbol-function 'json-navigator-display-tree)
+                   (lambda (json) (push json shown))))
+          (spacemacs/json-navigator-dwim nil)
+          (goto-char (point-min))
+          (spacemacs/json-navigator-dwim '(4)))
+        (should (equal shown (make-list 2 '((url . "http://a") (b . [1 25]))))))
+      (should (equal (buffer-string) text)))))
 
 (ert-deftest json-reformat-buffer-or-region ()
   (json-test--in-file "a.json" "{\"a\":1}"
