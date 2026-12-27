@@ -48,6 +48,11 @@ To enable auto-completion, ensure that the =auto-completion= layer is enabled.
 *** Debugger (dap integration)
 To install the debug adapter you may run =M-x dap-gdb-lldb-setup= when you are on Linux or download it manually from [[https://marketplace.visualstudio.com/items?itemName=webfreak.debug][Native Debug]] and adjust =dap-gdb-lldb-path=.
 
+The template =Rust::LLDB Run Configuration= uses =lldb-dap=, which is part of LLVM
+and also works on macOS. It builds the crate and debugs the binary in
+=target/debug= that has the name of the project directory. If your binary has
+another name, change =:program= with ~SPC m d d e~.
+
 *** Reloading Workspace
 By default, rust-analyzer will automatically reload the workspace
 after you make changes to =Cargo.toml= (such as adding dependencies).
@@ -59,10 +64,10 @@ which would be faster than restarting the LSP backend.
 
 You can configure it in your =~/.spacemacs=.
 
-#+BEGIN_SRC #+begin_src
+#+BEGIN_SRC emacs-lisp
   (rust :variables
-         lsp-rust-analyzer-cargo-auto-reload t
-         rustic-format-on-save t)
+        lsp-rust-analyzer-cargo-auto-reload t
+        rustic-format-trigger 'on-save)
 #+END_SRC
 
 ** Cargo
@@ -70,7 +75,8 @@ You can configure it in your =~/.spacemacs=.
 instructions can be found on the main page of [[http://doc.crates.io/index.html][Cargo]].
 
 *** cargo-edit
-[[https://github.com/killercup/cargo-edit][cargo-edit]] allows you to add, remove, and upgrade dependencies by modifying your =Cargo.toml= file.
+[[https://github.com/killercup/cargo-edit][cargo-edit]] allows you to upgrade the dependencies in your =Cargo.toml= file.
+Adding and removing dependencies is part of Cargo itself.
 
 #+BEGIN_SRC sh
   cargo install cargo-edit
@@ -90,7 +96,14 @@ Format Rust code according to style guidelines using [[https://github.com/rust-l
   rustup component add rustfmt
 #+END_SRC
 
-To enable automatic buffer formatting on save, set the variable =rustic-format-on-save= to =t=.
+To enable automatic buffer formatting on save, set the variable
+=rustic-format-trigger= to =on-save=.
+
+If the language server is connected, it formats the buffer, with the edition of
+the crate. Otherwise, or if you set =rustic-rustfmt-args=,
+=rustic-rustfmt-config-alist= or =rustic-format-on-save-method=, Rustic runs
+=rustfmt= itself. It does not pass the edition, so set it in =rustfmt.toml= or in
+=rustic-rustfmt-args=.
 
 ** Clippy
 [[https://github.com/rust-lang/rust-clippy][Clippy]] provides a collection of lints to catch common mistakes and improve your code.
@@ -98,6 +111,10 @@ To enable automatic buffer formatting on save, set the variable =rustic-format-o
 #+BEGIN_SRC sh
   rustup component add clippy
 #+END_SRC
+
+To let the language server check the code with Clippy when saving, set
+=rustic-lsp-check-command= to =clippy=. Rustic overwrites
+=lsp-rust-analyzer-cargo-watch-command= with it.
 
 ** Analyzer
 [[https://rust-analyzer.github.io/][Analyzer]] provides IDE-like features for Rust.
@@ -110,11 +127,16 @@ To enable automatic buffer formatting on save, set the variable =rustic-format-o
 
 | Key binding | Description                                            |
 |-------------+--------------------------------------------------------|
+| ~SPC m ,~   | run the last runnable again (LSP)                      |
+| ~SPC m .~   | select and run a runnable (LSP)                        |
 | ~SPC m = =~ | reformat the buffer                                    |
+| ~SPC m = j~ | join lines                                             |
+| ~SPC m b D~ | show the status of Rust-Analyzer                       |
 | ~SPC m b R~ | reload Rust-Analyzer workspace                         |
+| ~SPC m b S~ | switch to other LSP server backend                     |
 | ~SPC m c .~ | rerun the default binary with the same arguments       |
 | ~SPC m c =~ | format all project files with rustfmt                  |
-| ~SPC m c a~ | add a new dependency with cargo-edit                   |
+| ~SPC m c a~ | add a new dependency                                   |
 | ~SPC m c c~ | compile project                                        |
 | ~SPC m c C~ | remove build artifacts                                 |
 | ~SPC m c d~ | generate documentation and open it in default browser  |
@@ -125,16 +147,19 @@ To enable automatic buffer formatting on save, set the variable =rustic-format-o
 | ~SPC m c f~ | run linter automatic fixes ([[https://github.com/arcnmx/cargo-clippy][cargo-clippy]])              |
 | ~SPC m c n~ | create a new project with Cargo (new)                  |
 | ~SPC m c o~ | display outdated dependencies ([[https://github.com/kbknapp/cargo-outdated][cargo-outdated]])         |
-| ~SPC m c r~ | remove a dependency with cargo-edit                    |
+| ~SPC m c r~ | remove a dependency                                    |
 | ~SPC m c u~ | update dependencies with Cargo                         |
 | ~SPC m c U~ | upgrade dependencies to LATEST version with cargo-edit |
 | ~SPC m c v~ | check (verify) a project with Cargo                    |
 | ~SPC m c x~ | execute the default binary                             |
 | ~SPC m g g~ | jump to definition                                     |
+| ~SPC m g p~ | jump to the parent module                              |
 | ~SPC m h h~ | describe symbol at point                               |
-| ~SPC m s s~ | switch to other LSP server backend                     |
+| ~SPC m h m~ | expand the macro at point                              |
+| ~SPC m T i~ | toggle inlay hints                                     |
 | ~SPC m t a~ | test current project                                   |
 | ~SPC m t t~ | run the current test                                   |
+| ~SPC m v~   | extend the selection                                   |
 
 ** Debugger
 Using the =dap= layer you'll get access to all the DAP key bindings, see the
