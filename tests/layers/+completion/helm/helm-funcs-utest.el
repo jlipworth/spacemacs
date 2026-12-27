@@ -104,6 +104,36 @@
         (should (equal display-buffer-alist
                        '(("a" (display-buffer-same-window)))))))))
 
+(ert-deftest spacemacs-helm-closing-forgets-the-follow-action ()
+  "Helm would run it later, without a session, and show an error."
+  (let ((before (copy-sequence timer-idle-list))
+        in-session)
+    (cl-labels ((waiting () (length (cl-set-difference timer-idle-list before)))
+                (session (buffer body &rest args)
+                  (cl-letf (((symbol-function 'helm-read-from-minibuffer)
+                             (lambda (&rest _)
+                               (funcall body)
+                               (setq helm--quit t))))
+                    (apply #'helm :buffer buffer
+                           :sources (helm-build-sync-source "test"
+                                      :candidates '("a" "b"))
+                           args)))
+                (follow () (helm--execute-persistent-action-when-idle 60)))
+      ;; The second session must be able to follow the selection again.
+      (dotimes (_ 2)
+        (session "*helm follow test*"
+                 (lambda () (follow) (push (waiting) in-session)))
+        (should (= (waiting) 0)))
+      (should (equal in-session '(1 1)))
+      ;; A nested session leaves the action of the outer one alone.
+      (session "*helm follow test*"
+               (lambda ()
+                 (follow)
+                 (session "*helm nested test*" #'ignore :allow-nest t)
+                 (should helm-alive-p)
+                 (should (= (waiting) 1))))
+      (should (= (waiting) 0)))))
+
 (ert-deftest spacemacs-helm-transient-state-actions ()
   (let (selected)
     (cl-letf (((symbol-function 'helm-select-nth-action)
