@@ -91,6 +91,27 @@ prefixes) configured before `markdown-mode' loads."
                          (null (lookup-key map (substring kseq 0 existing)))))
             (define-key map kseq def)))))))
 
+(defun spacemacs//markdown-skip-hidden-heading-markup ()
+  "Move point past hidden markup at the start of an ATX heading.
+Without this, Emacs moves point from text displayed as an empty string to the
+line above, so `evil-insert-line' would edit the wrong line.  It leaves point
+alone at the start of the buffer, where a table of contents may be inserted."
+  (when (and (not (bobp))
+             (equal (get-text-property (point) 'display) "")
+             (memq 'markdown-header-delimiter-face
+                   (ensure-list (get-text-property (point) 'face)))
+             (save-excursion
+               (skip-chars-backward "# \t")
+               (bolp)))
+    (goto-char (next-single-property-change (point) 'display nil
+                                            (line-end-position)))))
+
+(defun spacemacs//markdown-setup-hidden-markup ()
+  "Keep point on headings while their markup is hidden."
+  ;; Run before Evil records where a visual selection ends.
+  (add-hook 'post-command-hook
+            #'spacemacs//markdown-skip-hidden-heading-markup -50 t))
+
 ;; Insert key for markdown a la C-h k
 ;; Based on SE https://emacs.stackexchange.com/a/2208
 (defun spacemacs/insert-keybinding-markdown (key)

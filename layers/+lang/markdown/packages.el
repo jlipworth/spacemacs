@@ -94,6 +94,7 @@
      ("\\.[Rq]md\\'" . markdown-mode))
     :defer t
     :init
+    (add-hook 'markdown-mode-hook #'spacemacs//markdown-setup-hidden-markup)
     ;; Make markdown-mode behave a bit more like org w.r.t. code blocks i.e.
     ;; use proper syntax highlighting, without clobbering user config
     (unless (boundp 'markdown-fontify-code-blocks-natively)
