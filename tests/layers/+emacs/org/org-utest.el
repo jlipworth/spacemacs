@@ -449,3 +449,41 @@
           (spacemacs//org-link-preview-region-fast-skip
            (lambda (&rest _) (setq calls (1+ calls))) nil t)
           (should (= calls 1)))))))
+
+(ert-deftest org-summary-todo-naive-auto ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (require 'org)
+      (setq org-log-done 'time)
+      (add-hook 'org-after-todo-statistics-hook
+                #'spacemacs/org-summary-todo-naive-auto)
+      (cl-flet ((after (text child state)
+                  (with-temp-buffer
+                    (insert text)
+                    (org-mode)
+                    (goto-char (point-min))
+                    (search-forward child)
+                    (org-todo state)
+                    (goto-char (point-min))
+                    (search-forward "* ")
+                    (list (org-get-todo-state)
+                          (and (org-entry-get nil "CLOSED") t)))))
+        (should (equal '("DONE" t)
+                       (after "* TODO P [/]\n** TODO a\n" "TODO a" "DONE")))
+        (should (equal '("TODO" nil)
+                       (after "* TODO P [/]\n** TODO a\n** TODO b\n"
+                              "TODO a" "DONE")))
+        ;; A repeating subentry goes through DONE back to TODO.
+        (should (equal '("TODO" nil)
+                       (after (concat "* TODO P [/]\n** TODO a\n"
+                                      "SCHEDULED: <2026-01-01 Thu +1w>\n")
+                              "TODO a" "DONE")))
+        ;; Files with their own keywords.
+        (should (equal '("FIN" t)
+                       (after "#+TODO: NEXT WAIT | FIN\n* NEXT P [/]\n** NEXT a\n"
+                              "NEXT a" "FIN")))
+        (should (equal '("NEXT" nil)
+                       (after "#+TODO: NEXT WAIT | FIN\n* FIN P [/]\n** FIN a\n"
+                              "FIN a" "WAIT")))))))
