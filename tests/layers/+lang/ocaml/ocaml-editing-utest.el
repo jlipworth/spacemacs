@@ -137,6 +137,19 @@
           (setq buffer-file-name nil)
           (should (equal (cdr case) (list calls))))))))
 
+(ert-deftest ocaml-iedit-uses-the-iedit-state-only-from-normal-state ()
+  (dolist (case '((t normal t) (t emacs nil) (t nil nil) (nil normal nil)))
+    (with-temp-buffer
+      (let (iedit-state)
+        (setq-local iedit-mode nil
+                    evil-state (nth 1 case))
+        (cl-letf (((symbol-function 'merlin-iedit-occurrences)
+                   (lambda () (interactive) (setq iedit-mode (car case))))
+                  ((symbol-function 'evil-iedit-state)
+                   (lambda () (setq iedit-state t))))
+          (spacemacs/ocaml-iedit-occurrences)
+          (should (eq iedit-state (nth 2 case))))))))
+
 (ert-deftest ocaml-opam-switch-is-opt-in-and-buffer-local ()
   (ert-with-temp-directory root
     (let ((original (getenv "OPAMSWITCH"))
