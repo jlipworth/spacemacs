@@ -128,7 +128,8 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
 (ert-deftest javascript-dap-adapters-wait-for-dap-mode ()
   (javascript-test--run-isolated
    '(progn
-      (dolist (library '(dap-mode dap-firefox dap-chrome))
+      (defun dap-register-debug-template (&rest _) nil)
+      (dolist (library '(dap-mode dap-firefox dap-chrome dap-js))
         (write-region (format "(provide '%s)" library) nil
                       (expand-file-name (format "%s.el" library)
                                         user-emacs-directory)
@@ -141,6 +142,28 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
       (require 'dap-mode)
       (should (featurep 'dap-firefox))
       (should (featurep 'dap-chrome)))))
+
+(ert-deftest javascript-node-debugging-is-set-up-in-all-modes ()
+  (javascript-test--run-isolated
+   '(let (templates)
+      (defvar spacemacs--dap-supported-modes nil)
+      (defun spacemacs/add-to-hooks (function hooks &rest _)
+        (dolist (hook hooks) (add-hook hook function)))
+      (defun dap-register-debug-template (name config)
+        (push (cons name config) templates))
+      (dolist (library '(dap-mode dap-firefox dap-chrome dap-js))
+        (provide library))
+      (setq javascript-backend 'lsp
+            typescript-backend 'lsp)
+      (javascript/pre-init-dap-mode)
+      (typescript/pre-init-dap-mode)
+      (react/pre-init-dap-mode)
+      (dolist (mode '(js2-mode rjsx-mode typescript-mode typescript-tsx-mode))
+        (ert-info ((symbol-name mode))
+          (should (memq mode spacemacs--dap-supported-modes))
+          (setq templates nil)
+          (run-hooks (intern (format "%s-local-vars-hook" mode)))
+          (should (equal (plist-get (cdar templates) :type) "pwa-node")))))))
 
 (ert-deftest javascript-refactoring-and-doc-packages-load-with-their-commands ()
   (javascript-test--run-isolated
