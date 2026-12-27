@@ -86,3 +86,9 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
         (shell-pop--cd-to-cwd (concat root "b"))
         (should-not typed)
         (should (process-running-child-p process))))))
+
+(ert-deftest spacemacs-eshell-truncates-its-buffer ()
+  (require 'eshell)
+  (require 'esh-mode)
+  (should (memq 'eshell-truncate-buffer
+                (default-value 'eshell-output-filter-functions))))
