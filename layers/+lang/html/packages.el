@@ -87,13 +87,13 @@
       (add-hook 'css-mode-hook
                 #'spacemacs//setup-lsp-for-web-mode-buffers t))
 
-    (spacemacs/declare-prefix-for-mode 'css-mode "m=" "format")
-    (spacemacs/declare-prefix-for-mode 'css-mode "mg" "goto")
-    (spacemacs/declare-prefix-for-mode 'css-mode "mz" "foldz")
-
-    (spacemacs/set-leader-keys-for-major-mode 'css-mode
-      "zc" 'spacemacs/css-contract-statement
-      "zo" 'spacemacs/css-expand-statement)))
+    (dolist (mode '(css-mode less-css-mode scss-mode))
+      (spacemacs/declare-prefix-for-mode mode "m=" "format")
+      (spacemacs/declare-prefix-for-mode mode "mg" "goto")
+      (spacemacs/declare-prefix-for-mode mode "mz" "fold")
+      (spacemacs/set-leader-keys-for-major-mode mode
+        "zc" 'spacemacs/css-contract-statement
+        "zo" 'spacemacs/css-expand-statement))))
 
 (defun html/init-emmet-mode ()
   (use-package emmet-mode

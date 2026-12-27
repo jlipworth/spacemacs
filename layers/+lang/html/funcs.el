@@ -38,29 +38,56 @@
     (when (string-match-p "\\.html\\'" (buffer-name))
       (imp-visit-buffer))))
 
+;; Point can be on any line of the block, including those of the braces.
+(defun spacemacs//css-block-bounds ()
+  "Return the positions of the braces of the CSS block at the current line."
+  (save-excursion
+    (beginning-of-line)
+    (let ((open (if (re-search-forward "\\(?:^\\|[^#]\\){" (line-end-position) t)
+                    (1- (point))
+                  (nth 1 (syntax-ppss)))))
+      (if (and open (eq (char-after open) ?{))
+          (cons open (1- (scan-sexps open 1)))
+        (user-error "No CSS block here")))))
+
 (defun spacemacs/css-expand-statement ()
-  "Expand CSS block"
+  "Expand the CSS block at point to one line for each declaration."
   (interactive)
   (save-excursion
-    (end-of-line)
-    (search-backward "{")
-    (forward-char 1)
-    (while (or (eobp) (not (looking-at "}")))
-      (let ((beg (point)))
-        (newline)
-        (search-forward ";")
-        (indent-region beg (point))
-        ))
-    (newline)))
+    (pcase-let* ((`(,open . ,close) (spacemacs//css-block-bounds))
+                 (end (copy-marker close t)))
+      (cl-flet ((break-line ()
+                  (unless (looking-at-p "[ \t]*\\(?:$\\|/[/*]\\)")
+                    (delete-horizontal-space)
+                    (newline))))
+        (goto-char (1+ open))
+        (break-line)
+        (while (search-forward ";" end t)
+          (let ((state (syntax-ppss)))
+            ;; Skip strings, comments, URLs and nested blocks.
+            (when (and (not (nth 8 state)) (eq (nth 1 state) open))
+              (break-line))))
+        (goto-char end)
+        (skip-chars-backward " \t")
+        (unless (bolp)
+          (break-line))
+        ;; lsp would format this part of the file with the server.
+        (let (indent-region-function)
+          (indent-region open (1+ end))))
+      (set-marker end nil))))
 
 (defun spacemacs/css-contract-statement ()
-  "Contract CSS block"
+  "Contract the CSS block at point to one line.
+Lines that end with a comment are not joined with the next one."
   (interactive)
-  (end-of-line)
-  (search-backward "{")
-  (while (not (looking-at "}"))
-    (join-line -1))
-  (beginning-of-line))
+  (pcase-let ((`(,open . ,close) (spacemacs//css-block-bounds)))
+    (goto-char close)
+    (while (> (line-beginning-position) open)
+      (beginning-of-line)
+      (if (save-excursion (nth 4 (syntax-ppss (1- (point)))))
+          (forward-line -1)
+        (join-line)))
+    (beginning-of-line)))
 
 (defun spacemacs//setup-lsp-for-web-mode-buffers ()
   "Start lsp-mode and configure for buffer."

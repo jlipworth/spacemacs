@@ -53,5 +53,73 @@
         (setq buffer-file-name nil))
       (should (eq expected started)))))
 
+(defun html-test--fold (command text &optional line)
+  "Return TEXT after calling COMMAND on LINE."
+  (with-temp-buffer
+    (insert text)
+    (let ((css-indent-offset 2)
+          (inhibit-message t))
+      (scss-mode)
+      (setq indent-tabs-mode nil)
+      (goto-char (point-min))
+      (forward-line (or line 0))
+      ;; Without the limit, a failure would never end.
+      (cl-letf* ((joins 0)
+                 (join (symbol-function 'delete-indentation))
+                 ((symbol-function 'join-line)
+                  (lambda (&rest args)
+                    (when (> (cl-incf joins) 50) (error "Endless loop"))
+                    (apply join args))))
+        (funcall command)))
+    (buffer-string)))
+
+(ert-deftest html-css-contract-one-block ()
+  (let ((next "b {\n  left: 0;\n}\n"))
+    (dolist (line '(0 1 2 3))
+      (should (equal (concat "a {color: red; top: 1px;}\n" next)
+                     (html-test--fold
+                      #'spacemacs/css-contract-statement
+                      (concat "a {\n  color: red;\n  top: 1px;\n}\n" next)
+                      line))))
+    (dolist (text (list "a { left: 0; }\n" (concat "a { left: 0; }\n" next)))
+      (should (equal text (html-test--fold #'spacemacs/css-contract-statement
+                                           text))))))
+
+(ert-deftest html-css-contract-keeps-line-comments ()
+  (should (equal "a {top: 0; // x\n  left: 0;}\n"
+                 (html-test--fold #'spacemacs/css-contract-statement
+                                  "a {\n  top: 0; // x\n  left: 0;\n}\n"))))
+
+(ert-deftest html-css-expand-one-block ()
+  (let ((next "b { left: 0; }\n"))
+    (dolist (case '(("a { color: red; top: 1px; }\n"
+                     "a {\n  color: red;\n  top: 1px;\n}\n")
+                    ("a {color: red; top: 1px}\n"
+                     "a {\n  color: red;\n  top: 1px\n}\n")
+                    ("a { content: \";\"; background: url(data:x;base64,y); }\n"
+                     "a {\n  content: \";\";\n  background: url(data:x;base64,y);\n}\n")
+                    ("a {\n  top: #{$x}; // y\n  left: 0;\n}\n"
+                     "a {\n  top: #{$x}; // y\n  left: 0;\n}\n")))
+      (should (equal (concat (cadr case) next)
+                     (html-test--fold #'spacemacs/css-expand-statement
+                                      (concat (car case) next)))))))
+
+;; lsp sets `indent-region-function' to ask the server.
+(ert-deftest html-css-expand-indents-without-lsp ()
+  (let ((scss-mode-hook
+         (list (lambda ()
+                 (setq-local indent-region-function
+                             (lambda (&rest _) (error "Server called")))))))
+    (should (equal "a {\n  left: 0;\n}\n"
+                   (html-test--fold #'spacemacs/css-expand-statement
+                                    "a { left: 0; }\n")))))
+
+(ert-deftest html-css-fold-keys ()
+  (let (html-test--keys)
+    (html/init-css-mode)
+    (dolist (mode '(css-mode less-css-mode scss-mode))
+      (should (eq 'spacemacs/css-contract-statement (html-test--key mode "zc")))
+      (should (eq 'spacemacs/css-expand-statement (html-test--key mode "zo"))))))
+
 (provide 'html-utest)
 ;;; html-utest.el ends here
