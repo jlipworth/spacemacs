@@ -63,4 +63,31 @@
     (cl-loop for (_key command) on keys by #'cddr
              do (should (commandp command)))))
 
+(ert-deftest emacs-lisp-flycheck-setup-waits-for-flycheck-in-a-file ()
+  (let ((emacs-lisp-mode-hook nil)
+        (flycheck-mode-hook nil)
+        (flycheck-mode nil)
+        calls)
+    (cl-letf (((symbol-function 'flycheck-package-setup)
+               (lambda () (push 'package calls)))
+              ((symbol-function 'flycheck-elsa-setup)
+               (lambda () (push 'elsa calls))))
+      (emacs-lisp/init-flycheck-package)
+      (emacs-lisp/init-flycheck-elsa)
+      ;; Flycheck is off.
+      (emacs-lisp-test--with-file "a.el")
+      (should-not calls)
+      (setq flycheck-mode t)
+      ;; Buffers without a file and other modes must not use up the setup.
+      (with-temp-buffer
+        (emacs-lisp-mode)
+        (run-hooks 'flycheck-mode-hook))
+      (emacs-lisp-test--with-file "a.txt"
+        (run-hooks 'flycheck-mode-hook))
+      (should-not calls)
+      (dotimes (_ 2)
+        (emacs-lisp-test--with-file "a.el"
+          (run-hooks 'flycheck-mode-hook)))
+      (should (equal (sort calls #'string<) '(elsa package))))))
+
 ;;; emacs-lisp-utest.el ends here
