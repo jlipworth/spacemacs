@@ -25,10 +25,7 @@
   "Send a question about the symbol at point to Claude Code."
   (interactive)
   (if-let* ((symbol (thing-at-point 'symbol t)))
-      (cl-letf (((symbol-function 'read-string)
-                 (lambda (&rest args)
-                   (format "What does %s do?" symbol))))
-        (claude-code-ide-send-prompt))
+      (claude-code-ide-send-prompt (format "What does %s do?" symbol))
     (message "No symbol at point")))
 
 
