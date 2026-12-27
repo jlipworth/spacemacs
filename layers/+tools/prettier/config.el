@@ -25,3 +25,8 @@
 
 (defvar spacemacs--prettier-modes nil
   "List of mode.")
+
+(defvar prettier-use-project-biome nil
+  "If non-nil, projects with a `biome.json' are formatted with their own Biome.
+This runs a program from the `node_modules' directory of the project, so set it
+only if you trust the projects that you edit.")
