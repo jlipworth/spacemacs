@@ -1,6 +1,7 @@
 ;;; claude-code-utest.el --- Claude Code layer tests -*- lexical-binding: t; -*-
 
-;; Run in a fresh isolated batch Emacs, claude-code-ide is not needed:
+;; Run in a fresh isolated batch Emacs with claude-code-ide and its dependencies
+;; on `load-path':
 ;; emacs -Q --batch -l FILE -f ert-run-tests-batch-and-exit
 (require 'cl-lib)
 (require 'ert)
@@ -26,10 +27,22 @@
 (ert-deftest claude-code-every-key-is-bound-once ()
   (let ((keys (mapcar #'car claude-code-test--keys)))
     (should (equal keys (delete-dups (copy-sequence keys)))))
-  (should (eq (cdr (assoc "$db" claude-code-test--keys))
-              'claude-code-ide-switch-to-buffer))
-  (should (eq (cdr (assoc "$dt" claude-code-test--keys))
-              'claude-code-ide-toggle)))
+  (dolist (expected '(("$ds" . claude-code-ide)
+                      ("$dc" . claude-code-ide-continue)
+                      ("$dr" . claude-code-ide-resume)
+                      ("$dq" . claude-code-ide-stop)
+                      ("$dp" . claude-code-ide-send-prompt)
+                      ("$db" . claude-code-ide-switch-to-buffer)
+                      ("$dt" . claude-code-ide-toggle)))
+    (should (eq (cdr (assoc (car expected) claude-code-test--keys))
+                (cdr expected)))))
+
+(ert-deftest claude-code-every-key-runs-a-command-before-loading ()
+  "Also when the package renames a command or drops its autoload."
+  (load "claude-code-ide-autoloads" nil t)
+  (dolist (binding claude-code-test--keys)
+    (ert-info ((car binding) :prefix "SPC ")
+      (should (commandp (cdr binding))))))
 
 (ert-deftest claude-code-commands-without-package-autoloads-are-available ()
   (dolist (key '("$dC" "$ddd" "$ddm" "$ddp" "$ddv"))
@@ -50,5 +63,20 @@
                  (setq sent (or prompt (read-string "Claude prompt: "))))))
       (with-temp-buffer
         (insert "foo")
-        (spacemacs/claude-code-explain-symbol-at-point)))
+        (call-interactively (cdr (assoc "$d*" claude-code-test--keys)))))
     (should (equal sent "What does foo do?"))))
+
+(ert-deftest claude-code-explain-symbol-needs-a-symbol ()
+  (let (sent)
+    (cl-letf (((symbol-function 'claude-code-ide-send-prompt)
+               (lambda (&rest args) (push args sent))))
+      (with-temp-buffer
+        (insert "  ")
+        (spacemacs/claude-code-explain-symbol-at-point)))
+    (should-not sent)))
+
+(ert-deftest claude-code-is-loaded-by-its-first-command ()
+  (should-not (featurep 'claude-code-ide))
+  (call-interactively (cdr (assoc "$ddd" claude-code-test--keys)))
+  (should (featurep 'claude-code-ide))
+  (should (bound-and-true-p claude-code-ide-debug)))
