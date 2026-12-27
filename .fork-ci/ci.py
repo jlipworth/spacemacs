@@ -209,7 +209,7 @@ class Runtime:
     @staticmethod
     def report_first_start(report, results):
         for r in results:
-            if r["check"].startswith("first start"):
+            if r["check"].startswith(("first start", "compile error")):
                 report.fail(f"[all] {r['check']}", r["detail"])
 
     def install(self, layers, report, profile=""):
@@ -227,7 +227,7 @@ class Runtime:
             code, out, secs = self.run(
                 ["emacs", "--batch", "-l", LISP / "start.el", "-l", LISP / "install.el"],
                 timeout=600, SPACEMACSDIR=self.dotdir, CI_LAYERS=" ".join(layers),
-                CI_INSTALL="1", CI_PROFILE=profile)
+                CI_INSTALL="1", CI_PROFILE=profile, CI_JOBS=jobs())
             results = parse(out)
             missing = [r for r in results if r["check"] == "not installed"]
             if code == 0 and any(r["check"] == "done" for r in results) and not missing:
@@ -241,7 +241,9 @@ class Runtime:
             print("\n".join(["  installation incomplete:", *("    " + w[:300] for w in why[:15]),
                              *([f"  {code}, after:", *("    " + w[:300] for w in out.splitlines()[-8:])] if code else [])]), flush=True)
             # Only for the network: a second start could hide what is wrong with the first.
-            if not self.server or self.server.failed == failed_before:
+            # After a timeout, packages may be unpacked but not compiled.
+            if (not self.server or self.server.failed == failed_before or isinstance(code, str)
+                    or any(r["check"] == "compile error" for r in results)):
                 break
             if attempt == 1:
                 print("  downloads failed, trying once more", flush=True)

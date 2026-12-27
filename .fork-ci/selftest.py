@@ -54,8 +54,13 @@ def break_layer(root):
            "(defun ci-self-arity () (car 1 2))\n"
            "(defun ci-self-hook () (error \"hook is broken\"))\n"
            "(eval-when-compile (when (bound-and-true-p byte-compile-current-file) (error \"compiling is broken\")))\n")
-    append(layer / "packages.el", "\n(setq toml-packages (append toml-packages '((ci-self-gone :location local))))\n"
-           "(defun toml/init-ci-self-gone ())\n")
+    append(layer / "packages.el", "\n(setq toml-packages (append toml-packages '((ci-self-gone :location local)\n"
+           f"(ci-self-warns :location (recipe :fetcher file :path \"{layer}/ci-self-warns.el\")))))\n"
+           "(defun toml/init-ci-self-gone ())\n(defun toml/init-ci-self-warns ())\n")
+    (layer / "ci-self-warns.el").write_text(
+        ";;; ci-self-warns.el --- Test -*- lexical-binding: t; -*-\n;; Version: 1.0\n"
+        "(eval-when-compile (let ((inhibit-message t)) (display-warning 'ci \"compiling a package is broken\" :error)))\n"
+        "(provide 'ci-self-warns)\n;;; ci-self-warns.el ends here\n")
     append(root / "layers/+spacemacs/spacemacs-defaults/packages.el", "\n(setq spacemacs-defaults-packages (append "
            "spacemacs-defaults-packages '((ci-self-late :toggle (bound-and-true-p ci-self-reloading)))))\n"
            "(defun spacemacs-defaults/init-ci-self-late ())\n")
@@ -80,7 +85,8 @@ def break_layer(root):
             "called with 2 arguments", "hook is broken", "startup is broken",
             "backend is broken", "with lsp is broken", "an option is broken",
             "file does not compile: layers/+lang/toml/funcs.el", "package does not load: ci-self-gone",
-            "[distribution] package used after a reload, but not installed: ci-self-late", "first start is broken"]
+            "[distribution] package used after a reload, but not installed: ci-self-late", "first start is broken",
+            "compile error: Error (ci): compiling a package is broken"]
 
 
 def break_tests(root):
@@ -131,9 +137,14 @@ def check_install(report):
     """Only a failed download may be tried again: a second start hides errors of the first."""
     done = ci.MARK + json.dumps({"check": "done", "detail": ""})
     error = ci.MARK + json.dumps({"check": "first start error", "detail": "broken"})
+    crash = ci.MARK + json.dumps({"check": "compile error", "detail": "broken"})
+    gone = ci.MARK + json.dumps({"check": "not installed", "detail": "package"})
     for what, results, downloads, starts, failures in (
             ("a crash of the first start", [(-11, "", 1), (0, done, 1)], [0, 0], 1, 1),
             ("an error during the first start", [(0, f"{error}\n{done}", 1)], [0], 1, 1),
+            ("a crash while compiling and a failed download", [(1, crash, 1), (0, done, 1)], [1, 0], 1, 2),
+            ("an error while compiling and a failed download", [(0, f"{crash}\n{gone}\n{done}", 1), (0, done, 1)], [1, 0], 1, 2),
+            ("a timeout and a failed download", [("timeout", "", 1), (0, done, 1)], [1, 0], 1, 1),
             ("a failed download", [(1, "", 1), (0, done, 1)], [1, 0], 2, 0)):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             runtime, probe, started = ci.Runtime.__new__(ci.Runtime), ci.Report("probe"), []

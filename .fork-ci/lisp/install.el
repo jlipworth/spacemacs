@@ -16,6 +16,7 @@
     (when (and (oref pkg :excluded) (eq 'elpa (oref pkg :location)) (not (package-installed-p name))
                (assq name package-archive-contents))
       (configuration-layer//install-from-elpa name))))
+(ci--compile-packages)
 ;; Not while packages are installed: it would disturb the compilation of others.
 (when (and (package-installed-p 'vterm) (executable-find "cmake"))
   (setq vterm-always-compile-module t)
