@@ -51,15 +51,15 @@ order chosen by the server."
                     (cl-substitute group 'company-capf company-backends))))))
 
 (defun spacemacs//lsp-require-client-packages ()
-  "Load `lsp-client-packages' with a single pass over the `load-path'.
+  "Load `lsp-client-packages', most of them without a `load-path' search.
 Override for `lsp--require-packages', which searches the `load-path' for each
-of more than 150 clients when the first server starts, and searches all of it
-for those that are not installed."
+of more than 150 clients when the first server starts."
   (when (and lsp-auto-configure (not lsp--client-packages-required))
     (let ((regexp (concat "\\`\\("
                           (regexp-opt (mapcar #'symbol-name lsp-client-packages))
                           "\\)" (regexp-opt (get-load-suffixes)) "\\'"))
-          (directories (make-hash-table :test #'equal)))
+          (directories (make-hash-table :test #'equal))
+          (known-load-path (copy-sequence load-path)))
       ;; As with `require', the first directory that has the client wins.
       (dolist (directory (reverse load-path))
         (setq directory (expand-file-name (or directory default-directory)))
@@ -68,8 +68,10 @@ for those that are not installed."
                    directory directories)))
       (dolist (package lsp-client-packages)
         (let ((directory (gethash (symbol-name package) directories)))
-          (when directory
-            (require package (expand-file-name (symbol-name package) directory) t)))))
+          ;; A client that was loaded before can change the `load-path'.
+          (if (and directory (equal load-path known-load-path))
+              (require package (expand-file-name (symbol-name package) directory) t)
+            (require package nil t)))))
     (setq lsp--client-packages-required t)))
 
 
