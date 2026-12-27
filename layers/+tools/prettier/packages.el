@@ -29,4 +29,7 @@
     :init
     (dolist (mode spacemacs--prettier-modes)
       (spacemacs/set-leader-keys-for-major-mode mode
-        "==" #'prettier-js))))
+        "==" #'prettier-js))
+    :config
+    (advice-add 'prettier-js--call-prettier :around
+                #'spacemacs//prettier-or-biome)))

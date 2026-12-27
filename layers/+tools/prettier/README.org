@@ -13,6 +13,7 @@ This layer adds support for [[https://github.com/prettier/prettier][prettier]]
 
 ** Features:
 - Format buffer in a consistent style
+- Optionally use [[https://biomejs.dev][Biome]] in projects that have a =biome.json=
 
 * Install
 To use this configuration layer, add it to your =~/.spacemacs=.
@@ -22,6 +23,11 @@ To install =prettier= globally:
 #+BEGIN_SRC sh
   $ npm install -g prettier
 #+END_SRC
+
+To format projects that have a =biome.json= or =biome.jsonc= with the Biome from
+their own =node_modules= instead, set =prettier-use-project-biome= to =t=. If
+Biome is not installed there, the buffer is not formatted. This runs a program
+that comes with the project, so set it only if you trust the projects you edit.
 
 * Key bindings
 
