@@ -181,6 +181,33 @@ The fake rustfmt adds a line with its arguments to the file."
       ;; A `rustic-format-buffer' that is still running.
       (should (= 1 (questions-with rustic-format-process-name))))))
 
+(ert-deftest rust-format-on-save-stops-rustfmt-on-quit ()
+  "Quitting a slow rustfmt must not erase what is typed afterwards."
+  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
+  (rust-test--run-with-rustfmt
+   '(let ((rustic-rustfmt-bin
+           (funcall script "slow-rustfmt"
+                    "for f; do :; done; sleep 0.5; echo '// late' >> \"$f\"")))
+      (insert "fn a() {}\n")
+      (should (eq 'quit (condition-case nil
+                            (progn (cl-letf (((symbol-function 'sit-for)
+                                              (lambda (&rest _)
+                                                (accept-process-output nil 0.05)
+                                                (when (get-process rustic-format-process-name)
+                                                  (signal 'quit nil)))))
+                                     (rustic-before-save-hook))
+                                   'finished)
+                          (quit 'quit))))
+      (should-not (process-live-p (get-process rustic-format-process-name)))
+      (insert "// typed\n")
+      (let ((end (time-add nil 1)))
+        (while (time-less-p nil end) (accept-process-output nil 0.1)))
+      (should (equal (buffer-string) "fn a() {}\n// typed\n"))
+      (should (buffer-modified-p))
+      (should-not (with-temp-buffer
+                    (insert-file-contents file)
+                    (search-forward "late" nil t))))))
+
 (ert-deftest rust-format-on-save-runs-only-rustfmt ()
   "Saving asks cargo for no metadata, and rustfmt gets the user's arguments."
   (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))

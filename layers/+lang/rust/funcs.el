@@ -98,6 +98,21 @@ otherwise the result would replace what is typed meanwhile."
     (cl-letf (((symbol-function 'rustic-compilation-process-live) #'ignore))
       (funcall function))))
 
+(defun spacemacs//rust-format-stop-on-quit (function)
+  "Call FUNCTION, and stop the rustfmt process it started if the user quits.
+Advice for `rustic-before-save-hook'.  Otherwise the result would replace what
+is typed after quitting."
+  (let ((old (get-process rustic-format-process-name))
+        done)
+    (unwind-protect
+        (prog1 (funcall function)
+          (setq done t))
+      (unless done
+        (when-let* ((new (get-process rustic-format-process-name)))
+          (unless (eq new old)
+            (set-process-sentinel new #'ignore)
+            (delete-process new)))))))
+
 
 ;; Misc
 

@@ -111,7 +111,8 @@
       ;; Runs cargo in every new buffer of a crate, for checkers that
       ;; don't support `rustic-mode'.
       (remove-hook 'flycheck-mode-hook #'rustic-flycheck-setup))
-    (advice-add 'rustic-before-save-hook :around #'spacemacs//rust-format-beside-cargo)))
+    (advice-add 'rustic-before-save-hook :around #'spacemacs//rust-format-beside-cargo)
+    (advice-add 'rustic-before-save-hook :around #'spacemacs//rust-format-stop-on-quit)))
 
 (defun rust/post-init-smartparens ()
   (with-eval-after-load 'smartparens
