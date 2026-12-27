@@ -40,6 +40,7 @@
                   (setq test-keys (append keys test-keys)))
                 (defun test-executable (name)
                   (let ((file (expand-file-name name ,state)))
+                    (make-directory (file-name-directory file) t)
                     (write-region "#!/bin/sh\n" nil file nil 'silent)
                     (set-file-modes file #o755)))
                 (dolist (layer '("+lang/javascript/" "+lang/typescript/"
@@ -59,20 +60,27 @@
 
 (defun javascript-test--selected-servers (executables &optional setup)
   "Check which LSP server each layer selects with EXECUTABLES installed.
-Evaluate SETUP first.  In the subprocess, `servers' has the result."
+The names of EXECUTABLES are relative to the state directory; those in \"bin\"
+are installed globally, and the edited file is in \"project\".  Evaluate SETUP
+first.  In the subprocess, `servers' has the result."
   `(progn
      (require 'lsp-mode)
      (require 'lsp-javascript)
-     (setq exec-path (list user-emacs-directory)
+     (setq exec-path (list (expand-file-name "bin/" user-emacs-directory))
            lsp-server-install-dir (expand-file-name "lsp/" user-emacs-directory))
      (mapc #'test-executable ',executables)
+     (defvar project (expand-file-name "project/" user-emacs-directory))
+     (make-directory project t)
+     (defvar test-buffer-setup #'ignore)
      ,setup
      (defalias 'lsp-deferred #'ignore)
      (defvar servers
        (mapcar
         (lambda (setup)
           (with-temp-buffer
-            (setq buffer-file-name (expand-file-name "a.ts" user-emacs-directory))
+            (setq default-directory project
+                  buffer-file-name (expand-file-name "a.ts" project))
+            (funcall test-buffer-setup)
             (funcall setup)
             ;; The order in which `lsp' selects a client.
             (let ((client (car (sort (lsp--filter-clients
@@ -82,7 +90,9 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
                                      (lambda (a b) (> (lsp--client-priority a)
                                                       (lsp--client-priority b)))))))
               (list (and client (lsp--client-server-id client))
-                    (and (boundp 'lsp-clients-tsgo-path) lsp-clients-tsgo-path)))))
+                    (and (boundp 'lsp-clients-tsgo-path)
+                         (file-relative-name lsp-clients-tsgo-path
+                                             user-emacs-directory))))))
         '(spacemacs//javascript-setup-lsp
           spacemacs//typescript-setup-lsp
           spacemacs//react-setup-lsp)))))
@@ -90,8 +100,8 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
 (ert-deftest javascript-typescript-7-server-replaces-ts-ls ()
   (javascript-test--run-isolated
    `(progn
-      ,(javascript-test--selected-servers '("tsc" "typescript-language-server"))
-      (should (equal servers '((tsgo "tsc") (tsgo "tsc") (tsgo "tsc"))))
+      ,(javascript-test--selected-servers '("bin/tsc" "bin/typescript-language-server"))
+      (should (equal servers '((tsgo "bin/tsc") (tsgo "bin/tsc") (tsgo "bin/tsc"))))
       ;; Other buffers are not affected.
       (should-not (memq 'ts-ls (default-value 'lsp-disabled-clients))))))
 
@@ -99,14 +109,14 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
   (javascript-test--run-isolated
    `(progn
       ,(javascript-test--selected-servers
-        '("tsc" "tsgo" "typescript-language-server"))
-      (should (equal (car servers) '(tsgo "tsgo"))))))
+        '("bin/tsc" "bin/tsgo" "bin/typescript-language-server"))
+      (should (equal (car servers) '(tsgo "bin/tsgo"))))))
 
 (ert-deftest javascript-older-typescript-keeps-ts-ls ()
   (javascript-test--run-isolated
    `(progn
       ,(javascript-test--selected-servers
-        '("tsc" "tsserver" "typescript-language-server"))
+        '("bin/tsc" "bin/tsserver" "bin/typescript-language-server"))
       (should (equal (mapcar #'car servers) '(ts-ls ts-ls ts-ls))))))
 
 (ert-deftest javascript-configured-lsp-servers-are-kept ()
@@ -114,16 +124,45 @@ Evaluate SETUP first.  In the subprocess, `servers' has the result."
   (javascript-test--run-isolated
    `(progn
       ,(javascript-test--selected-servers
-        '("tsc" "typescript-language-server")
+        '("bin/tsc" "bin/typescript-language-server")
         '(setq lsp-clients-typescript-prefer-use-project-ts-server t))
       (should (equal (caar servers) 'ts-ls))))
   ;; Deno, with ts-ls disabled by the user.
   (javascript-test--run-isolated
    `(progn
       ,(javascript-test--selected-servers
-        '("tsc" "typescript-language-server" "deno")
+        '("bin/tsc" "bin/typescript-language-server" "bin/deno")
         '(setq lsp-disabled-clients '(ts-ls)))
       (should (equal (caar servers) 'deno-ls)))))
+
+(ert-deftest javascript-programs-of-the-project-are-not-run ()
+  ;; What `add-node-modules-path' does, and a project directory on the PATH.
+  (dolist (setup '((setq test-buffer-setup
+                         (lambda ()
+                           (setq-local exec-path
+                                       (cons (expand-file-name
+                                              "node_modules/.bin/" project)
+                                             exec-path))))
+                   (setq exec-path
+                         (append (list (expand-file-name "node_modules/.bin/" project)
+                                       (expand-file-name "tools/" project)
+                                       "tools/")
+                                 exec-path))))
+    (let ((local '("project/node_modules/.bin/tsc" "project/node_modules/.bin/tsgo"
+                   "project/tools/tsc" "project/tools/tsgo")))
+      ;; The global compiler is used instead.
+      (javascript-test--run-isolated
+       `(progn
+          ,(javascript-test--selected-servers
+            (append '("bin/tsc" "bin/typescript-language-server") local) setup)
+          (should (equal servers '((tsgo "bin/tsc") (tsgo "bin/tsc")
+                                   (tsgo "bin/tsc"))))))
+      ;; Without one, the default server is kept.
+      (javascript-test--run-isolated
+       `(progn
+          ,(javascript-test--selected-servers
+            (cons "bin/typescript-language-server" local) setup)
+          (should (equal (mapcar #'car servers) '(ts-ls ts-ls ts-ls))))))))
 
 (ert-deftest javascript-dap-adapters-wait-for-dap-mode ()
   (javascript-test--run-isolated

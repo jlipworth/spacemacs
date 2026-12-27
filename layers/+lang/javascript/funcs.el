@@ -50,19 +50,35 @@
 
 ;; lsp
 
+(defun spacemacs//javascript-global-executable (program)
+  "Return the file name of PROGRAM, or nil if it is not installed globally.
+Ignore the programs of the project, also when `node-add-modules-path' is
+non-nil: opening a file must not run them."
+  (let ((root (lsp--suggest-project-root)))
+    (locate-file program
+                 (cl-remove-if
+                  (lambda (dir)
+                    (or (not (file-name-absolute-p dir))
+                        (string-match-p "/node_modules/"
+                                        (file-name-as-directory (file-truename dir)))
+                        (and root (file-in-directory-p dir root))))
+                  (delq nil (copy-sequence (default-value 'exec-path))))
+                 exec-suffixes 1)))
+
 (defun spacemacs//javascript-select-lsp-server ()
   "Use the language server of TypeScript 7 in this buffer if needed.
 TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
 `lsp-mode' selects `ts-ls' anyway and then fails."
   (require 'lsp-javascript)
   (unless (or (not (boundp 'lsp-clients-tsgo-path))
-              (not (executable-find "tsc"))
               lsp-clients-typescript-prefer-use-project-ts-server
               (lsp--client-disabled-p major-mode 'ts-ls)
               (ignore-errors (lsp-package-path 'typescript)))
-    (setq-local lsp-disabled-clients (cons 'ts-ls lsp-disabled-clients))
-    (unless (executable-find lsp-clients-tsgo-path)
-      (setq-local lsp-clients-tsgo-path "tsc"))))
+    (when-let* ((server (or (spacemacs//javascript-global-executable
+                             lsp-clients-tsgo-path)
+                            (spacemacs//javascript-global-executable "tsc"))))
+      (setq-local lsp-disabled-clients (cons 'ts-ls lsp-disabled-clients)
+                  lsp-clients-tsgo-path server))))
 
 (defun spacemacs//javascript-setup-lsp ()
   "Setup lsp backend."
