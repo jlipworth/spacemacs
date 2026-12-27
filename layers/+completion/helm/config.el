@@ -43,6 +43,13 @@
 
 ;; internals
 
+(defvar spacemacs--helm-idle-libraries
+  '(tramp-compat tramp dired image-dired
+    helm-core helm-types helm-x-icons helm-global-bindings helm)
+  "Libraries to load one at a time when Emacs is idle after startup.
+Helm would load all of them at once.  A library missing from this list only
+makes a pause longer.")
+
 ;; for Helm Window position
 (defvar spacemacs-helm-display-help-buffer-regexp '("*.*Helm.*Help.**"))
 (defvar spacemacs-helm-display-buffer-regexp

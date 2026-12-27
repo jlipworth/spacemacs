@@ -112,4 +112,33 @@
         (funcall (intern (format "spacemacs/helm-action-%d" (1+ n))))))
     (should (equal (nreverse selected) (number-sequence 0 9)))))
 
+(ert-deftest spacemacs-helm-idle-load-in-pieces ()
+  "Load one library per idle timer, go on after errors, stop once Helm is in."
+  (dolist (case '((nil a b c helm)      ; nothing else happens
+                  (b a b)))             ; the user starts Helm during b
+    (let ((debug-on-error nil)
+          timers loaded)
+      ;; `features' is not special, so `let' would bind it lexically.
+      (cl-letf (((symbol-value 'features) (remq 'helm features))
+                ((symbol-function 'run-with-idle-timer)
+                 (lambda (_secs _repeat function &rest args)
+                   (push (cons function args) timers)))
+                ((symbol-function 'require)
+                 (lambda (library &rest _)
+                   (push library loaded)
+                   (when (memq library (list 'helm (car case)))
+                     (push 'helm features))
+                   (when (eq library 'a) (error "Broken library")))))
+        (spacemacs//helm-load-when-idle '(a b c helm))
+        (should (equal loaded '(a)))
+        (while timers
+          (should-not (cdr timers))
+          (apply (pop timers))))
+      (should (equal (nreverse loaded) (cdr case))))))
+
+(ert-deftest spacemacs-helm-idle-libraries-exist ()
+  (should (eq (car (last spacemacs--helm-idle-libraries)) 'helm))
+  (dolist (library spacemacs--helm-idle-libraries)
+    (should (locate-library (symbol-name library)))))
+
 ;;; helm-funcs-utest.el ends here
