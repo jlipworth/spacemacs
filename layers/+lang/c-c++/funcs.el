@@ -174,6 +174,14 @@
 The adapters load `dap-mode', so leave them until the first debug command."
   (eval-after-load 'dap-mode `(mapc #'require ',c-c++-dap-adapters)))
 
+(defun spacemacs/c-c++-read-debugged-program ()
+  "Read the file name of the program to debug, starting at the project root."
+  (interactive)
+  (expand-file-name
+   (read-file-name "Program to debug: "
+                   (or (projectile-project-root) default-directory)
+                   nil t)))
+
 
 ;; eglot
 
