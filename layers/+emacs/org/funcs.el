@@ -430,12 +430,15 @@ keyword of the same kind instead."
       (org-todo (if (member "DONE" org-done-keywords)
                     "DONE"
                   (car org-done-keywords)))
-    (org-todo (if (member "TODO" org-not-done-keywords)
-                  "TODO"
-                (car org-not-done-keywords)))
-    ;; When a repeating subentry goes back to its TODO state, logging is off
-    ;; and `org-todo' keeps the CLOSED timestamp it added a moment before.
-    (org-add-planning-info nil nil 'closed)))
+    (let ((was-done (org-entry-is-done-p)))
+      (org-todo (if (member "TODO" org-not-done-keywords)
+                    "TODO"
+                  (car org-not-done-keywords)))
+      ;; When a repeating subentry goes back to its TODO state, logging is off
+      ;; and `org-todo' keeps the CLOSED timestamp it added a moment before.
+      ;; Check the state, because a blocked change fails silently.
+      (when (and was-done (org-entry-is-todo-p))
+        (org-add-planning-info nil nil 'closed)))))
 
 (defun spacemacs/org-summary-todo-semiauto (_n-done n-not-done)
   "Prompt to change entry state when the state of the subentries imply it."

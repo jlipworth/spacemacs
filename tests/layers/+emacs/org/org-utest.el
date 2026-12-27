@@ -488,6 +488,37 @@
                        (after "#+TODO: NEXT WAIT | FIN\n* FIN P [/]\n** FIN a\n"
                               "FIN a" "WAIT")))))))
 
+(ert-deftest org-summary-todo-naive-auto-keeps-valid-closed ()
+  (org-test--run-isolated
+   `(progn
+      (load ,(expand-file-name "config.el" org-test--org-layer-dir) nil t)
+      (load ,(expand-file-name "funcs.el" org-test--org-layer-dir) nil t)
+      (require 'org)
+      (setq org-log-done 'time)
+      (add-hook 'org-after-todo-statistics-hook
+                #'spacemacs/org-summary-todo-naive-auto)
+      (cl-flet ((after (parent blocker)
+                  (with-temp-buffer
+                    (insert "* " parent " P [/]\n"
+                            "CLOSED: [2020-01-01 Wed 10:00]\n** DONE a\n")
+                    (org-mode)
+                    (goto-char (point-max))
+                    (forward-line -1)
+                    (let ((org-blocker-hook (list blocker)))
+                      (org-todo "TODO"))
+                    (goto-char (point-min))
+                    (list (substring-no-properties (org-get-todo-state))
+                          (org-entry-get nil "CLOSED")))))
+        ;; Reopening the parent is blocked.
+        (should (equal '("DONE" "[2020-01-01 Wed 10:00]")
+                       (after "DONE"
+                              (lambda (change)
+                                (/= 1 (plist-get change :position))))))
+        ;; The parent was not reopened, it was open before.
+        (should (equal '("TODO" "[2020-01-01 Wed 10:00]")
+                       (after "TODO" #'always)))
+        (should (equal '("TODO" nil) (after "DONE" #'always)))))))
+
 (ert-deftest spacemacs-org-src-blocks-run-only-fontification-hooks ()
   (org-test--run-isolated
    `(progn
