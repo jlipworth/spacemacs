@@ -39,7 +39,7 @@ view; to pop-up a full width buffer, use
 `spacemacs/projectile-shell-pop'."
   (interactive)
   (pcase shell-default-shell
-    ((or 'multi-term 'multi-vterm)
+    ((or 'ansi-term 'multi-term 'multi-vterm)
      (projectile-with-default-dir (projectile-acquire-root)
        (call-interactively shell-default-shell)))
     ('eat (call-interactively #'eat-project))
@@ -300,9 +300,10 @@ is achieved by adding the relevant text properties."
 (defun spacemacs//vterm-make-history-candidates ()
   (with-temp-buffer
     (insert-file-contents spacemacs-vterm-history-file-location)
-    (reverse
-     (delete-dups
-      (split-string (buffer-string) "\n")))))
+    ;; The latest command first, also if it was used before.
+    (delete-dups
+     (nreverse
+      (split-string (buffer-string) "\n" t)))))
 
 (defun spacemacs/multi-vterm-switch-buffer ()
   "Switch between the multi-vterm buffers."
