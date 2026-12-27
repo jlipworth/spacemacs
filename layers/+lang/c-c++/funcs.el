@@ -170,8 +170,9 @@
   (lsp-deferred))
 
 (defun spacemacs//c-c++-setup-lsp-dap ()
-  "Setup DAP integration."
-  (mapc #'require c-c++-dap-adapters))
+  "Setup DAP integration.
+The adapters load `dap-mode', so leave them until the first debug command."
+  (eval-after-load 'dap-mode `(mapc #'require ',c-c++-dap-adapters)))
 
 
 ;; eglot
