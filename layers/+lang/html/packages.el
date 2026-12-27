@@ -84,7 +84,7 @@
 
     (when css-enable-lsp
       (add-hook 'css-mode-hook
-                #'spacemacs//setup-lsp-for-web-mode-buffers t))
+                #'spacemacs//setup-lsp-for-css-buffer t))
 
     (dolist (mode '(css-mode less-css-mode scss-mode))
       (spacemacs/declare-prefix-for-mode mode "m=" "format")

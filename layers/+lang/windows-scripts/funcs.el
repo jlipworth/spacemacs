@@ -24,9 +24,21 @@
 (defun windows-scripts/bat-outline ()
   "Navigate within Batch script using outline-mode."
   (interactive)
-  (setq-local outline-regexp ":[^:]")
   (outline-mode)
-  (hide-body)
-  (local-set-key [mouse-1] (lambda () (interactive) (bat-mode) (beginning-of-line)))
-  (local-set-key [return] 'bat-mode)
-  (define-key evil-normal-state-local-map (kbd "SPC m z") 'bat-mode))
+  (setq-local outline-regexp ":[^:]")
+  (outline-hide-body)
+  ;; Keep the keys out of the map which all outline buffers share.
+  (use-local-map (make-composed-keymap nil outline-mode-map))
+  (local-set-key [mouse-1] (lambda ()
+                             (interactive)
+                             (bat-mode)
+                             (beginning-of-line)))
+  (local-set-key [return] #'bat-mode)
+  ;; This map survives a change of the major mode.
+  (let ((previous (lookup-key evil-normal-state-local-map (kbd "SPC m z"))))
+    (add-hook 'change-major-mode-hook
+              `(lambda ()
+                 (define-key evil-normal-state-local-map (kbd "SPC m z")
+                             ',(unless (numberp previous) previous)))
+              nil t))
+  (define-key evil-normal-state-local-map (kbd "SPC m z") #'bat-mode))

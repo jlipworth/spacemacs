@@ -220,6 +220,7 @@
                           ("gW" "textDocument/references" (:role 16))
                           ("gc" "$ccls/call")
                           ("gC" "$ccls/call" (:callee t))
+                          ("gv" "$ccls/vars")
                           ("ghb" "$ccls/inheritance")
                           ("ghd" "$ccls/inheritance" (:derived t))
                           ("gmt" "$ccls/member" (:kind 2))

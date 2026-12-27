@@ -160,6 +160,9 @@ Return the program, the name and the contents of the file it was given."
     (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) "/bin/tsfmt"))
               ((symbol-function 'call-process)
                (lambda (program _in buffer _display &rest args)
+                 (should (equal (butlast args)
+                                (list "--baseDir"
+                                      (expand-file-name default-directory) "--")))
                  (let ((file (car (last args))))
                    (setq seen (list program file
                                     (with-temp-buffer

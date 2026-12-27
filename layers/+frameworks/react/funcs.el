@@ -63,16 +63,28 @@
 ;; Others
 (defun spacemacs//javascript-jsx-file-p ()
   "Enable rjsx mode by using magic-mode-alist."
-  (when buffer-file-name
-    (and (member (file-name-extension buffer-file-name) '("js" "jsx"))
-         (re-search-forward "\\(^\\s-*import React\\|\\( from \\|require(\\)[\"']react\\)"
-                            magic-mode-regexp-match-limit t)
-         (save-excursion
-           (goto-char (match-beginning 1))
-           (let ((sexp (syntax-ppss)))
-             ;; not inside string or comment
-             (not (or (ppss-string-terminator sexp)
-                      (ppss-comment-depth sexp))))))))
+  (when (and buffer-file-name
+             (member (file-name-extension buffer-file-name) '("js" "jsx")))
+    (require 'js)
+    ;; The buffer has no major mode yet, so parse a copy of its beginning.
+    (let ((text (buffer-substring-no-properties
+                 (point) (min (point-max) magic-mode-regexp-match-limit)))
+          found)
+      (with-temp-buffer
+        (set-syntax-table js-mode-syntax-table)
+        ;; The quote in /'/ or <p>Don't</p> starts no string.
+        (setq-local js-jsx-syntax t
+                    syntax-propertize-function #'js-syntax-propertize
+                    parse-sexp-lookup-properties t)
+        (insert text)
+        (goto-char (point-min))
+        (while (and (not found)
+                    (re-search-forward "\\(^\\s-*import React\\|\\( from \\|require(\\)[\"']react\\)"
+                                       nil t))
+          ;; not inside string or comment
+          (setq found (not (nth 8 (save-excursion
+                                    (syntax-ppss (match-beginning 1))))))))
+      found)))
 
 (defun spacemacs//react-setup-yasnippet ()
   (yas-activate-extra-mode 'js-mode))

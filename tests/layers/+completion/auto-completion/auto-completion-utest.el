@@ -171,6 +171,9 @@ SMARTPARENS non-nil means to enable it first."
     ('prefix (company-grab-symbol))
     ('candidates (all-completions arg '("alphabet" "alphanumeric")))))
 
+(defvar auto-completion-test--backends '(auto-completion-test--words)
+  "The backends of the buffer in which the popup opens.")
+
 (defun auto-completion-test--type (delay &rest keys)
   "Type KEYS in a buffer with a completion popup for \"al\".
 DELAY is the time allowed between the keys of the sequence.  `wait' in KEYS
@@ -182,9 +185,11 @@ lets 0.3 seconds pass, and `block' too, but without running timers."
       (evil-local-mode 1)
       (evil-insert-state)
       (company-mode 1)
-      (setq-local company-backends '(auto-completion-test--words))
+      (setq-local company-backends auto-completion-test--backends)
       (insert "al")
-      (evil-local-set-key 'insert [begin-popup] #'company-manual-begin)
+      (evil-local-set-key 'insert [begin-popup]
+                          (lambda () (interactive)
+                            (company-begin-backend 'auto-completion-test--words)))
       (evil-local-set-key 'insert [wait]
                           (lambda () (interactive) (sleep-for 0.3)))
       (evil-local-set-key 'insert [block]
@@ -216,7 +221,21 @@ lets 0.3 seconds pass, and `block' too, but without running timers."
         (ert-info ((format "%S" case))
           (should (equal (apply #'auto-completion-test--type delay keys) text))
           ;; The second key has its own meaning again.
-          (should (eq (lookup-key evil-insert-state-map "k") previous)))))))
+          (should (eq (lookup-key evil-insert-state-map "k") previous)))))
+    ;; A popup opened by hand may have a prefix which is too short to open it.
+    (let ((company-minimum-prefix-length 3))
+      (should (equal (auto-completion-test--type 60 ?j ?k) "alphabet"))
+      ;; Only the backend of the popup completes, whatever the others offer.
+      (let (finished)
+        (cl-letf (((symbol-function 'auto-completion-test--other)
+                   (lambda (command &rest _)
+                     (pcase command
+                       ('prefix (company-grab-symbol))
+                       ('candidates '("alphabet"))
+                       ('post-completion (setq finished t))))))
+          (let ((auto-completion-test--backends '(auto-completion-test--other)))
+            (should (equal (auto-completion-test--type 60 ?j ?k) "alphabet")))
+          (should-not finished))))))
 
 (define-derived-mode auto-completion-test-mode prog-mode "Test")
 
@@ -257,23 +276,25 @@ lets 0.3 seconds pass, and `block' too, but without running timers."
          (saved yas-snippet-dirs))
     (unwind-protect
         (progn
-          (dolist (spec `((,dir "kbd" "from-one") (,other "nth" "from-two")))
-            (pcase-let ((`(,top ,key ,text) spec))
+          ;; The last one replaces a snippet of the layer.
+          (dolist (spec `((,dir "kbd" "from-one") (,other "nth" "from-two")
+                          (,dir "newp" "from-one" "new-package")))
+            (pcase-let ((`(,top ,key ,text ,name) spec))
               (let ((modes (expand-file-name "emacs-lisp-mode" top)))
                 (make-directory modes t)
                 ;; The name of the bundled snippet with this key.
                 (write-region (format "# name: %s\n# key: %s\n# --\n%s"
-                                      key key text)
+                                      (or name key) key text)
                               nil (expand-file-name key modes)))))
           (pcase-dolist (`(,value . ,expected)
-                         `((,dir . ("from-one" nil))
-                           ((,dir ,other) . ("from-one" "from-two"))))
+                         `((,dir . ("from-one" nil "from-one"))
+                           ((,dir ,other) . ("from-one" "from-two" "from-one"))))
             (let ((auto-completion-private-snippets-directory value))
               (setq yas-snippet-dirs nil)
               (auto-completion/init-yasnippet)
               (yasnippet-snippets-initialize)
               (yas-reload-all t)
-              (cl-loop for key in '("kbd" "nth")
+              (cl-loop for key in '("kbd" "nth" "newp")
                        for text in expected
                        do (with-temp-buffer
                             (emacs-lisp-mode)

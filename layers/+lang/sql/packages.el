@@ -107,7 +107,7 @@
 
 (defun sql/init-sqlfmt ()
   (use-package sqlfmt
-    :commands sqlfmt-buffer
+    :commands (sqlfmt-buffer sqlfmt-region)
     :init
     (spacemacs/declare-prefix-for-mode 'sql-mode "m=" "formatting")
     (spacemacs/set-leader-keys-for-major-mode 'sql-mode

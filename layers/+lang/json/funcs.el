@@ -35,15 +35,53 @@
   (when (eq json-backend 'lsp)
     (lsp-deferred)))
 
+(defun spacemacs//json-call-without-comments (function &rest args)
+  "Call FUNCTION with ARGS, in JSONC in a copy with spaces for the comments."
+  (if (not (derived-mode-p 'jsonc-mode))
+      (apply function args)
+    (let ((text (save-restriction (widen) (buffer-string)))
+          (position (point))
+          (table (syntax-table)))
+      (with-temp-buffer
+        (set-syntax-table (copy-syntax-table table))
+        ;; json-mode lets comments nest, so src/*.js would start another one.
+        (modify-syntax-entry ?* ". 23b")
+        (insert text)
+        (goto-char (point-min))
+        (while (re-search-forward "[\"/]" nil t)
+          (let ((start (goto-char (match-beginning 0))))
+            (cond
+             ((eq (char-after) ?\")
+              (goto-char (or (ignore-errors (scan-sexps start 1)) (point-max))))
+             ((forward-comment 1)
+              (insert (replace-regexp-in-string
+                       "[^\n]" " " (delete-and-extract-region start (point)))))
+             (t (goto-char (1+ start))))))
+        (goto-char position)
+        (apply function args)))))
+
+(defun spacemacs/jsonc-print-path ()
+  "Print the path to the value under point, see `jsons-print-path'."
+  (interactive)
+  (spacemacs//json-call-without-comments
+   (lambda (printer)
+     (unwind-protect (funcall printer)
+       ;; A temporary buffer does not run the hook which does this.
+       (jsons-remove-buffer)))
+   jsons-path-printer))
+
 (defun spacemacs/json-navigator-dwim (arg)
   "Display the JSON hierarchy of the whole buffer or the active region.
 If ARG is a universal prefix argument then display the hierarchy after point."
   (interactive "P")
   (if arg
-      (json-navigator-navigate-after-point)
+      (spacemacs//json-call-without-comments #'json-navigator-navigate-after-point)
     (if (not (use-region-p))
-        (save-excursion (json-navigator-navigate-region (point-min) (point-max)))
-      (json-navigator-navigate-region (region-beginning) (region-end)))))
+        (save-excursion
+          (spacemacs//json-call-without-comments
+           #'json-navigator-navigate-region (point-min) (point-max)))
+      (spacemacs//json-call-without-comments
+       #'json-navigator-navigate-region (region-beginning) (region-end)))))
 
 (defun spacemacs/json-reformat-dwim (arg)
   "Reformat the whole buffer of the active region.
