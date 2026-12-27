@@ -94,26 +94,41 @@ def run(args, report, Runtime, layers):
                 elif missing or (suite[5] and not args.tools):
                     report.note(f"{suite[0]} not run: needs --tools and {' and '.join(suite[5])}")
                 else:
-                    futures[pool.submit(run_suite, rt, suite, elpa, packages)] = suite
+                    for part in (each(suite) if args.each else [suite]):
+                        futures[pool.submit(run_suite, rt, part, elpa, packages)] = part
             for future in cf.as_completed(futures):
                 judge(report, futures[future], *future.result())
-    return report.finish(".fork-ci/run tests" + "".join(f" '{n}'" for n in args.names))
+    return report.finish(".fork-ci/run tests" + " --each" * args.each + "".join(f" '{n}'" for n in args.names))
 
 
 def run_suite(rt, suite, elpa, packages):
-    label, folder, files, kind, command, _ = suite
+    label, folder, files, kind, command, _, *test = suite
     home = rt.new_home()
     if kind in ("make", "harness"):
         command = [c.format(elpa=elpa) for c in command]
         extra = {"SPACEMACSDIR": folder} if kind == "make" else {}
+        extra |= only(test)
         return rt.run(command, timeout=600, home=home, cwd=folder, **extra)
     if kind == "config":
         return rt.run(["emacs", "--batch", "-l", "ert", "-l", ci.LISP / "start.el", "-l", files[0],
                        "-f", "ert-run-tests-batch-and-exit"],
-                      timeout=300, home=home, SPACEMACSDIR=rt.dotdir, CI_LAYERS=layer_of(folder))
+                      timeout=300, home=home, SPACEMACSDIR=rt.dotdir, CI_LAYERS=layer_of(folder), **only(test))
     return rt.run(["emacs", "--batch", "-L", rt.emacsd / "core", "-L", rt.emacsd / "core/libs", *packages,
                    "-l", "ert", "-l", files[0], "-f", "ert-run-tests-batch-and-exit"],
-                  timeout=300, home=home)
+                  timeout=300, home=home, **only(test))
+
+
+def each(suite):
+    """Split SUITE into one suite for each test, for --each."""
+    if suite[0] == "layers/+lang/latex unit":  # its runner starts Emacs itself
+        return [suite]
+    names = [DEFTEST.findall(f.read_text()) for f in suite[2]]
+    # In a file without names, a macro defines the tests.
+    return [(*suite, name) for found in names for name in found] + ([] if all(names) else [suite])
+
+
+def only(test):
+    return {"CI_TEST": test[0]} if test else {}
 
 
 def layer_of(folder):
@@ -121,8 +136,8 @@ def layer_of(folder):
 
 
 def judge(report, suite, code, out, secs):
-    label, _, files, kind, *_ = suite
-    expected = {n for f in files for n in DEFTEST.findall(f.read_text())}
+    label, _, files, kind, _, _, *test = suite
+    expected = set(test) or {n for f in files for n in DEFTEST.findall(f.read_text())}
     # isolate.el makes ERT report these.
     results = {r["detail"]: r["check"] for r in ci.parse(out)}
     failed = sorted(n for n, s in results.items() if s == "failed")
@@ -142,9 +157,10 @@ def judge(report, suite, code, out, secs):
         elif not results:
             report.fail(label, "no test ran")
         elif not passed:
-            report.note(f"{label}: all tests were skipped")
+            if not test:
+                report.note(f"{label}: all tests were skipped")
         else:
-            report.ok(f"{label}: {passed} tests", secs)
+            report.ok(f"{label}: {test[0] if test else f'{passed} tests'}", secs)
 
 
 def reason(out, name):

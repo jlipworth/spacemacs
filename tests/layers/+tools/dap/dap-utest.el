@@ -72,6 +72,15 @@
         (should (eq (cdr (assoc "det" pairs)) #'dap-eval-thing-at-point))
         (should (eq (cdr (assoc "dea" pairs)) #'dap-ui-expressions-add))
         (should (eq (cdr (assoc "dSf" pairs)) #'dap-switch-stack-frame))
+        (should (equal (mapcar (lambda (key) (cdr (assoc key pairs)))
+                               '("ddd" "dc" "ds" "di" "do" "dbb"))
+                       '(dap-debug dap-continue dap-next dap-step-in
+                         dap-step-out dap-breakpoint-toggle)))
+        ;; Everything but the transient state works before DAP is loaded.
+        (load "dap-mode-autoloads" nil t)
+        (dolist (pair pairs)
+          (should (or (commandp (cdr pair))
+                      (eq (cdr pair) 'spacemacs/toggle-dap-mouse))))
         (should-not (assoc "dIi" pairs))
         (should-not (assoc "dv" pairs)))
       ;; Loading `lsp-mode' registers major-mode DAP keys WITHOUT loading `dap-mode'/`dap-ui'.
@@ -205,10 +214,12 @@
       (defalias 'evil-evilified-state (lambda () (push (buffer-name) evilified)))
       ,dap-test--load-layer
       (require 'dap-mode)
-      (dolist (mode '(dap-ui-sessions-mode dap-ui-breakpoints-mode))
+      (dolist (mode '(dap-ui-sessions-mode dap-ui-breakpoints-mode
+                      dap-ui-breakpoints-ui-list-mode))
         (with-current-buffer (get-buffer-create (symbol-name mode))
-          (funcall mode 1)))
-      (should (equal evilified '("dap-ui-breakpoints-mode"
+          (funcall mode)))
+      (should (equal evilified '("dap-ui-breakpoints-ui-list-mode"
+                                 "dap-ui-breakpoints-mode"
                                  "dap-ui-sessions-mode"))))))
 
 (ert-deftest dap-mouse-support-survives-overlapping-sessions ()
@@ -240,3 +251,98 @@
           (dap-tooltip-mode 1)
           (end two)
           (should-not dap-tooltip-mode))))))
+
+(ert-deftest dap-saved-breakpoints-ignore-other-buffers ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      ;; No file of saved breakpoints yet.
+      (test-open "a.txt")
+      (test-save-breakpoint "b.txt.orig" 5)
+      (test-open "b.txt")
+      (with-temp-buffer
+        (run-hooks 'lsp-after-open-hook))
+      (should-not (featurep 'dap-mode)))))
+
+(ert-deftest dap-fringe-click-sets-a-breakpoint-before-dap-loads ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (should-not (featurep 'dap-mode))
+      (dolist (area '(left-fringe left-margin))
+        (should (eq (lookup-key lsp-mode-map (vector area 'mouse-1))
+                    'dap-mode-mouse-set-clear-breakpoint))))))
+
+(ert-deftest dap-mouse-support-and-controls-can-be-turned-off ()
+  (dap-test--run-isolated
+   `(progn
+      (defvar dap-enable-mouse-support nil)
+      (defvar dap-enable-ui-controls nil)
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (call-interactively #'dap-breakpoint-toggle)
+      (let ((session (make-dap--debug-session :state 'running)))
+        (dap--set-cur-session session)
+        (run-hook-with-args 'dap-session-created-hook session))
+      (should-not (memq 'spacemacs//dap-update-mouse-support
+                        dap-session-created-hook))
+      (should-not dap-ui-controls-mode))))
+
+(ert-deftest dap-ui-controls-are-on-by-default ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (should-not (bound-and-true-p dap-ui-controls-mode))
+      (test-open "a.txt")
+      (call-interactively #'dap-breakpoint-toggle)
+      (should dap-ui-controls-mode))))
+
+(ert-deftest dap-python-debugs-with-debugpy ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (require 'dap-python)
+      (let* ((conf (dap-python--populate-start-file-args
+                    (list :type "python" :request "launch"
+                          :program "/src/app.py")))
+             (command (format "%S" conf)))
+        (should (string-match-p "debugpy" command))
+        (should-not (string-match-p "ptvsd" command))))))
+
+(ert-deftest dap-keys-replace-the-debug-keys-of-a-language-layer ()
+  "\"db\" and \"dd\" are prefixes here, but may be commands before."
+  (dap-test--run-isolated
+   `(progn
+      (defvar test-maps nil)
+      ,dap-test--load-layer
+      (setq spacemacs--dap-supported-modes '(python-mode))
+      (defalias 'spacemacs/set-leader-keys-for-major-mode
+        (lambda (mode key command &rest bindings)
+          (unless (assq mode test-maps)
+            (push (cons mode (make-sparse-keymap)) test-maps))
+          (while key
+            (define-key (alist-get mode test-maps) (kbd key) command)
+            (setq key (pop bindings)
+                  command (pop bindings)))))
+      (spacemacs/set-leader-keys-for-major-mode
+       'python-mode "db" #'ignore "dd" #'ignore)
+      (dap/init-dap-mode)
+      (let ((map (alist-get 'python-mode test-maps)))
+        (should (eq (lookup-key map "dbb") 'dap-breakpoint-toggle))
+        (should (eq (lookup-key map "ddd") 'dap-debug))))))
+
+(ert-deftest dap-toggles-turn-the-modes-on-and-off ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (call-interactively #'dap-breakpoint-toggle)
+      (spacemacs/toggle-dap-ui-controls-off)
+      (should-not dap-ui-controls-mode)
+      (spacemacs/toggle-dap-ui-controls-on)
+      (should dap-ui-controls-mode)
+      (spacemacs/toggle-dap-mouse-on)
+      (should dap-tooltip-mode)
+      (spacemacs/toggle-dap-mouse-off)
+      (should-not dap-tooltip-mode))))

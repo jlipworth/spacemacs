@@ -30,11 +30,19 @@
                 (defvar spacemacs-jump-handlers nil)
                 (defvar auto-completion-enable-snippets-in-popup t)
                 (defvar lsp-test-keys nil)
-                (defun configuration-layer/package-used-p (&rest _) nil)
+                (defvar lsp-test-used nil)
+                (defun configuration-layer/package-used-p (package)
+                  (memq package lsp-test-used))
                 (defalias 'configuration-layer/package-usedp
                   'configuration-layer/package-used-p)
-                (defun spacemacs/set-leader-keys-for-minor-mode (_mode &rest keys)
-                  (setq lsp-test-keys (append keys lsp-test-keys)))
+                (defun spacemacs/set-leader-keys (&rest _))
+                (defvar lsp-test-major-keys nil)
+                (defun spacemacs/set-leader-keys-for-major-mode (mode &rest keys)
+                  (while keys
+                    (push (list mode (pop keys) (pop keys)) lsp-test-major-keys)))
+                (defun spacemacs/set-leader-keys-for-minor-mode (mode &rest keys)
+                  (when (eq mode 'lsp-mode)
+                    (setq lsp-test-keys (append keys lsp-test-keys))))
                 (defun lsp-test-key (key)
                   (cl-loop for (k command) on lsp-test-keys by #'cddr
                            when (equal k key) return command))
@@ -187,3 +195,187 @@
       (should (boundp 'test-lsp-bash))
       (delete-directory first t)
       (delete-directory second t))))
+
+(ert-deftest lsp-navigation-keys-follow-the-chosen-style ()
+  (lsp-test--run-isolated
+   '(cl-flet ((bound (style used)
+                (setq lsp-navigation style
+                      lsp-test-used used
+                      lsp-test-keys nil)
+                (spacemacs/lsp-bind-keys)
+                (mapcar #'lsp-test-key '("gd" "Gd" "gs" "gS" "gh" "ghh")))
+              (references ()
+                (mapcar #'lsp-test-key '("gr" "Gr"))))
+      ;; Nothing is bound before lsp-mode is loaded.
+      (should-not lsp-test-keys)
+      (require 'lsp-mode)
+      (should (eq (lsp-test-key "gd") 'xref-find-definitions))
+      (should (eq (lsp-test-key "Gd") 'lsp-ui-peek-find-definitions))
+      (should (equal (references) '(xref-find-references
+                                    lsp-ui-peek-find-references)))
+      ;; Keys which do the same in every style.
+      (dolist (expected '(("aa" . lsp-execute-code-action)
+                          ("=b" . lsp-format-buffer)
+                          ("rr" . lsp-rename)
+                          ("br" . lsp-workspace-restart)
+                          ("bs" . lsp-workspace-shutdown)
+                          ("hh" . lsp-describe-thing-at-point)))
+        (should (eq (lsp-test-key (car expected)) (cdr expected)))
+        (should (commandp (cdr expected))))
+      (should (equal (bound 'simple nil)
+                     '(xref-find-definitions nil lsp-ui-find-workspace-symbol
+                       nil nil nil)))
+      (should (equal (bound 'peek nil)
+                     '(lsp-ui-peek-find-definitions nil
+                       lsp-ui-peek-find-workspace-symbol lsp-treemacs-symbols
+                       nil nil)))
+      (should (equal (bound 'both '(lsp-treemacs))
+                     '(xref-find-definitions lsp-ui-peek-find-definitions
+                       lsp-ui-find-workspace-symbol nil
+                       "hierarchy" lsp-treemacs-call-hierarchy)))
+      ;; The symbol search follows the completion framework.
+      (should (equal (cl-subseq (bound 'simple '(helm)) 2 4)
+                     '(helm-lsp-workspace-symbol
+                       helm-lsp-global-workspace-symbol)))
+      (should (equal (cl-subseq (bound 'simple '(ivy)) 2 4)
+                     '(lsp-ivy-workspace-symbol
+                       lsp-ivy-global-workspace-symbol)))
+      (should (eq (nth 2 (bound 'simple '(consult-lsp)))
+                  'consult-lsp-symbols)))))
+
+(ert-deftest lsp-extension-commands-send-their-request ()
+  "Language layers bind server specific requests with these functions."
+  (lsp-test--run-isolated
+   '(let (calls)
+      (require 'lsp-mode)
+      (cl-letf (((symbol-function 'lsp-find-locations)
+                 (lambda (&rest args) (push (cons 'find args) calls)))
+                ((symbol-function 'lsp-ui-peek-find-custom)
+                 (lambda (&rest args) (push (cons 'peek args) calls))))
+        (spacemacs/lsp-define-extensions "lang" "server" 'plain "$server/plain")
+        (spacemacs/lsp-define-extensions
+         "lang" "server" 'extra "$server/extra" '(:kind 2))
+        (cl-flet ((press (style)
+                    (setq lsp-navigation style
+                          lsp-test-major-keys nil
+                          calls nil)
+                    (spacemacs/lsp-bind-extensions-for-mode
+                     'lang-mode "lang" "server" "p" 'plain "e" 'extra)
+                    (mapcar (lambda (binding)
+                              (should (eq (car binding) 'lang-mode))
+                              (call-interactively (nth 2 binding))
+                              (cons (nth 1 binding) (pop calls)))
+                            (reverse lsp-test-major-keys))))
+          (should (equal (press 'both)
+                         '(("gp" find "$server/plain")
+                           ("Gp" peek "$server/plain")
+                           ("ge" find "$server/extra" (:kind 2))
+                           ("Ge" peek "$server/extra" (:kind 2)))))
+          (should (equal (press 'simple)
+                         '(("gp" find "$server/plain")
+                           ("ge" find "$server/extra" (:kind 2)))))
+          (should (equal (press 'peek)
+                         '(("gp" peek "$server/plain")
+                           ("ge" peek "$server/extra" (:kind 2))))))))))
+
+(ert-deftest lsp-upstream-bindings-replace-the-layer-keys ()
+  (lsp-test--run-isolated
+   '(progn
+      (defvar dotspacemacs-leader-key "SPC")
+      (defvar dotspacemacs-emacs-leader-key "M-m")
+      (defvar dotspacemacs-major-mode-leader-key ",")
+      (defvar dotspacemacs-major-mode-emacs-leader-key "C-M-m")
+      (require 'which-key)
+      (require 'bind-map)
+      (setq lsp-use-upstream-bindings t
+            lsp-test-used '(helm))
+      (require 'lsp-mode)
+      (should-not lsp-test-keys)
+      (with-temp-buffer
+        (setq-local lsp-mode t)
+        (should (eq (key-binding (kbd "M-m m w s")) 'lsp))
+        (should (eq (key-binding (kbd "C-M-m g s"))
+                    'helm-lsp-workspace-symbol))))))
+
+(ert-deftest lsp-open-adds-the-peek-jump-handler ()
+  (lsp-test--run-isolated
+   '(progn
+      (require 'lsp-mode)
+      (with-temp-buffer
+        (setq-local spacemacs-jump-handlers '(dumb-jump-go))
+        (run-hooks 'lsp-after-open-hook)
+        (run-hooks 'lsp-after-open-hook)
+        ;; It comes first, and only once.
+        (should (equal spacemacs-jump-handlers
+                       '((lsp-ui-peek-find-definitions :async t)
+                         dumb-jump-go)))))))
+
+(ert-deftest lsp-ui-keys-are-set-when-it-loads ()
+  (dolist (remap '(nil t))
+    (lsp-test--run-isolated
+     `(progn
+        (setq lsp-remap-xref-keybindings ,remap)
+        (lsp/init-lsp-ui)
+        (should-not (featurep 'lsp-ui))
+        (require 'lsp-ui)
+        (should (equal (mapcar (lambda (key)
+                                 (lookup-key lsp-ui-peek-mode-map key))
+                               '("h" "j" "k" "l"))
+                       '(lsp-ui-peek--select-prev-file
+                         lsp-ui-peek--select-next
+                         lsp-ui-peek--select-prev
+                         lsp-ui-peek--select-next-file)))
+        ;; `lookup-key' returns a number where nothing is remapped.
+        (cl-flet ((remapped (command)
+                    (let ((found (lookup-key lsp-ui-mode-map
+                                             (vector 'remap command))))
+                      (and (symbolp found) found))))
+          (should (eq (remapped 'xref-find-definitions)
+                      ,(and remap ''lsp-ui-peek-find-definitions)))
+          (should (eq (remapped 'xref-find-references)
+                      ,(and remap ''lsp-ui-peek-find-references))))))))
+
+(ert-deftest lsp-ui-toggles-switch-back-and-forth ()
+  (lsp-test--run-isolated
+   '(dolist (toggle '((spacemacs/lsp-ui-doc-func . lsp-ui-doc-include-signature)
+                      (spacemacs/lsp-ui-sideline-symb . lsp-ui-sideline-show-symbol)
+                      (spacemacs/lsp-ui-sideline-ignore-duplicate
+                       . lsp-ui-sideline-ignore-duplicate)))
+      (dolist (before '(nil t))
+        (set (cdr toggle) before)
+        (call-interactively (car toggle))
+        (should (eq (symbol-value (cdr toggle)) (not before)))))))
+
+(ert-deftest lsp-settings-for-indentation-folding-and-files ()
+  (lsp-test--run-isolated
+   '(progn
+      (lsp/init-lsp-origami)
+      (require 'lsp-mode)
+      (let (folding)
+        (cl-letf (((symbol-function 'lsp-origami-try-enable)
+                   (lambda () (setq folding t))))
+          (with-temp-buffer (run-hooks 'lsp-after-open-hook)))
+        (should folding))
+      ;; Without an entry the server gets the default for web-mode.
+      (setq-local web-mode-markup-indent-offset 7)
+      (should (equal (symbol-value (alist-get 'web-mode
+                                              lsp--formatting-indent-alist))
+                     7))
+      ;; Nothing is written next to the dotfiles of the user.
+      (dolist (file (list lsp-server-install-dir lsp-session-file
+                          lsp-eslint-library-choices-file
+                          lsp-yaml-schema-store-local-db))
+        (should (string-prefix-p spacemacs-cache-directory file))))))
+
+(ert-deftest lsp-client-ids-of-the-buffer ()
+  "Language layers ask for them before they send a server specific request."
+  (lsp-test--run-isolated
+   '(progn
+      (require 'lsp-mode)
+      (cl-letf (((symbol-function 'lsp-workspaces)
+                 (lambda ()
+                   (mapcar (lambda (id)
+                             (make-lsp--workspace
+                              :client (make-lsp--client :server-id id)))
+                           '(one two)))))
+        (should (equal (spacemacs//lsp-client-server-id) '(one two)))))))

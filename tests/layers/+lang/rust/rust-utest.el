@@ -78,7 +78,10 @@
       (should-not (featurep 'dap-cpptools))
       (defun lsp-rust-analyzer-debug (_runnable) (featurep 'dap-cpptools))
       (should (lsp-rust-analyzer-debug nil))
-      (should (member "Rust::GDB Run Configuration" templates)))))
+      (should (featurep 'dap-lldb))
+      (should (featurep 'dap-gdb-lldb))
+      (should (member "Rust::GDB Run Configuration" templates))
+      (should (member "Rust::LLDB Run Configuration" templates)))))
 
 (ert-deftest rust-dap-setup-commands-exist-before-dap-mode ()
   "The commands that install the debug adapters can be called at any time."
@@ -274,5 +277,157 @@ The fake rustfmt adds a line with its arguments to the file."
       (defvar rustic-lsp-client 'eglot)
       (test-load-layer)
       (should (eq rustic-lsp-client 'eglot)))))
+
+;;; LSP
+
+(ert-deftest rust-lsp-setup-binds-the-reload-key ()
+  (rust-test--run-isolated
+   '(let (keys started messages)
+      (defvar lsp-use-upstream-bindings nil)
+      (defun spacemacs/set-leader-keys-for-major-mode (mode key command)
+        (should (eq mode 'rustic-mode))
+        (push (cons key command) keys))
+      (defun lsp-deferred () (setq started t))
+      (test-load-layer)
+      (dolist (upstream '(nil t))
+        (setq lsp-use-upstream-bindings upstream keys nil started nil)
+        (spacemacs//rust-setup-backend)
+        (should started)
+        (should (equal keys (list (cons (if upstream "wR" "bR")
+                                        'spacemacs/lsp-rust-analyzer-reload-workspace)))))
+      ;; Without the layer only a hint is shown.
+      (setq test-layers nil keys nil started nil)
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format &rest args)
+                   (push (apply #'format-message format args) messages))))
+        (spacemacs//rust-setup-backend))
+      (should-not started)
+      (should-not keys)
+      (should (string-match-p "`?lsp.? layer is not installed" (car messages)))
+      ;; Without a backend nothing happens.
+      (setq rust-backend nil test-layers '(lsp) messages nil)
+      (spacemacs//rust-setup-backend)
+      (should-not started))))
+
+(ert-deftest rust-buffers-start-lsp-flycheck-and-ggtags ()
+  (rust-test--run-isolated
+   '(let (started checked keys)
+      (defun lsp-deferred () (push 'lsp started))
+      (defvar lsp-use-upstream-bindings nil)
+      (defun spacemacs/enable-flycheck (mode) (push mode checked))
+      (defun spacemacs/ggtags-mode-enable () (push 'ggtags started))
+      (defun spacemacs/set-leader-keys-for-major-mode (mode &rest bindings)
+        (while (and bindings (eq mode 'rustic-mode))
+          (push (cons (pop bindings) (pop bindings)) keys)))
+      (require 'use-package)
+      (test-load-layer)
+      (rust/init-rustic)
+      (rust/post-init-flycheck)
+      (rust/post-init-ggtags)
+      ;; Rustic can start LSP itself; here only the layer should.
+      (setq rustic-lsp-client nil)
+      (require 'rustic)
+      (run-hooks 'rustic-mode-hook 'rustic-mode-local-vars-hook)
+      (should (equal (reverse started) '(lsp ggtags)))
+      (should (equal checked '(rustic-mode)))
+      ;; The keys of the server come with lsp-mode.
+      (should-not (assoc "==" keys))
+      (test-provide 'lsp-mode)
+      (require 'lsp-mode)
+      (dolist (expected '(("cc" . rustic-cargo-build)
+                          ("cx" . rustic-cargo-run)
+                          ("ta" . rustic-cargo-test-run)
+                          ("tt" . rustic-cargo-current-test)
+                          ("==" . lsp-format-buffer)
+                          ("gg" . lsp-find-definition)))
+        (should (eq (cdr (assoc (car expected) keys)) (cdr expected)))))))
+
+(ert-deftest rust-reload-workspace-needs-rust-analyzer ()
+  (rust-test--run-isolated
+   '(let (servers (reloads 0))
+      (test-load-layer)
+      (defun spacemacs//lsp-client-server-id () servers)
+      (defun lsp-rust-analyzer-reload-workspace () (cl-incf reloads))
+      (setq servers '(rls))
+      (spacemacs/lsp-rust-analyzer-reload-workspace)
+      (should (= reloads 0))
+      (setq servers '(semgrep rust-analyzer))
+      (spacemacs/lsp-rust-analyzer-reload-workspace)
+      (should (= reloads 1)))))
+
+;;; Quick run
+
+(ert-deftest rust-quick-run-compiles-and-runs-the-file ()
+  "The program runs only if it compiles, also with spaces in the names."
+  (skip-unless (file-executable-p "/bin/sh"))
+  (rust-test--run-isolated
+   '(let* ((bin (expand-file-name "bin/" user-emacs-directory))
+           (rustc (expand-file-name "rustc" bin))
+           (file (expand-file-name "my junk.rs" user-emacs-directory))
+           output)
+      (test-load-layer)
+      (require 'compile)
+      (make-directory bin)
+      ;; The fake compiler makes a program which prints the compiled source.
+      (write-region (concat "#!/bin/sh\n"
+                            "grep -q broken \"$3\" && exit 1\n"
+                            "cp \"$3\" \"$2.src\"\n"
+                            "printf '#!/bin/sh\\ncat \"$0.src\"\\n' > \"$2\"\n"
+                            "chmod +x \"$2\"\n")
+                    nil rustc)
+      (set-file-modes rustc #o755)
+      (setenv "PATH" (concat bin ":" (getenv "PATH")))
+      (push bin exec-path)
+      (cl-flet ((run (text)
+                  (write-region text nil file)
+                  (let ((source (find-file-noselect file)))
+                    (with-current-buffer source (spacemacs/rust-quick-run))
+                    (kill-buffer source))
+                  (with-current-buffer "*compilation*"
+                    (while (get-buffer-process (current-buffer))
+                      (accept-process-output nil 0.05))
+                    (accept-process-output nil 0.05)
+                    (buffer-string))))
+        (setq output (run "fn main() { /* hello */ }\n"))
+        (should (string-match-p "finished" output))
+        (should (string-match-p "^fn main() { /\\* hello \\*/ }$" output))
+        (should-not (memq 'spacemacs//rust-quick-run-compilation-finish-function
+                          compilation-finish-functions))
+        (setq output (run "broken\n"))
+        (should (string-match-p "exited abnormally" output))
+        ;; The program of the previous run is not run again.
+        (should-not (string-match-p "hello" output))
+        (should-not (memq 'spacemacs//rust-quick-run-compilation-finish-function
+                          compilation-finish-functions))))))
+
+;;; Modes
+
+(ert-deftest rust-files-open-in-their-modes-and-lifetimes-are-not-paired ()
+  (rust-test--run-isolated
+   '(progn
+      (setq test-layers nil)
+      (defvar rustic-lsp-client nil)
+      (require 'use-package)
+      (test-load-layer)
+      (rust/init-rustic)
+      (rust/init-ron-mode)
+      (rust/post-init-smartparens)
+      (require 'smartparens)
+      (with-temp-buffer
+        (setq buffer-file-name (expand-file-name "a.ron" user-emacs-directory))
+        (set-auto-mode)
+        (should (eq major-mode 'ron-mode))
+        (setq buffer-file-name nil))
+      (save-window-excursion
+        (with-temp-buffer
+          (switch-to-buffer (current-buffer))
+          (setq buffer-file-name (expand-file-name "a.rs" user-emacs-directory))
+          (set-auto-mode)
+          (should (eq major-mode 'rustic-mode))
+          (setq buffer-file-name nil)
+          (smartparens-mode 1)
+          (execute-kbd-macro "<'a>(")
+          (should (string-prefix-p "<'a>" (buffer-string)))
+          (should (equal (buffer-string) "<'a>()")))))))
 
 ;;; rust-utest.el ends here

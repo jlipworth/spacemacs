@@ -111,6 +111,23 @@ the narrowed diff must survive."
                                      (if enabled remappings
                                        '((default . bold)))))))))))
 
+(defvar spacemacs-useless-buffers-regexp)
+
+(ert-deftest git-magit-buffers-are-useless-only-when-asked ()
+  (cl-letf (((symbol-function 'spacemacs/declare-prefix) #'ignore)
+            ((symbol-function 'spacemacs/set-leader-keys) #'ignore))
+    (dolist (useless '(t nil))
+      (let ((after-load-alist nil)
+            (features (cl-set-difference features '(magit magit-repos)))
+            (git-magit-buffers-useless useless)
+            (spacemacs-useless-buffers-regexp nil))
+        (git/init-magit)
+        (dolist (name '("magit: repo" "magit-diff: repo"))
+          (should (eq useless
+                      (and (seq-some (lambda (regexp) (string-match-p regexp name))
+                                     spacemacs-useless-buffers-regexp)
+                           t))))))))
+
 (ert-deftest git-repository-list-keys-do-not-need-magit ()
   "`magit-list-repositories' loads only `magit-repos'."
   (let ((after-load-alist nil)

@@ -141,4 +141,196 @@
   (dolist (library spacemacs--helm-idle-libraries)
     (should (locate-library (symbol-name library)))))
 
+;; Searching.  `helm-do-ag' and `helm-do-grep-1' would start the search, so
+;; record what they were given instead.
+
+(defun helm-funcs-test--searches (command)
+  "Run COMMAND and return the searches it starts.
+Each one is (COMMAND-LINE DIRECTORY INPUT)."
+  (require 'helm-ag)
+  (let (searches)
+    (cl-letf (((symbol-function 'helm-do-ag)
+               (lambda (&optional dir &rest _)
+                 (push (list helm-ag-base-command dir
+                             (helm-ag--insert-thing-at-point
+                              helm-ag-insert-at-point))
+                       searches)))
+              ((symbol-function 'executable-find)
+               (lambda (tool &rest _) (member tool '("rg" "ack")))))
+      (funcall command))
+    (nreverse searches)))
+
+(defmacro helm-funcs-test--with-project (&rest body)
+  "Run BODY in a buffer visiting a file of a project, with `root' bound."
+  (declare (indent 0))
+  `(let* ((root (file-name-as-directory
+                 (file-truename (make-temp-file "helm-funcs-test" t))))
+          (sub (file-name-as-directory (expand-file-name "sub" root))))
+     (make-directory sub)
+     (write-region "" nil (expand-file-name ".projectile" root))
+     (unwind-protect
+         (with-temp-buffer
+           (setq default-directory sub)
+           ,@body)
+       (delete-directory root t))))
+
+(ert-deftest spacemacs-helm-search-command-lines ()
+  (require 'projectile)
+  (let ((rg "rg --smart-case --no-heading --color=never --line-number")
+        (dotspacemacs-search-tools '("ag" "rg" "grep"))
+        (projectile-enable-caching nil))
+    (helm-funcs-test--with-project
+      (let ((spacemacs-helm-rg-max-column-number 80))
+        (should (equal (helm-funcs-test--searches
+                        #'spacemacs/helm-project-smart-do-search)
+                       `((,(concat rg " --max-columns=80") ,root ""))))
+        (should (equal (helm-funcs-test--searches
+                        #'spacemacs/helm-dir-smart-do-search)
+                       `((,(concat rg " --max-columns=80") ,sub "")))))
+      (let ((spacemacs-helm-rg-max-column-number nil))
+        (should (equal (helm-funcs-test--searches #'spacemacs/helm-files-do-rg)
+                       `((,rg nil "")))))
+      (should (equal (helm-funcs-test--searches #'spacemacs/helm-project-do-ack)
+                     `(("ack --nocolor --nogroup" ,root "")))))))
+
+(ert-deftest spacemacs-helm-search-input-is-quoted ()
+  (require 'pcre2el)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (transient-mark-mode 1)
+    (insert "foo* (a.b)")
+    (goto-char (point-min))
+    (should (equal (nth 2 (car (helm-funcs-test--searches
+                                #'spacemacs/helm-files-do-rg-region-or-symbol)))
+                   "foo\\*"))
+    ;; The region wins over the symbol at point.
+    (goto-char 6)
+    (push-mark (point-max) t t)
+    (should (equal (nth 2 (car (helm-funcs-test--searches
+                                #'spacemacs/helm-files-do-rg-region-or-symbol)))
+                   "\\(a\\.b\\)"))
+    ;; `helm-occur' takes Emacs regexps.
+    (let (input)
+      (cl-letf (((symbol-function 'helm-multi-occur-1)
+                 (lambda (_buffers &optional string) (setq input string))))
+        (spacemacs/helm-occur-region-or-symbol)
+        (should (equal input "(a\\.b)"))
+        (deactivate-mark)
+        (goto-char (point-min))
+        (spacemacs/helm-occur-region-or-symbol)
+        (should (equal input "foo\\*"))
+        ;; Without the input the prompt starts empty.
+        (spacemacs/helm-occur)
+        (should-not input)))))
+
+(ert-deftest spacemacs-helm-search-in-buffers ()
+  (require 'helm-ag)
+  (let ((dotspacemacs-search-tools '("rg" "ack"))
+        found)
+    (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) t))
+              ((symbol-function 'helm-do-ag)
+               (lambda (&rest _)
+                 (push (list (car (split-string helm-ag-base-command))
+                             helm-ag--buffer-search)
+                       found))))
+      (spacemacs/helm-buffers-smart-do-search)
+      (setq dotspacemacs-search-tools '("ack" "rg"))
+      (spacemacs/helm-buffers-smart-do-search))
+    (should (equal found '(("ack" t) ("rg" t))))))
+
+(ert-deftest spacemacs-helm-resume-shows-the-last-results ()
+  (let (shown buffers)
+    (cl-letf (((symbol-function 'switch-to-buffer-other-window)
+               (lambda (name) (push name shown)))
+              ((symbol-function 'helm-resume)
+               (lambda (name) (push (list 'resume name) shown)))
+              ((symbol-function 'message) #'ignore))
+      (unwind-protect
+          (progn
+            (spacemacs/resume-last-search-buffer)
+            (should-not shown)
+            ;; A saved result buffer is preferred to resuming the session.
+            (dolist (name '("*hgrep*" "*helm-ag*" "*helm ag results*"))
+              (push (get-buffer-create name) buffers)
+              (spacemacs/resume-last-search-buffer)))
+        (mapc #'kill-buffer buffers)))
+    (should (equal shown '("*helm ag results*" (resume "*helm-ag*")
+                           "*hgrep*")))))
+
+(ert-deftest spacemacs-helm-grep-searches-the-files-of-buffers ()
+  (require 'pcre2el)
+  (require 'helm-grep)
+  (let* ((root (file-name-as-directory
+                (file-truename (make-temp-file "helm-funcs-test" t))))
+         (file (expand-file-name "a.el" root))
+         (buffer (find-file-noselect file))
+         (other (generate-new-buffer "helm-funcs-test-no-file"))
+         call)
+    (unwind-protect
+        (save-window-excursion
+          (switch-to-buffer buffer)
+          (insert "foo*")
+          (goto-char (point-min))
+          (cl-letf (((symbol-function 'helm-do-grep-1)
+                     (lambda (targets &optional _recurse _zgrep _exts
+                                      _default input)
+                       (setq call (list targets input)))))
+            (spacemacs/helm-buffers-do-grep-region-or-symbol)
+            (should (member file (car call)))
+            (should-not (memq nil (car call)))
+            (should (equal (cadr call) "foo\\*"))
+            (spacemacs/helm-file-do-grep)
+            (should (equal call (list (list file) nil)))))
+      (with-current-buffer buffer (set-buffer-modified-p nil))
+      (kill-buffer buffer)
+      (kill-buffer other)
+      (delete-directory root t))))
+
+(ert-deftest spacemacs-helm-marked-buffers-fill-the-windows ()
+  (require 'winum)
+  (let ((buffers (mapcar (lambda (i)
+                           (get-buffer-create (format "helm-funcs-test-%d" i)))
+                         '(1 2 3 4)))
+        (winum winum-mode))
+    (unwind-protect
+        ;; winum does not number the windows of a batch Emacs.
+        (cl-letf (((symbol-function 'winum--ignore-window-p) #'ignore))
+         (save-window-excursion
+           (winum-mode 1)
+           (delete-other-windows)
+           (split-window-right)
+           (split-window-below)
+           (winum--update)
+           (select-window (winum-get-window-by-number 2))
+           ;; Start in the current window and wrap around.  There is no window
+           ;; for the fourth buffer.
+           (spacemacs//helm-open-buffers-in-windows buffers)
+           (should (equal (mapcar (lambda (n)
+                                    (window-buffer
+                                     (winum-get-window-by-number n)))
+                                  '(2 3 1))
+                          (seq-take buffers 3)))))
+      (unless winum (winum-mode -1))
+      (mapc #'kill-buffer buffers))))
+
+(ert-deftest spacemacs-helm-find-files-edit-opens-wdired-on-the-file ()
+  (require 'helm-files)
+  (should (eq (lookup-key helm-find-files-map (kbd "C-c C-e"))
+              'spacemacs/helm-find-files-edit))
+  (let* ((root (file-name-as-directory
+                (file-truename (make-temp-file "helm-funcs-test" t))))
+         (file (expand-file-name "b.txt" root)))
+    (dolist (name '("a.txt" "b.txt" "c.txt"))
+      (write-region "" nil (expand-file-name name root)))
+    (unwind-protect
+        (save-window-excursion
+          (cl-letf (((symbol-function 'helm-exit-and-execute-action)
+                     (lambda (action) (funcall action file))))
+            (call-interactively #'spacemacs/helm-find-files-edit))
+          (should (eq major-mode 'wdired-mode))
+          (should (equal (dired-get-filename) file))
+          (set-buffer-modified-p nil)
+          (kill-buffer))
+      (delete-directory root t))))
+
 ;;; helm-funcs-utest.el ends here

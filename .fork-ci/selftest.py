@@ -79,7 +79,7 @@ def break_layer(root):
 
 def break_tests(root):
     folder = root / "tests/layers/+lang/toml"
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     head = ";;; -*- lexical-binding: t; -*-\n(require 'ert)\n"
     (folder / "fails-utest.el").write_text(head + "(ert-deftest ci-self-fails () (should nil))\n")
     (folder / "lost-utest.el").write_text(head + "(ert-deftest ci-self-runs () (should t))\n(with-eval-after-load "

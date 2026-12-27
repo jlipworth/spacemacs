@@ -19,14 +19,10 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-;; Run in an isolated `emacs -Q --batch'.
+;; CI: full configuration
+
 (require 'ert)
 (require 'ibuffer)
-
-(load (expand-file-name "../../../../layers/+emacs/ibuffer/funcs.el"
-                        (file-name-directory
-                         (or load-file-name buffer-file-name)))
-      nil t)
 
 (ert-deftest ibuffer-groups-by-mode-keep-the-saved-groups ()
   (let ((ibuffer-hook '(spacemacs//ibuffer-create-buffs-group))
@@ -49,4 +45,59 @@
           (goto-char (point-min))
           (should (search-forward "[ emacs-lisp-mode ]" nil t)))
       (mapc #'kill-buffer buffers)
+      (kill-buffer "*Ibuffer*"))))
+
+(defun ibuffer-test--groups (by)
+  "Open IBuffer grouping buffers BY and return the names of the groups."
+  (let ((ibuffer-group-buffers-by by))
+    ;; `ibuffer' reuses a live buffer without running `ibuffer-hook'.
+    (when (get-buffer "*Ibuffer*") (kill-buffer "*Ibuffer*"))
+    (ibuffer)
+    (with-current-buffer "*Ibuffer*"
+      (mapcar #'car ibuffer-filter-groups))))
+
+(ert-deftest ibuffer-groups-follow-the-layer-variable ()
+  (require 'ibuf-ext)
+  (let* ((root (file-truename (make-temp-file "ibuffer-test" t)))
+         (project (expand-file-name "ibuffer-project/" root))
+         (ibuffer-saved-filter-groups nil)
+         (ibuffer-default-sorting-mode 'recency)
+         buffers)
+    (unwind-protect
+        (progn
+          (make-directory project)
+          (write-region "" nil (expand-file-name ".projectile" project))
+          (dolist (name '("b.el" "a.el"))
+            (push (find-file-noselect (expand-file-name name project)) buffers))
+          (let ((groups (ibuffer-test--groups 'projects)))
+            (should (member "Projectile:ibuffer-project" groups))
+            (should-not (member "emacs-lisp-mode" groups)))
+          (with-current-buffer "*Ibuffer*"
+            (should (eq ibuffer-sorting-mode 'alphabetic)))
+          (let ((groups (ibuffer-test--groups 'modes)))
+            (should (member "emacs-lisp-mode" groups))
+            (should-not (member "Projectile:ibuffer-project" groups)))
+          ;; Only the groups of projects are sorted.
+          (with-current-buffer "*Ibuffer*"
+            (should (eq ibuffer-sorting-mode 'recency)))
+          (should-not (ibuffer-test--groups nil)))
+      (mapc #'kill-buffer buffers)
+      (when (get-buffer "*Ibuffer*") (kill-buffer "*Ibuffer*"))
+      (delete-directory root t))))
+
+(ert-deftest ibuffer-keys-open-and-move-in-ibuffer ()
+  (dolist (command (list (lookup-key global-map (kbd "C-x C-b"))
+                         (lookup-key spacemacs-default-map "bI")
+                         (evil-ex-completed-binding "buffers")))
+    (should (eq command 'ibuffer)))
+  (when (get-buffer "*Ibuffer*") (kill-buffer "*Ibuffer*"))
+  (save-window-excursion
+    (unwind-protect
+        (progn
+          (call-interactively #'ibuffer)
+          (should (eq (key-binding "gr") 'ibuffer-update))
+          (dolist (key '("gj" "]"))
+            (should (eq (key-binding key) 'ibuffer-forward-filter-group)))
+          (dolist (key '("gk" "["))
+            (should (eq (key-binding key) 'ibuffer-backward-filter-group))))
       (kill-buffer "*Ibuffer*"))))

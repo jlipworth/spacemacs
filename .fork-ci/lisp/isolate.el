@@ -20,6 +20,9 @@
         native-comp-jit-compilation nil
         ;; Mocking a primitive compiles a trampoline: share them.
         native-comp-enable-subr-trampolines (concat runtime "trampolines/"))
+  ;; The trash of macOS is that of the user, whatever HOME is.
+  (fmakunbound 'system-move-file-to-trash)
+  (setq trash-directory (concat runtime "trash/"))
   (when (boundp 'native-comp-eln-load-path)
     (startup-redirect-eln-cache (expand-file-name "eln-cache/" dir)))
   ;; Only the install step may install or delete packages. Starting with a
@@ -49,4 +52,7 @@
       nil (getenv "CI_RESULTS") t 'silent)))
   stats)
 (with-eval-after-load 'ert
-  (advice-add 'ert-run-tests-batch :filter-return #'ci--note-test-results))
+  (advice-add 'ert-run-tests-batch :filter-return #'ci--note-test-results)
+  ;; tests --each: run only this one.
+  (when-let* ((test (getenv "CI_TEST")))
+    (advice-add 'ert-run-tests-batch :filter-args (lambda (_) (list (intern test))))))
