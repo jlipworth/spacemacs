@@ -3,7 +3,9 @@
 (defun dotspacemacs/layers ()
   (setq-default
    dotspacemacs-distribution 'spacemacs
-   dotspacemacs-configuration-layers '(auto-completion emacs-lisp)))
+   dotspacemacs-configuration-layers '((auto-completion :variables
+                                                        auto-completion-complete-with-key-sequence "jk")
+                                       emacs-lisp)))
 (defun dotspacemacs/init ())
 (defun dotspacemacs/user-init ())
 (defun dotspacemacs/config ())
