@@ -40,3 +40,11 @@ Otherwise they would stay invisible until the first DAP command."
                  (insert-file-contents dap-breakpoints-file)
                  (search-forward (prin1-to-string file) nil t)))
       (require 'dap-mode))))
+
+(defun spacemacs//dap-update-mouse-support (session)
+  "Turn on mouse support if SESSION or another debug session is running.
+Otherwise turn it off: a mouse movement would only cancel key sequences."
+  (dap-tooltip-mode
+   (if (seq-some #'dap--session-running (cons session (dap--get-sessions)))
+       1
+     -1)))

@@ -173,3 +173,27 @@
                                 (dap-breakpoint-get-point breakpoint)))
                              (gethash buffer-file-name (dap--get-breakpoints)))
                      '(4))))))
+
+(ert-deftest dap-mouse-support-follows-the-debug-sessions ()
+  (dap-test--run-isolated
+   `(progn
+      ,dap-test--load-layer
+      (test-open "a.txt")
+      (setq-local lsp-mode t)
+      (call-interactively #'dap-breakpoint-toggle)
+      (should-not dap-tooltip-mode)
+      (should-not track-mouse)
+      (let ((one (make-dap--debug-session :state 'running))
+            (two (make-dap--debug-session :state 'running)))
+        ;; A new session is not in the list of sessions yet.
+        (run-hook-with-args 'dap-session-created-hook one)
+        (should dap-tooltip-mode)
+        (should track-mouse)
+        (dap--set-sessions (list one two))
+        (setf (dap--debug-session-state one) 'terminated)
+        (run-hook-with-args 'dap-terminated-hook one)
+        (should dap-tooltip-mode)
+        (setf (dap--debug-session-state two) 'failed)
+        (run-hook-with-args 'dap-terminated-hook two)
+        (should-not dap-tooltip-mode)
+        (should-not track-mouse)))))
