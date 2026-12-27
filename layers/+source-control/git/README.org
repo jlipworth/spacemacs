@@ -106,6 +106,11 @@ You need to [[https://github.com/dandavison/delta#installation][install delta]] 
                 '((git :variables git-enable-magit-delta-plugin t)))
 #+END_SRC
 
+Diffs with more than =git-magit-delta-max-size= characters (200000 by default)
+are shown in the colors of Magit, because delta makes every refresh of a large
+diff slow. So are diffs whose text delta would change, for example by truncating
+long lines, because Magit could no longer stage them correctly.
+
 *** magit-gitflow
 [[https://github.com/petervanderdoes/gitflow-avh][git-flow]] is a standardized branching pattern for git repositories with the aim
 of making things more manageable. While there are tools to assist with making
