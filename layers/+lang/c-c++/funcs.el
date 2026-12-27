@@ -109,6 +109,9 @@
    'callees "$ccls/call" '(:callee t))
   (spacemacs/lsp-define-extensions
    "c-c++" "lsp-ccls"
+   'vars "$ccls/vars")
+  (spacemacs/lsp-define-extensions
+   "c-c++" "lsp-ccls"
    'base "$ccls/inheritance")
 
   (spacemacs/lsp-define-extensions
