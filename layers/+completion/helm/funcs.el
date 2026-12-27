@@ -41,7 +41,14 @@ Input in between is handled first.  Stop when Helm is loaded."
   "Cleanup some helm related states when quitting."
   ;; deactivate helm transient state if active when closing the helm buffer
   (ignore-errors
-    (spacemacs/helm-navigation-transient-state/nil)))
+    (spacemacs/helm-navigation-transient-state/nil))
+  ;; Helm leaves the timer of `helm-follow-mode' behind when it closes before
+  ;; the timer runs, which then fails without a session.  After a nested
+  ;; session it belongs to the outer one.
+  (when (and (timerp (bound-and-true-p helm--execute-persistent-action-timer))
+             (not helm--nested))
+    (cancel-timer helm--execute-persistent-action-timer)
+    (setq helm--execute-persistent-action-timer nil)))
 
 (defun spacemacs//helm-prepare-display ()
   "Prepare necessary settings to make Helm display properly."
