@@ -281,6 +281,26 @@
       (load config nil t))))
 
 
+;; The core macro behind all toggles
+
+(ert-deftest spacemacs-defaults-toggle-with-a-prefix-turns-on-and-off ()
+  (let ((spacemacs-toggles spacemacs-toggles))
+    (defvar defaults-test--toggle nil)
+    (setq defaults-test--toggle nil)
+    (eval '(spacemacs|add-toggle defaults-test
+             :status defaults-test--toggle
+             :prefix argument
+             :on (setq defaults-test--toggle (list argument))
+             :off (setq defaults-test--toggle nil))
+          t)
+    (spacemacs/toggle-defaults-test-on)
+    (should (equal defaults-test--toggle '(nil)))
+    (spacemacs/toggle-defaults-test-off)
+    (should-not defaults-test--toggle)
+    (spacemacs/toggle-defaults-test 4)
+    (should (equal defaults-test--toggle '(4)))))
+
+
 ;; Deferred packages
 
 (ert-deftest spacemacs-defaults-recentf-starts-with-the-first-file ()

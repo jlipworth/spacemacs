@@ -153,12 +153,14 @@ used."
              (defun ,wrapper-func-on ()
                ,(format "Toggle %s on." (symbol-name name))
                (interactive)
-               (unless (,wrapper-func-status) (,wrapper-func)))
+               (unless (,wrapper-func-status)
+                 (,wrapper-func ,@(when prefix-arg-var '(nil)))))
              ;; off function
              (defun ,wrapper-func-off ()
                ,(format "Toggle %s off." (symbol-name name))
                (interactive)
-               (when (,wrapper-func-status) (,wrapper-func)))
+               (when (,wrapper-func-status)
+                 (,wrapper-func ,@(when prefix-arg-var '(nil)))))
              ;; on and off functions for each mode specific toggles
              ,@(when evil-leader-for-mode
                  (let ((wrapper-func-register-hooks
