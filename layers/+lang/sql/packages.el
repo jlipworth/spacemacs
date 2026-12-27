@@ -24,6 +24,7 @@
 (setq sql-packages
       '(
         company
+        flycheck
         org
         sql
         (sql-indent :location elpa :toggle sql-auto-indent)
@@ -127,6 +128,9 @@
 
 (defun sql/post-init-company ()
   (spacemacs//sql-setup-company))
+
+(defun sql/post-init-flycheck ()
+  (spacemacs/enable-flycheck 'sql-mode))
 
 (defun sql/pre-init-org ()
   (spacemacs|use-package-add-hook org

@@ -92,4 +92,10 @@
                 (should (looking-at-p "select 2;"))))))
       (kill-buffer sqli))))
 
+(ert-deftest sql-flycheck-is-enabled ()
+  (setq sql-test--flycheck-modes nil)
+  (should (memq 'flycheck sql-packages))
+  (sql/post-init-flycheck)
+  (should (equal sql-test--flycheck-modes '(sql-mode))))
+
 ;;; sql-utest.el ends here
