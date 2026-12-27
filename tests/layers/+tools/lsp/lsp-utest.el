@@ -103,6 +103,16 @@
           (setq lsp-manage-backends-manually :all)
           (should (equal (backends-in #'text-mode) '(company-files))))))))
 
+(ert-deftest lsp-code-action-keys-request-their-kind ()
+  (lsp-test--run-isolated
+   '(let (kinds)
+      (require 'lsp-mode)
+      (cl-letf (((symbol-function 'lsp-execute-code-action-by-kind)
+                 (lambda (kind) (push kind kinds))))
+        (dolist (key '("af" "ar" "as"))
+          (call-interactively (lsp-test-key key))))
+      (should (equal (nreverse kinds) '("quickfix" "refactor" "source"))))))
+
 (ert-deftest lsp-client-packages-are-loaded-without-searching ()
   (lsp-test--run-isolated
    '(let* ((directory (file-name-as-directory (make-temp-file "lsp-client-" t)))

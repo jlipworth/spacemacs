@@ -227,7 +227,6 @@ The lsp minor mode bindings are:
 | ~SPC m = r~   | format region (=lsp-mode=)                                                       |
 | ~SPC m = o~   | format (organise) imports                                                        |
 |---------------+----------------------------------------------------------------------------------|
-| Note          | /The ~f~, ~r~ and ~s~ actions are placeholders for imminent =lsp-mode= features/ |
 | ~SPC m a a~   | Execute code action                                                              |
 | ~SPC m a f~   | Execute fix action                                                               |
 | ~SPC m a r~   | Execute refactor action                                                          |
@@ -276,6 +275,7 @@ The lsp minor mode bindings are:
 | ~SPC m T l S~ | toggle symbol info overlay symbol name                                           |
 | ~SPC m T l I~ | toggle symbol info overlay duplicates                                            |
 | ~SPC m T l l~ | toggle lenses                                                                    |
+| ~SPC m T l i~ | toggle inlay hints                                                               |
 |---------------+----------------------------------------------------------------------------------|
 | ~SPC m F r~   | Remove workspace folder                                                          |
 | ~SPC m F a~   | Add workspace folder                                                             |
