@@ -55,8 +55,8 @@ def copy_packages(elpa, dest, args):
         packages = packages + ["flycheck"]
     for name in packages:
         candidates = sorted(p for p in elpa.glob(name + "-[0-9]*") if p.is_dir())
-        if name in ("auctex-latexmk", "which-key") and not candidates:
-            continue  # Legacy build adapter, or which-key provided by Emacs.
+        if name in ("auctex-latexmk", "which-key", "compat") and not candidates:
+            continue  # Legacy build adapter, or provided by Emacs.
         if not candidates:
             raise SystemExit(f"Missing {name} in {elpa}, specify --elpa")
         src = candidates[-1]
