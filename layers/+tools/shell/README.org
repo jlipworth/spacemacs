@@ -31,6 +31,7 @@
   - [[#fish-shell-and-ansi-term][Fish shell and ansi-term]]
   - [[#close-window-with-terminal][Close window with terminal]]
   - [[#vterm-package-support][vterm package support]]
+    - [[#shell-side-configuration][Shell-side configuration]]
 - [[#eshell][Eshell]]
 - [[#key-bindings][Key bindings]]
   - [[#multi-term][Multi-term]]
@@ -285,6 +286,21 @@ If you do not wish to use these packages, you can set
 =shell-enable-vterm-support= to nil to avoid installing them in the
 first place.
 
+*** Shell-side configuration
+Source the script that comes with vterm at the end of your shell's
+configuration, after the prompt is set. For example in =~/.zshrc=:
+
+#+BEGIN_SRC sh
+  if [[ $INSIDE_EMACS == vterm* && -n $EMACS_VTERM_PATH ]]; then
+      source "$EMACS_VTERM_PATH/etc/emacs-vterm-zsh.sh"
+  fi
+#+END_SRC
+
+There are also =emacs-vterm-bash.sh= and =emacs-vterm.fish=. The script tells
+Emacs about the current directory and the end of the prompt. Without it
+~SPC f f~ starts in the directory where the shell was opened, and in normal
+state ~dd~, ~cc~, ~^~ and moving between prompts with ~[[~ and ~]]~ do not work.
+
 * Eshell
 Some advanced configuration is setup for =eshell= in this layer:
 - some elisp functions aliases for quick access
@@ -333,6 +349,11 @@ number of shell is indicated on the mode-line.
 
 *Note:* Use the universal prefix argument ~SPC u SPC '​~ to open the shell
 in the current buffer instead of a popup.
+
+*Note:* When a shell is shown again from another directory, it changes to that
+directory and discards a half-typed command. It stays where it is while a
+program, such as another shell, is running in it. Set
+=shell-pop-autocd-to-working-dir= to nil to never change the directory.
 
 ** Multi-term
 
