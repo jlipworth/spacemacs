@@ -248,6 +248,15 @@ Skip the default layout: it cannot be removed, and it contains all buffers."
         (message "The %s layout contains all buffers and cannot be closed" name)
       (persp-kill name keep-buffers nil))))
 
+(defun spacemacs//undedicate-layout-windows (persp)
+  "Let the windows that show the layout PERSP display other buffers.
+While killing a layout, persp-mode replaces its buffers in these windows, which
+signals an error in dedicated windows."
+  (dolist (frame (frame-list))
+    (when (eq persp (get-current-persp frame))
+      (dolist (window (window-list frame 'no-minibuf))
+        (set-window-dedicated-p window nil)))))
+
 (defun spacemacs//read-layout (prompt)
   "Read the name of a layout other than the default one with PROMPT."
   (completing-read prompt (remove persp-nil-name (persp-names)) nil t))

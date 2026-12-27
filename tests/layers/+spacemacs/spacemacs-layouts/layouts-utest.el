@@ -224,3 +224,19 @@
       (spacemacs/ivy-persp-close-action "A")
       (should-not (persp-with-name-exists-p "A"))
       (kill-buffer free))))
+
+(ert-deftest spacemacs-layouts-kill-with-a-dedicated-window ()
+  (dolist (keep-buffers '(nil t))
+    (layouts-test-with-layouts
+      (persp-switch "A")
+      (let ((buffer (get-buffer-create "layouts-dedicated")))
+        (persp-add-buffer buffer)
+        (set-window-buffer nil buffer)
+        (set-window-dedicated-p nil t)
+        (unwind-protect
+            (progn
+              (spacemacs//kill-layouts '("A") keep-buffers)
+              (should-not (member "A" (persp-names)))
+              (should (eq (and keep-buffers t) (and (buffer-live-p buffer) t))))
+          (set-window-dedicated-p nil nil)
+          (when (buffer-live-p buffer) (kill-buffer buffer)))))))
