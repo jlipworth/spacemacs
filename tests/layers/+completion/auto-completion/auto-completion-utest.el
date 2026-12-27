@@ -120,4 +120,28 @@ SMARTPARENS non-nil means to enable it first."
     (setq backends (flatten-tree backends))
     (should (memq 'company-files backends))
     (should (memq 'company-dabbrev backends))
+    ;; Users can enable this one with `company-dabbrev-code-modes'.
+    (should (memq 'company-dabbrev-code backends))
     (should-not (seq-intersection backends '(company-etags company-gtags)))))
+
+(ert-deftest spacemacs-text-mode-backends-are-set-before-company-loads ()
+  ;; The emoji layer adds its backend to `text-mode' without loading Company.
+  (let ((raw company-backends-text-mode-raw)
+        (hook text-mode-hook))
+    (unwind-protect
+        (progn
+          (makunbound 'company-backends-text-mode-raw)
+          (cl-letf (((symbol-function 'spacemacs//auto-completion-call-when-idle)
+                     #'ignore)
+                    ;; Do not run `:config', as if Company were not loaded.
+                    ((symbol-function 'eval-after-load) #'ignore))
+            (auto-completion/init-company))
+          (eval '(spacemacs|add-company-backends
+                   :backends company-emoji :modes text-mode)
+                t)
+          (let ((backends (flatten-tree company-backends-text-mode-raw)))
+            (should (memq 'company-emoji backends))
+            (should-not (seq-intersection backends
+                                          '(company-etags company-gtags)))))
+      (setq company-backends-text-mode-raw raw
+            text-mode-hook hook))))
