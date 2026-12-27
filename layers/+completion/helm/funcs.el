@@ -26,6 +26,17 @@
 (defvar spacemacs--helm-display-state nil
   "Saved (POPWIN-MODE . DISPLAY-BUFFER-ALIST) while Helm changes them.")
 
+(defun spacemacs//helm-load-when-idle (libraries)
+  "Load the first of LIBRARIES, and the others when Emacs is still idle.
+Input in between is handled first.  Stop when Helm is loaded."
+  (unless (featurep 'helm)
+    (let ((inhibit-message t))
+      (with-demoted-errors "Error loading Helm: %S"
+        (require (car libraries) nil t)))
+    (when (cdr libraries)
+      (run-with-idle-timer (time-add (or (current-idle-time) 2) 0.05) nil
+                           #'spacemacs//helm-load-when-idle (cdr libraries)))))
+
 (defun spacemacs//helm-cleanup ()
   "Cleanup some helm related states when quitting."
   ;; deactivate helm transient state if active when closing the helm buffer

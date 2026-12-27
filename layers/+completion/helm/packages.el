@@ -178,9 +178,8 @@
     (unless (or noninteractive (daemonp))
       (spacemacs/defer-until-after-user-config
        (lambda ()
-         (run-with-idle-timer 2 nil (lambda ()
-                                      (let ((inhibit-message t))
-                                        (require 'helm)))))))
+         (run-with-idle-timer 2 nil #'spacemacs//helm-load-when-idle
+                              spacemacs--helm-idle-libraries))))
     ;; avoid duplicates in `helm-M-x' history.
     (setq history-delete-duplicates t)
     ;; bind for helm-themes
