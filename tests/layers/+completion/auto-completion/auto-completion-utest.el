@@ -73,3 +73,15 @@ SMARTPARENS non-nil means to enable it first."
             (spacemacs//smartparens-disable-before-expand-snippet)
             (spacemacs//smartparens-restore-after-exit-snippet))
         (when loaded (setq smartparens-mode value))))))
+
+(ert-deftest spacemacs-company-popup-keeps-C-k-in-insert-state ()
+  (require 'company)
+  (let ((binding (lookup-key evil-insert-state-map (kbd "C-k"))))
+    (unwind-protect
+        (progn
+          ;; Killing a buffer that shows a popup starts without an end.
+          (run-hook-with-args 'company-completion-started-hook nil)
+          (run-hook-with-args 'company-completion-started-hook nil)
+          (run-hook-with-args 'company-completion-cancelled-hook nil)
+          (should (eq (lookup-key evil-insert-state-map (kbd "C-k")) binding)))
+      (define-key evil-insert-state-map (kbd "C-k") binding))))
