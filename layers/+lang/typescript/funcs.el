@@ -50,6 +50,7 @@
       (progn
         (unless typescript-lsp-linter
           (setq-local lsp-diagnostics-provider :none))
+        (spacemacs//javascript-select-lsp-server)
         (lsp-deferred))
     (message (concat "`lsp' layer is not installed, "
                      "please add `lsp' layer to your dotfile."))))

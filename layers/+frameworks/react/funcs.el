@@ -48,6 +48,7 @@
       (progn
         (unless javascript-lsp-linter
           (setq-local lsp-diagnostics-provider :none))
+        (spacemacs//javascript-select-lsp-server)
         (lsp-deferred))
     (message "`lsp' layer is not installed, please add `lsp' layer to your dotfile.")))
 
