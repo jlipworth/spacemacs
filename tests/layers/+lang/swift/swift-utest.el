@@ -59,3 +59,12 @@
         (kill-buffer repl))
       (when (buffer-live-p source)
         (kill-buffer source)))))
+
+(ert-deftest swift-company-is-set-up-for-the-first-buffer ()
+  (let (setup)
+    (cl-letf (((symbol-function 'spacemacs//swift-setup-company)
+               (lambda () (setq setup t))))
+      ;; Hooks for local variables run after `swift-mode-hook', too late for
+      ;; the functions that the setup adds to it.
+      (swift/post-init-company)
+      (should setup))))
