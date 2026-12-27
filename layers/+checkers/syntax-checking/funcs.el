@@ -57,6 +57,14 @@ start a program only to discard its result.  Check anyway if LSP does not start.
       (unless (bound-and-true-p lsp-mode)
         (flycheck-buffer-automatically 'mode-enabled)))))
 
+(defun spacemacs//flycheck-annotate-yield-to-lsp-ui ()
+  "Do not annotate the current line if `lsp-ui-sideline-mode' shows its errors."
+  (if (and lsp-ui-sideline-mode lsp-ui-sideline-show-diagnostics)
+      (setq-local flycheck-annotate-current-line-style nil)
+    (kill-local-variable 'flycheck-annotate-current-line-style))
+  (when (bound-and-true-p flycheck-annotate-mode)
+    (flycheck-annotate-mode 1)))        ; redraw
+
 ;; toggle flycheck window
 (defun spacemacs/toggle-flycheck-error-list ()
   "Toggle flycheck's error list window.
