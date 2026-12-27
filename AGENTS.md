@@ -12,6 +12,8 @@ Read `CLAUDE.md` for repository structure, conventions, and test commands.
 - For core tests use
   `sh .claude/skills/syncing-with-upstream/scripts/isolated-core-tests.sh`.
   Never symlink or hardlink live runtime state into a test directory.
+- `.fork-ci/run` (all checks of the CI, see `.fork-ci/README.md`) isolates itself
+  and is safe to run in any checkout.
 - Never restart, kill, or automate the user's primary Emacs instance.
 - Use batch/ERT tests when they are sufficient. Use an isolated GUI instance
   when a change needs full startup, restart, frame, font, image, color, or
