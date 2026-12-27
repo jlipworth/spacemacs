@@ -23,4 +23,4 @@
 
 ;; variables
 
-(spacemacs|define-jump-handlers dos-mode)
+(spacemacs|define-jump-handlers bat-mode bmx-navigate-to-symbol-at-point)
