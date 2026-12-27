@@ -221,10 +221,10 @@
               (let ((inhibit-read-only  t))
                 (erase-buffer)))
              ;; Check for man command and execute it.
-             ((string-match "^[ \t]*man[ \t]*" command)
+             ((string-match "^[ \t]*man[ \t]+" command)
               (comint-send-string proc "\n")
               (setq command (replace-regexp-in-string
-                             "^[ \t]*man[ \t]*" "" command))
+                             "^[ \t]*man[ \t]+" "" command))
               (setq command (replace-regexp-in-string
                              "[ \t]+$" "" command))
               (funcall 'man command))

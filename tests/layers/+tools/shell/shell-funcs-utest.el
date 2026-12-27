@@ -101,3 +101,17 @@ The current directory of Emacs has the sub-directories \"a\" and \"b\"."
       (spacemacs/shell-pop-inferior-shell nil)
       (should (equal shell-pop-internal-mode "shell"))
       (should (string-search "inferior-shell" shell-pop-internal-mode-buffer)))))
+
+(ert-deftest spacemacs-shell-man-command ()
+  (with-temp-buffer
+    (setq-local comint-input-sender nil)
+    (shell-comint-input-sender-hook)
+    (let (topics sent)
+      (cl-letf (((symbol-function 'man) (lambda (topic) (push topic topics)))
+                ((symbol-function 'comint-send-string) #'ignore)
+                ((symbol-function 'comint-simple-send)
+                 (lambda (_ command) (push command sent))))
+        (funcall comint-input-sender nil "manage.py runserver")
+        (funcall comint-input-sender nil " man  ls "))
+      (should (equal topics '("ls")))
+      (should (equal sent '("manage.py runserver"))))))
