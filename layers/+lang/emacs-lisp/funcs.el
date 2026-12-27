@@ -126,7 +126,7 @@ Requires smartparens because all movement is done using `sp-forward-symbol'."
           (sp-up-sexp)))
       (sp-up-sexp arg)
       (let ((ret-val (format ";; %S" (call-interactively 'eval-last-sexp))))
-        (goto-char (point-at-eol))
+        (goto-char (line-end-position))
         (open-line 1)
         (forward-line 1)
         (insert ret-val)))))
