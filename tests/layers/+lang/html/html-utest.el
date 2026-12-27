@@ -76,54 +76,151 @@
         (funcall command)))
     (buffer-string)))
 
-(defun html-test--tokens (text)
-  "Return TEXT with normalized whitespace outside of strings and comments.
-It becomes one space, or nothing next to braces and semicolons."
-  (with-temp-buffer
-    (insert text)
-    (scss-mode)
-    (goto-char (point-min))
-    (while (re-search-forward "[ \t\n]+" nil t)
-      (let ((end (point)) (beg (match-beginning 0)))
-        (cond ((nth 8 (save-excursion (syntax-ppss beg)))
-               (goto-char (1+ beg)))
-              (t (delete-region beg end)
-                 (unless (or (memq (char-before) '(nil ?\n ?{ ?} ?\;))
-                             (memq (char-after) '(nil ?{ ?} ?\;)))
-                   (insert " "))))))
-    (buffer-string)))
+;; This does not use the syntax tables of Emacs, unlike the tested commands.
+(defun html-test--tokens (text css)
+  "Return the tokens of TEXT, which is plain CSS if CSS is non-nil.
+Whitespace becomes one space, or nothing next to the braces of blocks and
+semicolons and after comments to the end of the line."
+  (let ((interpolation (if css "\\`never" "[#@]{"))
+        (word "\\(?:\\\\[[:xdigit:]]\\{1,6\\}[ \t\n]?\\|\\\\\\(?:.\\|\n\\)\\|[^][ \t\n(){};:,\"'/\\#@]\\)+")
+        tokens)
+    (with-temp-buffer
+      (insert text)
+      (goto-char (point-min))
+      (cl-labels
+          ((take (type) (push (cons type (match-string 0)) tokens)
+                 (goto-char (match-end 0)))
+           (skip-interpolation ()
+             ;; Point is after the opening brace.
+             (while (not (looking-at "}")) (next))
+             (forward-char))
+           (next ()
+             (cond
+              ((eobp) (error "Unexpected end"))
+              ((looking-at "[ \t\n]+") (take 'space))
+              ((looking-at "/\\*\\(?:.\\|\n\\)*?\\*/") (take 'comment))
+              ((and (not css) (looking-at "//.*\n")) (take 'line-comment))
+              ((looking-at "url([ \t\n]*[^\"' \t\n]")
+               (let ((beg (point)))
+                 (while (not (looking-at ")"))
+                   (cond ((looking-at "\\\\") (forward-char 2))
+                         ((looking-at interpolation)
+                          (goto-char (match-end 0))
+                          (let ((tokens nil)) (skip-interpolation)))
+                         (t (forward-char))))
+                 (forward-char)
+                 (push (cons 'url (buffer-substring beg (point))) tokens)))
+              ((looking-at "[\"']")
+               (let ((beg (point)) (quote (match-string 0)))
+                 (forward-char)
+                 (while (not (looking-at quote))
+                   (cond ((looking-at "\\\\") (forward-char 2))
+                         ((looking-at interpolation)
+                          (goto-char (match-end 0))
+                          (let ((tokens nil)) (skip-interpolation)))
+                         (t (forward-char))))
+                 (forward-char)
+                 (push (cons 'string (buffer-substring beg (point))) tokens)))
+              ((looking-at interpolation)
+               (take 'interpolation)
+               (skip-interpolation)
+               (push '(interpolation . "}") tokens))
+              ((looking-at "[{};]") (take 'break))
+              ((looking-at word) (take 'word))
+              ((looking-at "\\(?:.\\|\n\\)") (take 'other)))))
+        (while (not (eobp)) (next))))
+    (setq tokens (nreverse tokens))
+    (cl-loop for (prev token next) on (cons nil tokens)
+             while token
+             unless (and (eq (car token) 'space)
+                         (or (memq (car prev) '(nil break line-comment))
+                             (memq (car next) '(nil break))
+                             (equal (cdr next) "}")
+                             (member (cdr prev) '("#{" "@{"))))
+             collect (if (eq (car token) 'space) 'space token))))
 
-(defconst html-test--blocks
+(defconst html-test--css
   '("[data-v=\"{inside}\"] {color:red;}\n"
     "a[b='}'] { content: \"};{:\"; top: 0 } b { left: 0; }\n"
     "a { background: url(data:image/png;base64,x{y}); top: 0 }\n"
     "a { background: url( \"x;{\" ) no-repeat; }\n"
+    "a { background: url(a\\)b;c) no-repeat; left: 0 }\n"
     "a { /* { ; : */ top: 0; /* } */ left: 0 }\n"
-    "a {\n  top: 0; // } ; {\n\n  left: 0; // don't\n  /* two\n  lines; } */\n  right: 0\n}\nb { }\n"
+    "a {\n  /* two\n  lines; } */\n  right: 0\n}\nb { }\n"
     "@media (min-width: 1px) { a { top: 0; } b:hover { left: 0 } }\n"
     "@media print {\n  a,\n  b > c {\n    margin: 0\n      auto;\n  }\n  d { top: 0 } e { left: 0; }\n}\n"
+    "p{x:1;} a{--token: foo\\;bar;} b{color:blue;}\n"
+    "a{--a: x\\{y;--b: x\\}y;--c: x\\:y;--d: x\\\"y;--e: x\\\\;--f: 1} b{c:d;}\n"
+    "a {\n  --a: x\\{\n    y;\n  --b: x\\;\n    y;\n  --c: x\\}\n    y;\n}\n"
+    "a{--json: {\"a;b\": [1, 2]; c: d};--empty: ;--x:{a:b;c:d};} b{c:d;}\n"
+    ".a\\:hover\\{b\\;c {top:0;left:0} .d\\} {top:0;left:0}\n"
+    "a{content:\"\\\";\\\\\";top:0;left:\"\\201C ;\"}\n"
+    "a {\n  b: \\20\n    x;\n  c: \\20  y;\n}\n"
+    "a { b: \\20\n z; c { top: 0; left: 0 } }\n"
+    "a { b: c\\ ; content: \"x\\\n  y\"; }\n")
+  "CSS with braces and semicolons in unusual places.")
+
+(defconst html-test--interpolation
+  '("a {\n  top: 0; // } ; {\n\n  left: 0; // don't\n  right: 0\n}\nb { }\n"
     ".a { &:hover { top: 0; } width: calc(1px + #{$b}); #{$c}: 1; }\n"
     ".a-#{$b} { top: map.get((a: 1, b: 2), b); }\n"
-    "a { b: c\\ ; content: \"x\\\n  y\"; }\n")
-  "Style sheets with braces and semicolons in unusual places.")
+    ".a-#{$x} {color:red;} .b { .c-#{f(\"{;\")}-d {top:0;left:0} }\n"
+    "a{b-#{$x}-c:1;#{$y}:2;z:x#{$z}y;}\n"
+    "a {\n  b: #{$x}\n    #{\n      $y\n    }\n    z;\n}\n"
+    "a{content:\"#{$a};{\";top:0;} b{c:d;}\n"
+    "a{content: \"#{\"a;b\"}\";top:0;} b{c:d;}\n"
+    "a{content: \"#{f('a;b', \"}\")}\";top:0;}\n"
+    "a{content: \"#{\"it's\"}\";top:0;} b{c:d;} c{e:'f;g';h:i}\n"
+    "a{content: \"#{f('k')}\";top:0;}\n"
+    "a{b: \"\\#{;\";top:0;}\n"
+    "a{b:url(x#{$y};z);c:url(#{f(\"a;b\")}/x;y);top:0;}\n")
+  "SCSS with interpolation, and Less if \"#\" is replaced with \"@\".")
 
 (ert-deftest html-css-fold-keeps-the-meaning ()
   "Call both commands at every position of every style sheet."
-  (dolist (text html-test--blocks)
-    (let ((tokens (html-test--tokens text)))
-      (dolist (command '(spacemacs/css-contract-statement
-                         spacemacs/css-expand-statement))
-        (dotimes (i (1+ (length text)))
-          (let ((result
-                 (with-temp-buffer
-                   (insert text)
-                   (scss-mode)
-                   (goto-char (1+ i))
-                   (let ((inhibit-message t))
-                     (condition-case nil (funcall command) (user-error nil)))
-                   (buffer-string))))
-            (should (equal (list command i tokens)
-                           (list command i (html-test--tokens result))))))))))
+  (require 'less-css-mode)
+  (dolist (mode '(css-mode scss-mode less-css-mode))
+    (dolist (text (append html-test--css
+                          (pcase mode
+                            ('scss-mode html-test--interpolation)
+                            ('less-css-mode
+                             (mapcar (lambda (it) (string-replace "#{" "@{" it))
+                                     html-test--interpolation)))))
+      (let* ((css (eq mode 'css-mode))
+             (tokens (html-test--tokens text css)))
+        (dolist (command '(spacemacs/css-contract-statement
+                           spacemacs/css-expand-statement))
+          (dotimes (i (1+ (length text)))
+            (let ((result
+                   (with-temp-buffer
+                     (insert text)
+                     (funcall mode)
+                     (goto-char (1+ i))
+                     (let ((inhibit-message t))
+                       (condition-case nil (funcall command) (user-error nil)))
+                     (buffer-string))))
+              (unless (equal text result)
+                (should (equal (list mode command i tokens)
+                               (list mode command i
+                                     (html-test--tokens result css))))))))))))
+
+(ert-deftest html-css-fold-with-escapes-and-interpolation ()
+  (let ((expand #'spacemacs/css-expand-statement))
+    (should (equal "p{x:1;} a{\n  --token: foo\\;bar;\n} b{color:blue;}\n"
+                   (html-test--fold
+                    expand "p{x:1;} a{--token: foo\\;bar;} b{color:blue;}\n"
+                    0 "a{")))
+    (dolist (selector '(".a-#{$x}" ".a-@{x}" ".#{$x}-#{f(\"{;\")}:hover"))
+      (should (equal (concat selector " {\n  color:red;\n}\n")
+                     (html-test--fold expand (concat selector " {color:red;}\n"))))
+      (should (equal (concat ".b {\n  " selector " {\n    color:red;\n  }\n}\n")
+                     (html-test--fold
+                      expand (concat ".b {\n  " selector " {color:red;}\n}\n")
+                      1))))
+    (should (equal "a {\n  b: \"\\201C\";\n  c: \"#{$x};\";\n  d: #{f(\";\")};\n}\n"
+                   (html-test--fold
+                    expand
+                    "a {b: \"\\201C\"; c: \"#{$x};\"; d: #{f(\";\")};}\n")))))
 
 (ert-deftest html-css-fold-block-at-point ()
   (let ((expand #'spacemacs/css-expand-statement)
@@ -145,7 +242,8 @@ It becomes one space, or nothing next to braces and semicolons."
                    (html-test--fold contract text)))))
 
 (ert-deftest html-css-fold-refuses-unclear-blocks ()
-  (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"))
+  (dolist (text '("a: b;\n" "a { top: 0;\n" "a { top: (0; }\n" "a { b: c\\ ; }\n"
+                  "a { b: \"#{\"a;b\"}\"; }\n"))
     (should-error (html-test--fold #'spacemacs/css-expand-statement text)
                   :type 'user-error)))
 
