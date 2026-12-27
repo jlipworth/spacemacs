@@ -104,6 +104,7 @@
           company-dabbrev-ignore-case nil
           company-dabbrev-other-buffers t
           company-dabbrev-downcase nil)
+    (spacemacs//auto-completion-call-when-idle (lambda () (require 'company)))
 
     :config
     (spacemacs|diminish company-mode " ⓐ" " a")
@@ -318,6 +319,7 @@
     (spacemacs/add-to-hooks 'spacemacs/load-yasnippet '(prog-mode-hook
                                                         markdown-mode-hook
                                                         org-mode-hook))
+    (spacemacs//auto-completion-call-when-idle #'spacemacs//enable-yas-global-mode)
 
     :config
     (spacemacs|diminish yas-minor-mode " ⓨ" " y")
