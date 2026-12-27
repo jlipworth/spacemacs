@@ -409,6 +409,12 @@
                python-pytest-repeat
                python-pytest-dispatch)
     :config
+    ;; The default is t in any Emacs with tree-sitter support, but running the
+    ;; test at point then fails unless the Python grammar is installed too.
+    (setq python-pytest-use-treesit
+          (and python-pytest-use-treesit
+               (treesit-available-p)
+               (treesit-language-available-p 'python)))
     (advice-add #'python-pytest--get-buffer :around #'spacemacs/around-python-pytest--get-buffer)
     (advice-add #'python-pytest--project-root :around #'spacemacs/around-python-pytest--project-root)))
 

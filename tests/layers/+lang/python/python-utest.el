@@ -885,3 +885,21 @@
             (with-current-buffer buf
               (should (string-match-p "^output$" (buffer-string))))
             (setq buffer-file-name nil)))))))
+
+(ert-deftest python-pytest-needs-the-grammar-for-tree-sitter ()
+  (dolist (case '((t t t) (t nil nil) (nil t nil)))
+    (python-test--run-isolated
+     `(let ((native-comp-enable-subr-trampolines nil))
+        (push temporary-file-directory load-path)
+        (with-temp-file (expand-file-name "python-pytest.el" temporary-file-directory)
+          (insert "(defvar python-pytest-use-treesit t)
+(defun python-pytest--get-buffer ())
+(defun python-pytest--project-root ())
+(provide 'python-pytest)"))
+        (cl-letf (((symbol-function 'treesit-available-p) (lambda () t))
+                  ((symbol-function 'treesit-language-available-p)
+                   (lambda (language) (and (eq language 'python) ,(nth 1 case)))))
+          (setq python-pytest-use-treesit ,(nth 0 case))
+          (python/init-python-pytest)
+          (require 'python-pytest)
+          (should (eq python-pytest-use-treesit ,(nth 2 case))))))))
