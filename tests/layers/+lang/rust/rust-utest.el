@@ -120,12 +120,11 @@ The fake rustfmt adds a line with its arguments to the file."
             make-backup-files nil
             rustic-cargo-bin
             (funcall script "cargo"
-                     (format "echo '%s'"
+                     (format "echo \"$*\" >> '%s'; echo '%s'"
+                             (expand-file-name "cargo.log" dir)
                              (json-serialize
                               `((root . ,(expand-file-name "Cargo.toml" dir))
-                                (packages . [((manifest_path . "/other/Cargo.toml")
-                                              (edition . "2018"))
-                                             ((manifest_path
+                                (packages . [((manifest_path
                                                . ,(expand-file-name "Cargo.toml" dir))
                                               (edition . "2024"))])))))
             rustic-rustfmt-bin
@@ -145,25 +144,6 @@ The fake rustfmt adds a line with its arguments to the file."
                   (buffer-string)))
         ,form))))
 
-(ert-deftest rust-rustfmt-gets-the-edition-of-the-crate ()
-  "The edition comes from Cargo, unless the user sets one."
-  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
-  (rust-test--run-with-rustfmt
-   '(progn
-      (should (equal (save "fn a() {}\n") "fn a() {}\n// --edition 2024\n"))
-      ;; A cargo command saves the buffer first, then formats the file.
-      (erase-buffer)
-      (insert "fn b() {}\n")
-      (let ((compilation-ask-about-save nil)
-            (rustic-list-project-buffers-function 'buffer-list))
-        (rustic-save-some-buffers t))
-      (should (equal (buffer-string) "fn b() {}\n// --edition 2024\n"))
-      (let ((rustic-rustfmt-args "--edition 2021"))
-        (should (equal (save "fn c() {}\n") "fn c() {}\n// --edition 2021\n")))
-      ;; Cargo fails: as before.
-      (let ((rustic-cargo-bin "false"))
-        (should (equal (save "fn d() {}\n") "fn d() {}\n//\n"))))))
-
 (ert-deftest rust-format-on-save-leaves-cargo-alone ()
   "Saving formats beside a running program, and does not ask to kill it."
   (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
@@ -173,17 +153,47 @@ The fake rustfmt adds a line with its arguments to the file."
                                  :command '("sleep" "30"))))
       (cl-letf (((symbol-function 'yes-or-no-p)
                  (lambda (question) (push question questions) nil)))
-        (should (equal (save "fn a() {}\n") "fn a() {}\n// --edition 2024\n"))
+        (should (equal (save "fn a() {}\n") "fn a() {}\n//\n"))
         (should-not questions)
         (should (process-live-p program))
         ;; Commands that need cargo still ask.
         (should-error (rustic-compilation-process-live t))
-        (delete-process program)
-        ;; A second rustfmt would use the same buffer.
-        (setq program (make-process :name rustic-format-process-name :noquery t
-                                    :command '("sleep" "30")))
-        (should (equal (save "fn b() {}\n") "fn b() {}\n"))
         (delete-process program)))))
+
+(ert-deftest rust-format-on-save-still-asks-if-it-does-not-wait ()
+  "Without waiting, the result of rustfmt would erase what is typed meanwhile."
+  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
+  (rust-test--run-with-rustfmt
+   '(cl-flet ((questions-with (name)
+                (let ((program (make-process :name name :noquery t
+                                             :command '("sleep" "30")))
+                      questions)
+                  (cl-letf (((symbol-function 'yes-or-no-p)
+                             (lambda (question) (push question questions) nil)))
+                    (erase-buffer)
+                    (insert "fn a() {}\n")
+                    (ignore-errors (rustic-before-save-hook))
+                    (delete-process program)
+                    (should (equal (buffer-string) "fn a() {}\n"))
+                    (length questions)))))
+      (let ((rustic-format-on-save-method 'rustic-format-buffer))
+        (should (= 1 (questions-with rustic-run-process-name))))
+      ;; A `rustic-format-buffer' that is still running.
+      (should (= 1 (questions-with rustic-format-process-name))))))
+
+(ert-deftest rust-format-on-save-runs-only-rustfmt ()
+  "Saving asks cargo for no metadata, and rustfmt gets the user's arguments."
+  (skip-unless (and (rust-test--rustic-p) (file-executable-p "/bin/sh")))
+  (rust-test--run-with-rustfmt
+   '(progn
+      ;; The configuration file of rustfmt decides about the edition.
+      (write-region "edition = \"2021\"\n" nil (expand-file-name "rustfmt.toml" dir))
+      (should (equal (save "fn a() {}\n") "fn a() {}\n//\n"))
+      (let ((rustic-rustfmt-args "--edition 2018"))
+        (should (equal (save "fn b() {}\n") "fn b() {}\n// --edition 2018\n")))
+      (should-not (with-temp-buffer
+                    (insert-file-contents (expand-file-name "cargo.log" dir))
+                    (search-forward "metadata" nil t))))))
 
 ;;; Loading Rustic
 
