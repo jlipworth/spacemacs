@@ -31,21 +31,12 @@
 (defun ansible/init-ansible ()
   (use-package ansible
     :defer t
-    :commands ansible-auto-decrypt-encrypt
     :init
     (add-hook 'yaml-mode-hook 'spacemacs/ansible-maybe-enable)
-    (put 'ansible-vault-password-file 'safe-local-variable #'stringp)
-    (if ansible-auto-encrypt-decrypt
-        ;; add this hook to local-vars-hook to allow users to specify
-        ;; a password file in directory local variables
-        (add-hook 'yaml-mode-local-vars-hook
-                  'spacemacs/ansible-auto-decrypt-encrypt-vault)
-      (remove-hook 'yaml-mode-local-vars-hook
-                   'spacemacs/ansible-auto-decrypt-encrypt-vault))
-    :config
-    (spacemacs/set-leader-keys-for-minor-mode 'ansible
-      "bd" 'ansible-decrypt-buffer
-      "be" 'ansible-encrypt-buffer)))
+    ;; Earlier versions of the layer decrypted vault files here, which erased
+    ;; them.  Also stop that when the layer is reloaded in a running Emacs.
+    (remove-hook 'yaml-mode-local-vars-hook
+                 'spacemacs/ansible-auto-decrypt-encrypt-vault)))
 
 (defun ansible/init-ansible-doc ()
   (use-package ansible-doc
