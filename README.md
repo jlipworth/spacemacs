@@ -66,7 +66,7 @@ polished set-up, focused on *ergonomics*, *mnemonics* and *consistency*.
 
 Just clone and launch it, then press the space bar to explore the interactive
 list of carefully-chosen key bindings. You can also press the home buffer's
-`[?]` button for some great first key bindings to try.
+`[Search]` button to look things up in the documentation.
 
 Spacemacs can be used naturally by both Emacs and Vim users -- you can even mix
 the two editing styles. Being able to quickly switch between input styles, makes
