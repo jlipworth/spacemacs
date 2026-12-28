@@ -6,7 +6,8 @@
   "status": "queued",
   "priority": "P3",
   "dependsOn": [
-    "markdown-mode-hot-paths"
+    "markdown-mode-inline-generic-iterative",
+    "markdown-mode-list-items-o1"
   ],
   "source": {
     "repo": "jlipworth/markdown-mode",
@@ -17,7 +18,7 @@
       "Isolate and silence native code-block fontification"
     ],
     "shas": [
-      "e90caf7"
+      "5f5852b"
     ]
   },
   "upstreamIssues": [],

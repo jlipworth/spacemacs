@@ -1,0 +1,27 @@
+{
+  "id": "markdown-mode-inline-generic-iterative",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Make markdown-match-inline-generic iterative to avoid nesting error",
+  "status": "queued",
+  "priority": "P2",
+  "dependsOn": [
+    "markdown-mode-defer-requires"
+  ],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Make markdown-match-inline-generic iterative to avoid nesting error"
+    ],
+    "shas": [
+      "dfd326e"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "Bug fix: font-lock-ensure fails with max-lisp-eval-depth at ~1,700 links because markdown-match-inline-generic recurses per skipped match. Also guards against infinite loop on stale code-block bounds. Branch fresh from upstream/master and add CHANGES.md Bug fixes entry."
+}

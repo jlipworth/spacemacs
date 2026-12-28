@@ -1,0 +1,27 @@
+{
+  "id": "markdown-mode-eldoc-short-circuit",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Check hiding options before scanning in markdown-eldoc-function",
+  "status": "queued",
+  "priority": "P3",
+  "dependsOn": [
+    "markdown-mode-defer-requires"
+  ],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/markdown-cleanup",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Check hiding options before scanning in markdown-eldoc-function"
+    ],
+    "shas": [
+      "94ecd57"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": null,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "9-line condition reorder: check markdown-hide-urls/markdown-hide-markup before thing-at-point-looking-at or markdown-code-block-at-point-p (~0.15 ms/call in a small buffer when hiding is off). Branch fresh from upstream/master."
+}

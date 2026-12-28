@@ -1,0 +1,27 @@
+{
+  "id": "markdown-mode-list-items-o1",
+  "targetRepo": "jrblevin/markdown-mode",
+  "targetBase": "master",
+  "title": "Avoid quadratic line counting in markdown-syntax-propertize-list-items",
+  "status": "open",
+  "priority": "P2",
+  "dependsOn": [
+    "markdown-mode-defer-requires"
+  ],
+  "source": {
+    "repo": "jlipworth/markdown-mode",
+    "localPath": "~/Projects/markdown-mode",
+    "branch": "perf/list-items-o1",
+    "baseRef": "upstream/master",
+    "subjects": [
+      "Avoid quadratic line counting in markdown-syntax-propertize-list-items"
+    ],
+    "shas": [
+      "e78a36f"
+    ]
+  },
+  "upstreamIssues": [],
+  "pr": 971,
+  "tracking": "jlipworth/spacemacs#62",
+  "notes": "3-line perf fix: replace per-item line-number-at-pos with (< prev-list-pos (line-beginning-position 0)). N=20 p50/p95: 8k 211.0/216.5 -> 43.7/50.1 ms (4.8x); 16k 759.6/803.8 -> 86.2/94.1 ms (8.8x)."
+}
