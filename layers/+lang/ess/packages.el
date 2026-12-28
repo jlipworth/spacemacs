@@ -28,7 +28,7 @@
     (ess :location (recipe
                     :fetcher github
                     :repo "jlipworth/ESS"
-                    :commit "46714273419420ddda2f52ca97b57538c3958854"
+                    :commit "795cbb12d61fce2d993893f103b978724025dd25"
                     :files ("lisp/*.el"
                             "doc/ess.texi"
                             ("etc" "etc/*")
