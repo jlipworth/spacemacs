@@ -4,7 +4,7 @@
   "targetRepo": "emacs-ess/ESS",
   "targetBase": "master",
   "title": "ess-tracebug.el loads tramp at runtime due to eval-and-compile (contradicting comment on line 99)",
-  "status": "open",
+  "status": "merged",
   "priority": "P2",
   "dependsOn": [],
   "source": {

@@ -13,7 +13,7 @@
       "[core] Avoid double startup-list rendering and premature recentf-mode toggle"
     ],
     "shas": [
-      "fca6387af"
+      "04db58cc5"
     ]
   },
   "upstreamIssues": [],

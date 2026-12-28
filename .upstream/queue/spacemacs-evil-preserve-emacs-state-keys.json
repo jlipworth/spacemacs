@@ -14,8 +14,8 @@
       "[evil] Preserve native Magit section and Ediff keys in Emacs state"
     ],
     "shas": [
-      "cb492c339",
-      "4d66aade8"
+      "cc0ed6f8d",
+      "a0a1e89c1"
     ]
   },
   "upstreamIssues": [

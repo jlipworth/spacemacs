@@ -15,9 +15,9 @@
       "[latex] Short-circuit xetex lookup, fix hook hygiene and evil-tex load order"
     ],
     "shas": [
-      "51e86c8f7",
-      "3901cb7bc",
-      "7ba6c6958"
+      "b4c3f612c",
+      "d1ba666f7",
+      "4007bc538"
     ]
   },
   "upstreamIssues": [],

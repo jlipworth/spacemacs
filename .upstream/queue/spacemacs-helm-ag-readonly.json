@@ -14,8 +14,8 @@
       "[helm] Test helm-ag highlighting in read-only result buffers"
     ],
     "shas": [
-      "156cff7d5",
-      "a0fd7d4aa"
+      "1e077395e",
+      "a1731dd9c"
     ]
   },
   "upstreamIssues": [

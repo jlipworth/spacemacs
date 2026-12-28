@@ -14,8 +14,8 @@
       "[core] Test alternate-buffer across layout boundaries and predicate restoration"
     ],
     "shas": [
-      "08d5a7198",
-      "dbef6f655"
+      "33a182be2",
+      "7bcad8f0d"
     ]
   },
   "upstreamIssues": [

@@ -14,7 +14,7 @@
       "[pdf] Fix shadowed annotation key, respect pdf-view-use-scaling, complete transient state"
     ],
     "shas": [
-      "3237d27ae"
+      "f2b16e6d4"
     ]
   },
   "upstreamIssues": [],

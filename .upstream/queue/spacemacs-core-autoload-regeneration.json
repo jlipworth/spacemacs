@@ -15,9 +15,9 @@
       "[core] Preserve unrelated files during autoload regeneration"
     ],
     "shas": [
-      "7f7cd81d5",
-      "1d8c4c816",
-      "fd8803746"
+      "39ce68f36",
+      "016f359af",
+      "d6f61a343"
     ]
   },
   "upstreamIssues": [

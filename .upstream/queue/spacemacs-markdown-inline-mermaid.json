@@ -15,8 +15,8 @@
       "[markdown] Prune inline Mermaid cache and fix theme change in hidden buffers"
     ],
     "shas": [
-      "902e38896",
-      "bbaaf039a"
+      "4dffe3933",
+      "11d1fe72b"
     ]
   },
   "upstreamIssues": [],

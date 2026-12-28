@@ -4,7 +4,7 @@
   "targetRepo": "alphapapa/org-rifle",
   "targetBase": "master",
   "title": "Fix Org 9.x timestamp/link compatibility and speed up fontification and search",
-  "status": "draft",
+  "status": "open",
   "priority": "P2",
   "dependsOn": [],
   "source": {

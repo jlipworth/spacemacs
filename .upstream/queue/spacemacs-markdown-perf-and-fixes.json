@@ -16,10 +16,10 @@
       "[markdown] Harden table detection, code-block fontification, deferred default bindings, header nav, and view-mode quit"
     ],
     "shas": [
-      "440212cbe",
-      "1de9b0c55",
-      "3a902dd59",
-      "28b38f083"
+      "a257c31c4",
+      "ee2b87a36",
+      "c4a21dcce",
+      "e3282641c"
     ]
   },
   "upstreamIssues": [],

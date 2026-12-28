@@ -22,16 +22,16 @@
       "[org] Fix fast-skip preview guard for startup (org-link-preview '(16)) refresh"
     ],
     "shas": [
-      "80e133db1",
-      "99729d17f",
-      "9c973055e",
-      "b3625aeb7",
-      "ab23639b8",
-      "7893c3d91",
-      "28f0a1199",
-      "0fc82badd",
-      "378583b4f",
-      "c9747a394"
+      "e5421f075",
+      "ee48d3fbd",
+      "8db3bd8a8",
+      "cac261a41",
+      "ffc6b2953",
+      "8f610dee5",
+      "be347a797",
+      "f6f7f300b",
+      "25720bcbf",
+      "06bfa085b"
     ]
   },
   "upstreamIssues": [],
