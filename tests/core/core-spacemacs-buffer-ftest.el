@@ -188,7 +188,6 @@
                      (setq fit-height-seen spacemacs-buffer--startup-list-line-height)
                      (funcall orig-fit-height)))
                   ((symbol-function 'spacemacs-buffer//notes-redisplay-current-note) #'ignore)
-                  ((symbol-function 'spacemacs-buffer//insert-footer) #'ignore)
                   ((symbol-function 'configuration-layer/display-summary) #'ignore)
                   ((symbol-function 'spacemacs//redisplay) #'ignore))
           ;; First render and second refresh (while `spacemacs-buffer-mode' is read-only)
@@ -275,3 +274,56 @@
         (cancel-timer spacemacs-buffer--resize-timer))
       (when (buffer-live-p buf)
         (kill-buffer buf)))))
+
+(ert-deftest test-git-status-text--describes-the-checkout ()
+  "The status line tells a clean checkout from one with work to push."
+  (should (equal "working ✓ up to date"
+                 (substring-no-properties
+                  (spacemacs-buffer//git-status-text
+                   "# branch.oid 123\n# branch.head working\n# branch.upstream origin/working\n# branch.ab +0 -0\n"))))
+  (should (equal "working 1 changed, 2 unpushed, 13 behind"
+                 (substring-no-properties
+                  (spacemacs-buffer//git-status-text
+                   "# branch.head working\n# branch.ab +2 -13\n1 .M N... 100644 100644 100644 1 2 init.el\n"))))
+  (should (equal "topic no upstream"
+                 (substring-no-properties
+                  (spacemacs-buffer//git-status-text "# branch.head topic\n")))))
+
+(ert-deftest test-insert-status--updates-its-line-in-a-narrowed-buffer ()
+  "A late Git result replaces the status line, not the text being drawn."
+  (with-temp-buffer
+    (insert "[Rollback]\n")
+    (let ((spacemacs-buffer--status-marker (point-marker))
+          (spacemacs-buffer--status-summary "1.0 s")
+          (spacemacs-buffer--status-git nil)
+          (spacemacs-buffer--window-width 0))
+      (insert "\nErrors")
+      (spacemacs-buffer//insert-status)
+      (setq spacemacs-buffer--status-git "working")
+      (narrow-to-region (line-beginning-position) (point-max))
+      (spacemacs-buffer//insert-status)
+      (widen)
+      (should (equal "[Rollback]\n1.0 s · working\nErrors" (buffer-string))))))
+
+(ert-deftest test-toggle-note--opens-and-closes-below-the-status-line ()
+  "The quick help sits between the status line and the startup lists."
+  (let ((spacemacs-buffer--current-note-type nil)
+        (spacemacs-buffer--note-widgets nil)
+        (spacemacs-buffer--window-width 80)
+        (spacemacs-buffer--release-note-version nil)
+        (spacemacs-buffer--status-git nil))
+    (cl-letf (((symbol-function 'spacemacs/dump-vars-to-file) #'ignore))
+      (with-temp-buffer
+        (spacemacs-buffer//insert-buttons)
+        (let ((spacemacs-buffer--status-summary "STATUS"))
+          (spacemacs-buffer//insert-status))
+        (goto-char (point-max))
+        (insert "\nLISTS")
+        (spacemacs-buffer/toggle-note 'quickhelp)
+        (goto-char (point-min))
+        (search-forward "STATUS")
+        (search-forward "Quick Help")
+        (search-forward "[Close note")
+        (save-excursion (should (search-forward "LISTS" nil t)))
+        (widget-apply (widget-at (1- (point))) :action)
+        (should (looking-at-p "\\[Search\\]"))))))

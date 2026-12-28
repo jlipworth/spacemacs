@@ -349,7 +349,7 @@ Emacs. If you prefer, you can use the command
 =configuration-layer/update-packages= instead of the button.
 
 If anything goes wrong you should be able to rollback the update by pressing
-~RET~ or clicking on the =[Rollback Package Update]= link in the startup page
+~RET~ or clicking on the =[Rollback]= link in the startup page
 and choosing a rollback slot (sorted by date). This button uses the command
 =configuration-layer/rollback=.
 

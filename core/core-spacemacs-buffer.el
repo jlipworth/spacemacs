@@ -31,10 +31,8 @@
   (defvar dotspacemacs-startup-banner)
   (defvar dotspacemacs-startup-banner-scale)
   (defvar dotspacemacs-startup-buffer-show-icons)
-  (defvar spacemacs-badge-official-png)
   (defvar spacemacs-banner-directory)
   (defvar spacemacs-banner-official-png)
-  (defvar spacemacs-gplv3-official-png)
   (defvar spacemacs-version)
   (defvar configuration-layer-error-count))
 
@@ -45,7 +43,7 @@
 (defconst spacemacs-buffer-name "*spacemacs*"
   "The name of the spacemacs buffer.")
 
-(defconst spacemacs-buffer-logo-title "[S P A C E M A C S]"
+(defconst spacemacs-buffer-logo-title "Jonny's Spacemacs"
   "The title displayed beneath the logo.")
 
 (defconst spacemacs-buffer-buttons-startup-lists-offset 25
@@ -210,19 +208,12 @@ Cate special text banner can de reachable via `998', `cat' or `random*'.
   "Decide of the startup note and display it if relevant."
   (when (file-exists-p spacemacs-buffer--cache-file)
     (load spacemacs-buffer--cache-file nil (not init-file-debug)))
-  (cond
-   (spacemacs-buffer--fresh-install
-    ;; we assume the user is  new to spacemacs and open the quickhelp
+  (when spacemacs-buffer--fresh-install
+    ;; we assume the user is new to spacemacs and open the quickhelp
     (spacemacs-buffer/toggle-note 'quickhelp)
     (setq spacemacs-buffer--release-note-version spacemacs-version)
     (spacemacs/dump-vars-to-file '(spacemacs-buffer--release-note-version)
                                  spacemacs-buffer--cache-file))
-   ((or (not spacemacs-buffer--release-note-version)
-        (version< spacemacs-buffer--release-note-version
-                  spacemacs-version))
-    ;; check the variable spacemacs-buffer--release-note-version
-    ;; to decide whether we show the release note
-    (spacemacs-buffer/toggle-note 'release-note)))
   (spacemacs//redisplay))
 
 (defun spacemacs-buffer//choose-banner ()
@@ -292,9 +283,9 @@ Returns height in units of line height with a minimum of 1."
                   (line-number-at-pos)))))
          ;; We determine the maximum available banner height by subtracting the
          ;; number of lines in the home buffer contents (excl. logo and
-         ;; startup-list), i.e. `26', and the number of lines in the startup
+         ;; startup-list), i.e. `12', and the number of lines in the startup
          ;; list from the total available text lines
-         (image-height (- (window-text-height) 26 startup-list-line-height)))
+         (image-height (- (window-text-height) 12 startup-list-line-height)))
     ;; return image-height with minimum of 3 line heights
     (max image-height 3)))
 
@@ -414,49 +405,6 @@ Right justified, based on the Spacemacs buffers window width."
           (apply (intern (format "%s-icon-for-file" font)) (file-name-nondirectory path) (or args '(:height 0.8 :v-adjust -0.05)))))
     str))
 
-(defun spacemacs-buffer//insert-footer ()
-  "Insert the footer of the home buffer."
-  (save-excursion
-    (let* ((badge-path spacemacs-badge-official-png)
-           (badge (when (and (display-graphic-p)
-                             (image-type-available-p
-                              (intern (file-name-extension badge-path))))
-                    (create-image badge-path)))
-           (badge-size (when badge (car (image-size badge))))
-           (build-by (concat "Made with "
-                             (spacemacs-buffer//font-icons-icon "heart" 'heart)
-                             " by the community"))
-           (proudly-free "Proudly free software")
-           (gplv3-path spacemacs-gplv3-official-png)
-           (gplv3 (when (and (display-graphic-p)
-                             (image-type-available-p
-                              (intern (file-name-extension gplv3-path))))
-                    (create-image gplv3-path)))
-           (gplv3-size (when gplv3 (car (image-size gplv3))))
-           (buffer-read-only nil))
-      (goto-char (point-max))
-      (spacemacs-buffer/insert-page-break)
-      (insert "\n")
-      (when badge
-        (insert-image badge)
-        (spacemacs-buffer//center-line badge-size)
-        (insert "\n\n"))
-      (insert build-by)
-      (spacemacs-buffer//center-line (length build-by))
-      (insert "\n\n")
-      (widget-create 'url-link
-                     :tag proudly-free
-                     :help-echo "What is free software?"
-                     :mouse-face 'highlight
-                     :follow-link "\C-m"
-                     "https://www.gnu.org/philosophy/free-sw.en.html")
-      (spacemacs-buffer//center-line (+ 2 (length proudly-free)))
-      (when gplv3
-        (insert "\n\n")
-        (insert-image gplv3)
-        (spacemacs-buffer//center-line gplv3-size)
-        (insert "\n")))))
-
 (defmacro spacemacs-buffer||notes-adapt-caption-to-width (caption
                                                           caption-length
                                                           width)
@@ -573,8 +521,8 @@ BOTCAPTION: a text to be encrusted at the bottom of the frame.
 ADDITIONAL-WIDGETS: a function for inserting a widget under the frame."
   (save-excursion
     (goto-char (point-min))
-    (search-forward "Search in Spacemacs\]" nil "move to limit") ; TODO: this is dirty
-    (forward-line)
+    (search-forward "Rollback\]" nil "move to limit") ; TODO: this is dirty
+    (forward-line 2)                    ; skip the status line
     (let* ((buffer-read-only nil)
            (note (concat "\n"
                          (spacemacs-buffer//notes-render-framed-text file
@@ -684,7 +632,7 @@ ADDITIONAL-WIDGETS: a function for inserting a widget under the frame."
                            :action
                            (lambda (&rest ignore)
                              (spacemacs-buffer/toggle-note 'quickhelp)
-                             (search-backward "[?"))
+                             (search-backward "[Search"))
                            :mouse-face 'highlight
                            :follow-link "\C-m"))
            ;; center the buttons: Evil Tutorial, Emacs Tutorial, etc.
@@ -754,7 +702,7 @@ ADDITIONAL-WIDGETS: a function for inserting a widget under the frame."
                            :action
                            (lambda (&rest ignore)
                              (spacemacs-buffer/toggle-note 'release-note)
-                             (search-backward "[Release"))
+                             (search-backward "[Search"))
                            :mouse-face 'highlight
                            :follow-link "\C-m"))
            ;; center the buttons: Click here for full change log and Close note
@@ -889,7 +837,7 @@ If MESSAGEBUF is not nil then MSG is also written in message buffer."
     "Given a string, return a spacemacs-buffer function name.
 
 Given:           Return:
-\"[?]\"            \"spacemacs-buffer/jump-to-[?]\"
+\"[Search]\"       \"spacemacs-buffer/jump-to-[search]\"
 \"Recent Files:\"  \"spacemacs-buffer/jump-to-recent-files\""
     (let ((s (downcase str)))
       ;; remove last char if it's a colon
@@ -941,85 +889,24 @@ REAL-WIDTH: the real width of the line.  If the line contains an image, the size
     (insert (make-string margin ?\s))
     (end-of-line)))
 
+(defvar spacemacs-buffer--status-marker nil
+  "The beginning of the status line in the home buffer.")
+
+(defvar spacemacs-buffer--status-summary nil
+  "The part of the status line about the startup.")
+
+(defvar spacemacs-buffer--status-process nil
+  "The latest Git process for the status line.")
+
+(defvar spacemacs-buffer--status-git nil
+  "The part of the status line about the Git checkout of Spacemacs.")
+
 (defun spacemacs-buffer//insert-buttons ()
   "Create and insert the interactive buttons under Spacemacs banner."
   (goto-char (point-max))
-  (spacemacs-buffer||add-shortcut "m" "[?]" t)
+  (spacemacs-buffer||add-shortcut "m" "[Search]" t)
   (widget-create 'url-link
-                 :tag (propertize "?" 'face 'font-lock-doc-face)
-                 :help-echo "Open the quickhelp."
-                 :action (lambda (&rest ignore)
-                           (spacemacs-buffer/toggle-note 'quickhelp))
-                 :mouse-face 'highlight
-                 :follow-link "\C-m")
-  (insert " ")
-  (widget-create 'url-link
-                 :tag (propertize "Homepage" 'face 'font-lock-keyword-face)
-                 :help-echo "Open the Spacemacs GitHub page in your browser."
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 "https://spacemacs.org")
-  (insert " ")
-  (widget-create 'url-link
-                 :tag (propertize "Documentation" 'face 'font-lock-keyword-face)
-                 :help-echo "Open the Spacemacs documentation in your browser."
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 "https://spacemacs.org/doc/DOCUMENTATION.html")
-  (insert " ")
-  (widget-create 'url-link
-                 :tag (propertize "Gitter Chat" 'face 'font-lock-keyword-face)
-                 :help-echo
-                 "Ask questions and chat with fellow users in our chat room."
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 "https://gitter.im/syl20bnr/spacemacs")
-  (insert " ")
-  (widget-create 'push-button
-                 :help-echo "GPLv3 copying conditions."
-                 :action (lambda (&rest ignore)
-                           (find-file (concat spacemacs-start-directory "LICENSE"))
-                           (read-only-mode))
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 (propertize "Licensing" 'face 'font-lock-keyword-face))
-  (let ((len (- (line-end-position)
-                (line-beginning-position))))
-    (spacemacs-buffer//center-line)
-    (setq spacemacs-buffer--buttons-position (- (line-end-position)
-                                                (line-beginning-position)
-                                                len)))
-  (insert "\n")
-  (widget-create 'push-button
-                 :help-echo "Update all ELPA packages to the latest versions."
-                 :action (lambda (&rest ignore)
-                           (configuration-layer/update-packages))
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 (propertize "Update Packages" 'face 'font-lock-keyword-face))
-  (insert " ")
-  (widget-create 'push-button
-                 :help-echo
-                 "Rollback ELPA package updates if something got borked."
-                 :action (lambda (&rest ignore)
-                           (call-interactively 'configuration-layer/rollback))
-                 :mouse-face 'highlight
-                 :follow-link "\C-m"
-                 (propertize "Rollback Package Update"
-                             'face 'font-lock-keyword-face))
-  (spacemacs-buffer//center-line)
-  (insert "\n")
-  (widget-create 'push-button
-                 :tag (propertize "Release Notes"
-                                  'face 'font-lock-preprocessor-face)
-                 :help-echo "Hide or show the Changelog"
-                 :action (lambda (&rest ignore)
-                           (spacemacs-buffer/toggle-note 'release-note))
-                 :mouse-face 'highlight
-                 :follow-link "\C-m")
-  (insert " ")
-  (widget-create 'url-link
-                 :tag (propertize "Search in Spacemacs"
+                 :tag (propertize "Search"
                                   'face 'font-lock-function-name-face)
                  :help-echo "Search Spacemacs contents."
                  :action
@@ -1035,8 +922,101 @@ REAL-WIDTH: the real width of the line.  If the line contains an image, the size
                      (call-interactively comp-frontend)))
                  :mouse-face 'highlight
                  :follow-link "\C-m")
-  (spacemacs-buffer//center-line)
+  (insert " ")
+  (widget-create 'push-button
+                 :help-echo "Update all ELPA packages to the latest versions."
+                 :action (lambda (&rest ignore)
+                           (configuration-layer/update-packages))
+                 :mouse-face 'highlight
+                 :follow-link "\C-m"
+                 (propertize "Update Packages" 'face 'font-lock-keyword-face))
+  (insert " ")
+  (widget-create 'push-button
+                 :help-echo
+                 "Rollback ELPA package updates if something got borked."
+                 :action (lambda (&rest ignore)
+                           (call-interactively 'configuration-layer/rollback))
+                 :mouse-face 'highlight
+                 :follow-link "\C-m"
+                 (propertize "Rollback" 'face 'font-lock-keyword-face))
+  (let ((len (- (line-end-position)
+                (line-beginning-position))))
+    (spacemacs-buffer//center-line)
+    (setq spacemacs-buffer--buttons-position (- (line-end-position)
+                                                (line-beginning-position)
+                                                len)))
+  (insert "\n")
+  (setq spacemacs-buffer--status-marker (point-marker))
   (insert "\n"))
+
+(defun spacemacs-buffer/show-status (summary)
+  "Show SUMMARY and the state of the Git checkout below the buttons."
+  (setq spacemacs-buffer--status-summary summary)
+  (let* ((default-directory spacemacs-start-directory)
+         (git (executable-find "git")))
+    (unless git
+      (setq spacemacs-buffer--status-git nil
+            spacemacs-buffer--status-process nil))
+    (spacemacs-buffer//insert-status)
+    (when git
+      ;; In the background, the startup does not wait for it.
+      (setq spacemacs-buffer--status-process
+            (make-process
+             :name "spacemacs-buffer-git"
+             :buffer (generate-new-buffer " *spacemacs-buffer-git*")
+             :command (list git "--no-optional-locks" "status" "--porcelain=v2"
+                            "--branch" "--untracked-files=no")
+             :connection-type 'pipe
+             :noquery t
+             :sentinel #'spacemacs-buffer//git-status-sentinel)))))
+
+(defun spacemacs-buffer//git-status-sentinel (process _event)
+  "Show the result of PROCESS, unless a newer one runs."
+  (when (and (memq (process-status process) '(exit signal))
+             (buffer-live-p (process-buffer process)))
+    (let ((status (with-current-buffer (process-buffer process)
+                    (buffer-string))))
+      (kill-buffer (process-buffer process))
+      (when (eq process spacemacs-buffer--status-process)
+        (setq spacemacs-buffer--status-git
+              (when (eql 0 (process-exit-status process))
+                (spacemacs-buffer//git-status-text status)))
+        (spacemacs-buffer//insert-status)))))
+
+(defun spacemacs-buffer//git-status-text (status)
+  "Describe STATUS, the output of `git status --porcelain=v2 --branch'."
+  (let* ((lines (split-string status "\n" t))
+         (changed (cl-count-if-not (lambda (line) (string-prefix-p "#" line)) lines))
+         (branch (when (string-match "^# branch\\.head \\(.*\\)" status)
+                   (match-string 1 status)))
+         (upstream (string-match "^# branch\\.ab \\+\\([0-9]+\\) -\\([0-9]+\\)" status))
+         (ahead (if upstream (string-to-number (match-string 1 status)) 0))
+         (behind (if upstream (string-to-number (match-string 2 status)) 0))
+         (notes (delq nil (list (unless upstream "no upstream")
+                                (unless (zerop changed) (format "%d changed" changed))
+                                (unless (zerop ahead) (format "%d unpushed" ahead))
+                                (unless (zerop behind) (format "%d behind" behind))))))
+    (concat branch " "
+            (if notes
+                (propertize (string-join notes ", ") 'face 'warning)
+              (propertize "✓ up to date" 'face 'success)))))
+
+(defun spacemacs-buffer//insert-status ()
+  "Write the status line of the home buffer."
+  (when (and spacemacs-buffer--status-marker
+             (buffer-live-p (marker-buffer spacemacs-buffer--status-marker)))
+    (with-current-buffer (marker-buffer spacemacs-buffer--status-marker)
+      (save-excursion
+        (save-restriction
+          ;; Git can finish while the startup lists are drawn in a narrowed buffer.
+          (widen)
+          (let ((inhibit-read-only t))
+            (goto-char spacemacs-buffer--status-marker)
+            (delete-region (point) (line-end-position))
+            (insert (string-join (delq nil (list spacemacs-buffer--status-summary
+                                                 spacemacs-buffer--status-git))
+                                 " · "))
+            (spacemacs-buffer//center-line)))))))
 
 (defun spacemacs-buffer//insert-string-list (list-display-name list)
   "Insert a non-interactive startup list in the home buffer.
@@ -1610,7 +1590,6 @@ can be adjusted with the variable:
       (spacemacs-buffer/error "%s" msg))
     (when dotspacemacs-startup-lists
       (spacemacs-buffer/insert-startup-lists))
-    (spacemacs-buffer//insert-footer)
     (if configuration-layer-error-count
         (progn
           (spacemacs-buffer-mode)
@@ -1671,7 +1650,6 @@ If a prefix argument is given, switch to it in an other, possibly new window."
                        startup-list-lines))
                   (spacemacs-buffer//insert-banner)))
               (set-marker banner-marker nil)
-              (spacemacs-buffer//insert-footer)
               (configuration-layer/display-summary)
               (spacemacs-buffer/set-mode-line spacemacs--default-mode-line)
               (force-mode-line-update)
