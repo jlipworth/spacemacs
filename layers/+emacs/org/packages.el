@@ -762,6 +762,9 @@ Headline^^            Visit entry^^               Filter^^                    Da
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
       "Tm" 'org-modern-mode
       "TM" 'global-org-modern-mode)
+    ;; Both style tables, and together they misalign the separator rows.
+    (when (and org-enable-valign (not (boundp 'org-modern-table)))
+      (setq org-modern-table nil))
     :config
     (global-org-modern-mode)))
 

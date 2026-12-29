@@ -341,6 +341,23 @@
             (should-not (memq #'org-appear-manual-stop evil-insert-state-exit-hook))
             (should (= stopped 1))))))))
 
+;; Together, `org-modern-table' and valign misalign separator rows.
+(ert-deftest org-modern-leaves-tables-to-valign ()
+  (dolist (case '((:valign t :expected nil)
+                  (:valign nil :expected t)
+                  ;; A value of the user wins.
+                  (:valign t :user t :expected t)))
+    (org-test--run-isolated
+     `(progn
+        (defun spacemacs/set-leader-keys-for-major-mode (&rest _))
+        (defvar org-enable-valign ,(plist-get case :valign))
+        ,@(when (plist-get case :user) '((defvar org-modern-table t)))
+        (load ,(expand-file-name "packages.el" org-test--org-layer-dir) nil t)
+        (org/init-org-modern)
+        (require 'org)
+        (should (featurep 'org-modern))
+        (should (eq org-modern-table ,(plist-get case :expected)))))))
+
 (ert-deftest org-dedup-keybindings-and-lexical-binding ()
   (org-test--run-isolated
    `(let ((global-keys nil)
