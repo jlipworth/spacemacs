@@ -133,7 +133,6 @@ In addition to the bindings offered by gptel, these bindings are unique to gptel
 | Key binding | Command            | Description                      |
 |-------------+--------------------+----------------------------------|
 | ~SPC $ g a~ | gptel-agent        | Start a new gptel session        |
-| ~SPC $ g u~ | gptel-agent-update | Updates the gptel-agent database |
 
 ** Ellama
 Ellama provides its own transient key binding menu, which is

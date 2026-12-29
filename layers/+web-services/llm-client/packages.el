@@ -78,8 +78,7 @@
       :mode gptel-context-buffer-mode)
     ;; set up keybindings
     (spacemacs/set-leader-keys
-      "$ga" 'gptel-agent                          ; Start a new gptel-agent session
-      "$gu" 'gptel-agent-update)                  ; Updates the gptel-agent database
+      "$ga" 'gptel-agent)                         ; Start a new gptel-agent session
     ;; Config for =gptel-agent=
     :config (gptel-agent-update)))
 
