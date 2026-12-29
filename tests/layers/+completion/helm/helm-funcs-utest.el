@@ -363,4 +363,67 @@ Each one is (COMMAND-LINE DIRECTORY INPUT)."
           (kill-buffer))
       (delete-directory root t))))
 
+(ert-deftest spacemacs-helm-describes-libraries-without-searching-for-each ()
+  (require 'helm-mode)
+  (require 'helm-elisp)
+  (require 'find-func)
+  (require 'jka-compr)
+  (let* ((root (file-truename (make-temp-file "helm-library-test" t)))
+         (one (expand-file-name "one" root))
+         (two (expand-file-name "two" root))
+         (load-path `(,one ,(expand-file-name "missing" root) ,two ,@load-path))
+         (find-library-source-path nil)
+         helm--locate-library-cache
+         (helm--locate-library-doc-cache (make-hash-table :test #'equal)))
+    (unwind-protect
+        (progn
+          (mapc #'make-directory (list one two))
+          (write-region ";;; t-a.el --- First  -*- lexical-binding: t; -*-\n" nil
+                        (expand-file-name "t-a.el" one))
+          (write-region ";;; t-a.el --- Second\n" nil (expand-file-name "t-a.el" two))
+          (write-region "" nil (expand-file-name "t-a.elc" one))
+          (write-region "Not a library\n" nil (expand-file-name "t-b" one))
+          (write-region (concat ";;; t-b.el --- Größe  -*- lexical-binding: t; -*-\n"
+                                ;; More than is read, also when compressed.
+                                (mapconcat (lambda (n) (md5 (number-to-string n)))
+                                           (number-sequence 1 200) "\n"))
+                        nil (expand-file-name "t-b.el.gz" two))
+          (write-region ";;; t-c.el --- -*- lexical-binding: t; -*-\n" nil
+                        (expand-file-name "t-c.el.gz" two))
+          (should (< 1024 (file-attribute-size
+                           (file-attributes (expand-file-name "t-b.el.gz" two)))))
+          ;; The order of `find-library-suffixes' counts, and unreadable files
+          ;; are skipped.
+          (write-region "" nil (expand-file-name "t-d.el" one))
+          (write-region "" nil (expand-file-name "t-d.so" one))
+          ;; Root can read it, so the description is the same.
+          (write-region ";;; t-e.el --- -dash\n" nil (expand-file-name "t-e.el" one))
+          (set-file-modes (expand-file-name "t-e.el" one) 0)
+          (write-region ";;; t-e.el --- -dash\n" nil (expand-file-name "t-e.el.gz" two))
+          (let ((expected (mapcar (lambda (name) (cons name (find-library-name name)))
+                                  '("t-a" "t-b" "t-c" "t-d" "t-e"))))
+            (cl-letf (((symbol-function 'find-library-name)
+                       (lambda (name) (error "Searched for %s" name)))
+                      ;; Without zlib, Helm has to start one.
+                      ((symbol-function 'jka-compr-partial-uncompress)
+                       (if (and (fboundp 'zlib-available-p) (zlib-available-p))
+                           (lambda (&rest _) (error "Started a program"))
+                         (symbol-function 'jka-compr-partial-uncompress))))
+              (let ((describe (helm-completion-library-affixation nil)))
+                (dolist (case '(("t-a" "First") ("t-b" "Größe") ("t-c" "Not documented")
+                                ("t-e" "dash")))
+                  (should (string-suffix-p
+                           (concat " " (cadr case))
+                           (get-text-property
+                            0 'display (nth 2 (funcall describe (car case))))))))
+              (dolist (library expected)
+                (should (equal (cdr (assoc (car library) helm--locate-library-cache))
+                               (cdr library))))
+              ;; `helm-locate-library' uses this list, and clears the cache
+              ;; before when it has a prefix argument.
+              (setq helm--locate-library-cache nil)
+              (helm-locate-library-scan-list)
+              (should (assoc "t-a" helm--locate-library-cache)))))
+      (delete-directory root t))))
+
 ;;; helm-funcs-utest.el ends here

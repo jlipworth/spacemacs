@@ -75,6 +75,58 @@ Input in between is handled first.  Stop when Helm is loaded."
     (setq display-buffer-alist (cdr state))))
 
 
+;; Library descriptions
+
+(defun spacemacs//helm-cache-library-paths (&rest _)
+  "Find the files of all libraries with one listing of each directory.
+Otherwise Helm calls `find-library-name' for each library, and each call
+searches the whole `load-path'."
+  (require 'helm-elisp)
+  (require 'find-func)
+  (unless helm--locate-library-cache
+    (let* ((suffixes (find-library-suffixes))
+           (regexp (concat (regexp-opt suffixes) "\\'"))
+           libraries others)
+      (dolist (dir (or find-library-source-path load-path))
+        (let ((files (seq-filter
+                      (lambda (file)
+                        (and (not (string-suffix-p ".elc" file))
+                             (file-regular-p file)
+                             (file-readable-p file)))
+                      (ignore-errors
+                        (directory-files (or dir default-directory) t)))))
+          (dolist (suffix suffixes)
+            (dolist (file files)
+              (when (string-suffix-p suffix file)
+                (push (cons (string-remove-suffix
+                             suffix (file-name-nondirectory file))
+                            file)
+                      libraries))))
+          (dolist (file files)
+            (unless (string-match-p regexp file)
+              (push (cons (file-name-nondirectory file) file) others)))))
+      ;; The first match counts, and libraries come before other files.
+      (setq helm--locate-library-cache
+            (nconc (nreverse libraries) (nreverse others))))))
+
+(defun spacemacs//helm-compressed-library-summary (func file)
+  "Return the description of the library FILE like FUNC, but quickly.
+To read the start of a compressed file, FUNC runs external programs."
+  (if (not (and (string-suffix-p ".gz" file)
+                (fboundp 'zlib-available-p)
+                (zlib-available-p)))
+      (funcall func file)
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (insert-file-contents-literally file nil 0 1024)
+      (zlib-decompress-region (point-min) (point-max) t)
+      (goto-char (point-min))
+      (let ((header (decode-coding-region (point) (pos-eol) 'utf-8-auto t)))
+        (if (string-match "\\`;;;?.* ---? \\(\\(?:[^-]\\|-[^*]\\).*\\)" header)
+            (car (split-string (match-string 1 header) "-\\*-" nil "[ \t-]+"))
+          "Not documented")))))
+
+
 ;; REPLs integration
 
 (defun helm-available-repls ()

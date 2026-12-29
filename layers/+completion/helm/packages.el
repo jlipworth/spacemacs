@@ -193,6 +193,12 @@
     (helm-mode)
     (spacemacs|hide-lighter helm-mode)
     (advice-add 'helm-grep-save-results-1 :after 'spacemacs//gne-init-helm-grep)
+    ;; Describe thousands of libraries without a long wait.  The scan list is
+    ;; used by `helm-locate-library', after a prefix argument clears the cache.
+    (dolist (f '(helm-completion-library-affixation helm-locate-library-scan-list))
+      (advice-add f :before #'spacemacs//helm-cache-library-paths))
+    (advice-add 'helm-locate-lib-get-summary
+                :around #'spacemacs//helm-compressed-library-summary)
     ;; helm-locate uses es (from everything on windows which doesn't like fuzzy)
     (helm-locate-set-command)
     (setq helm-locate-fuzzy-match (and (bound-and-true-p helm-use-fuzzy)
