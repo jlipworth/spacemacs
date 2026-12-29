@@ -1006,13 +1006,14 @@ Headline^^            Visit entry^^               Filter^^                    Da
 (defun org/init-verb ()
   (use-package verb
     :defer t
+    :commands verb-set-var
     :init
     (spacemacs/declare-prefix-for-mode 'org-mode "mv" "verb")
     (spacemacs/set-leader-keys-for-major-mode
       'org-mode
       "vf" #'verb-send-request-on-point
       "vs" #'verb-send-request-on-point-other-window
-      "vr" #'verb-send-request-on-point-other-window-stay
+      "vr" #'verb-send-request-on-point-display
       "vm" #'verb-send-request-on-point-no-window
       "vk" #'verb-kill-all-response-buffers
       "ve" #'verb-export-request-on-point
