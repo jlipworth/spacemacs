@@ -39,6 +39,14 @@
     (spacemacs/register-repl 'sql 'spacemacs/sql-start "sql")
     (add-hook 'sql-mode-hook
               'spacemacs//sql-setup-backend)
+    ;; Not in `:config': Org starts the server without loading `sql'.
+    (with-eval-after-load 'lsp-sqls
+      ;; In the first SQL buffer, which can have local values.
+      (setq-default lsp-sqls-workspace-config-path
+                    (pcase (default-value 'sql-lsp-sqls-workspace-config-path)
+                      ('workspace "workspace")
+                      ('root "root")))
+      (spacemacs//sql-setup-sqls))
     :config
     (setq
      ;; should not set this to anything else than nil
@@ -88,14 +96,7 @@
       "bS" 'sql-save-connection)
 
     (add-hook 'sql-interactive-mode-hook
-              (lambda () (toggle-truncate-lines t)))
-
-    ;; lsp-sqls
-    (let ((path-config (cond
-                        ((equal sql-lsp-sqls-workspace-config-path 'workspace) "workspace")
-                        ((equal sql-lsp-sqls-workspace-config-path 'root) "root")
-                        (t nil))))
-      (setq lsp-sqls-workspace-config-path path-config))))
+              (lambda () (toggle-truncate-lines t)))))
 
 (defun sql/init-sql-indent ()
   (use-package sql-indent
