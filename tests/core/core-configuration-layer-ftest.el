@@ -58,6 +58,46 @@
     (configuration-layer//declare-used-layers dotspacemacs-configuration-layers)
     (should (eq 'spacemacs-base (caddr configuration-layer--used-layers)))))
 
+(defun test-declare-layers--start-and-reload (layers &rest variables)
+  "Return the used layers after starting with LAYERS and after a reload.
+VARIABLES are the backends that the user did not set."
+  (let ((dotspacemacs-distribution 'spacemacs-base)
+        configuration-layer--used-layers
+        configuration-layer--layers-dependencies
+        (configuration-layer--indexed-layers (make-hash-table)))
+    (mapc #'makunbound variables)
+    (unwind-protect
+        (cl-loop repeat 2 collect
+                 (progn
+                   (configuration-layer/discover-layers 'refresh-index)
+                   (configuration-layer//declare-used-layers layers)
+                   (configuration-layer//load-layers-files
+                    configuration-layer--used-layers '("funcs"))
+                   (configuration-layer//configure-layers
+                    configuration-layer--used-layers)
+                   configuration-layer--used-layers))
+      (mapc #'makunbound variables))))
+
+(ert-deftest test-declare-layers--reload-uses-the-same-layers ()
+  "Backends chosen in `config.el' use their layers from the start."
+  (pcase-dolist
+      (`(,layers ,used ,unused)
+       '(((scala) (lsp dap) ())
+         ((csharp) (lsp) ())
+         ((ruby) () (prettier lsp))
+         ((ruby-on-rails puppet) (ruby) (prettier lsp))
+         (((ruby :variables ruby-prettier-on-save t)) (prettier) ())
+         (((csharp :variables csharp-backend nil)) () (lsp))
+         (((scala :variables scala-backend nil)) (lsp) (dap))))
+    (pcase-let ((`(,start ,reload)
+                 (test-declare-layers--start-and-reload
+                  layers 'scala-backend 'csharp-backend 'ruby-backend
+                  'ruby-prettier-on-save)))
+      (ert-info ((format "%S" layers))
+        (should-not (cl-set-exclusive-or start reload))
+        (should-not (cl-set-difference used start))
+        (should-not (cl-intersection unused start))))))
+
 ;; ---------------------------------------------------------------------------
 ;; configuration-layer//stable-elpa-verify-archive
 ;; ---------------------------------------------------------------------------
