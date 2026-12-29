@@ -24,6 +24,7 @@
   "Add dash docsets from specified PATH."
   (unless (string-blank-p path)
     (setq dash-docs-docsets-path (expand-file-name path)))
-  (setq dash-docs-common-docsets (dash-docs-installed-docsets))
-  (message (format "activated %d docsets from: %s"
-                   (length dash-docs-common-docsets) path)))
+  (when (file-directory-p (dash-docs-docsets-path))
+    (setq dash-docs-common-docsets (dash-docs-installed-docsets))
+    (message "activated %d docsets from: %s"
+             (length dash-docs-common-docsets) path)))

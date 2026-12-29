@@ -38,7 +38,9 @@
     (spacemacs/declare-prefix "arz" "zeal/dash docs")
     (spacemacs/set-leader-keys
       "azh" 'helm-dash-at-point
-      "azH" 'helm-dash)
+      "azH" 'helm-dash
+      "arzh" 'helm-dash-at-point
+      "arzH" 'helm-dash)
     :config (when dash-autoload-common-docsets
               (dash//activate-package-docsets dash-docs-docset-newpath))))
 
