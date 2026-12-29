@@ -1320,7 +1320,7 @@ and ~T~):
 | ~SPC T m~   | toggle menu bar                                                  |
 | ~SPC T M~   | toggle frame maximize                                            |
 | ~SPC T t~   | toggle tool bar                                                  |
-| ~SPC T T~   | toggle frame transparency and enter transparency transient state |
+| ~SPC T T~   | enter transparency transient state                               |
 
 *Note*: These toggles are all available via the =spacemacs-help= interfaces
 (press ~SPC h SPC~ to display the =spacemacs-help= buffer).
@@ -1672,9 +1672,9 @@ If this variable is set to =nil= (default) its value will be same as
 =dotspacemacs-frame-title-format=.
 
 *** Transparency
-The Frame transparency can be toggled with: ~SPC T T~
-
-This also opens the Frame Transparency Transient State.
+~SPC T T~ opens the Frame Transparency Transient State. Press ~T~ there to toggle
+the transparency. ~SPC SPC spacemacs/toggle-transparent-frame~ toggles it without
+the transient state.
 
 In the transient state:
 
