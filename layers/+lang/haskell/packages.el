@@ -28,7 +28,7 @@
         (company-cabal :requires company)
 
         ;; dante completion backend
-        (dante :requires company)
+        dante
         ;; dante auto refactor companion
         (attrap :requires dante)
 
