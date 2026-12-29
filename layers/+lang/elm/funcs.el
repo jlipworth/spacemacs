@@ -53,11 +53,10 @@
   "Send current function to the REPL and focus it in insert state."
   (interactive)
   (elm-repl-push-decl)
-  (run-elm-interactive)
   (evil-insert-state))
 
-(defun spacemacs/elm-repl-push-focus ()
-  "Send current region to the REPL and focus it in insert state."
-  (elm-repl-push)
-  (run-elm-interactive)
+(defun spacemacs/elm-repl-push-focus (beg end)
+  "Send region from BEG to END to the REPL and focus it in insert state."
+  (interactive "r")
+  (elm-repl-push beg end)
   (evil-insert-state))
