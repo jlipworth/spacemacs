@@ -52,6 +52,17 @@
   "Get name of the current perspective."
   (safe-persp-name (get-frame-persp)))
 
+(defun spacemacs//layout-mode-line-name ()
+  "Get name of the current perspective for the mode line.
+Of the directory of a project, only the last part is shown.  Redisplay calls
+this function, so it must not ask a remote host whether the name is a directory."
+  (let ((name (spacemacs//current-layout-name)))
+    (if (if (file-remote-p name)
+            (directory-name-p name)
+          (and (file-name-absolute-p name) (file-directory-p name)))
+        (file-name-nondirectory (directory-file-name name))
+      name)))
+
 (defun spacemacs//layout-autosave ()
   "Perspectives mode autosave.
 Autosaves perspectives layouts every `persp-autosave-interal' seconds.
