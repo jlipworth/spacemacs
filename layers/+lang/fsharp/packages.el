@@ -39,10 +39,8 @@
   (use-package eglot-fsharp
     :defer t
     :init
-    (require 'f)
     (setq eglot-fsharp-server-install-dir
-          (expand-file-name
-           (locate-user-emacs-file (f-join ".cache" "eglot"))))))
+          (expand-file-name (locate-user-emacs-file ".cache/eglot")))))
 
 (defun fsharp/init-fsharp-mode ()
   (use-package fsharp-mode
