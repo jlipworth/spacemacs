@@ -31,6 +31,8 @@
           (switch-to-buffer buffer)
           (should (eq major-mode mode))
           (should (eq evil-state 'normal))
+          (should (eq (key-binding (kbd "TAB")) 'csv-tab-command))
+          (should (eq (key-binding [backtab]) 'csv-backtab-command))
           (dolist (binding csv-test--keys)
             (let ((keys (mapconcat #'string (car binding) " ")))
               (dolist (leader '("SPC m " ", "))
