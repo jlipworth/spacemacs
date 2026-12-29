@@ -56,8 +56,8 @@
   (let ((player "mplayer")
         (sound (concat spacemacs-start-directory "site-misc/startup.ogg")))
     (when (and (executable-find player)
-               (file-exists-p sound)))
-    (start-process "beep-process" nil player sound)))
+               (file-exists-p sound))
+      (start-process "beep-process" nil player sound))))
 
 
 
