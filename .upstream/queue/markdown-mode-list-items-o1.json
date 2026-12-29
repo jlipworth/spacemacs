@@ -3,7 +3,7 @@
   "targetRepo": "jrblevin/markdown-mode",
   "targetBase": "master",
   "title": "Avoid quadratic line counting in markdown-syntax-propertize-list-items",
-  "status": "open",
+  "status": "merged",
   "priority": "P2",
   "dependsOn": [
     "markdown-mode-defer-requires"

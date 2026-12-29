@@ -1,0 +1,22 @@
+{
+  "id": "ess-r-in-fontification",
+  "kind": "pr",
+  "targetRepo": "emacs-ess/ESS",
+  "targetBase": "master",
+  "title": "Avoid repeated backward scans when highlighting R’s `in`",
+  "status": "open",
+  "priority": "P1",
+  "dependsOn": [],
+  "source": {
+    "repo": "jlipworth/ESS",
+    "branch": "fix/1347-r-in-fontification",
+    "subjects": [],
+    "shas": []
+  },
+  "upstreamIssues": [
+    1347
+  ],
+  "pr": 1349,
+  "tracking": "jlipworth/spacemacs#59",
+  "notes": "Use syntax-ppss to find the enclosing for loop. All 14 fontification tests passed per PR description."
+}

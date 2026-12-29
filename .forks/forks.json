@@ -96,6 +96,7 @@
         "emacs-ess/ESS#1346",
         "emacs-ess/ESS#1347",
         "emacs-ess/ESS#1348",
+        "emacs-ess/ESS#1349",
         "emacs-ess/ESS#490"
       ],
       "reason": "O(1) 'in' font-lock, lazy tramp in ess-tracebug, O(1) BOL indentation/syntax climbing, dir-keyed package cache, flymake hook append, unreadable exec-path guard"
