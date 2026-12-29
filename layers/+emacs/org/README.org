@@ -569,8 +569,8 @@ Set the variable =org-enable-valign= to =t=:
 [[https://github.com/casouri/valign#valignel][Known problem: Rendering large tables (≥100 lines) is laggy.]]
 
 Valign and org-modern (below) both provide visual enhancements for org
-tables (if =org-modern-table= is non-nil), and they are not compatible
-with each other.
+tables, and they are not compatible with each other. If both are enabled,
+valign aligns the tables and =org-modern-table= defaults to =nil=.
 
 ** Org-modern support
 [[https://github.com/minad/org-modern][org-modern]] beautifies org files with many visual enhancements.
@@ -589,8 +589,8 @@ To toggle its features in all org buffers (and agenda buffers), press
 either ~M-x global-org-modern-mode~ or ~, T M~.
 
 Org-modern and valign (above) both provide visual enhancements for org
-tables (if =org-modern-table= is non-nil), and they are not compatible
-with each other.
+tables, and they are not compatible with each other. If both are enabled,
+valign aligns the tables and =org-modern-table= defaults to =nil=.
 
 ** Org-appear support
 To install [[https://github.com/awth13/org-appear][org-appear]], which toggles visibility of emphasis markers, links, subscripts, and superscripts in org mode, set the =org-enable-appear-support= to =t=:
