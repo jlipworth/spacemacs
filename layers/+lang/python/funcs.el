@@ -218,17 +218,30 @@ compatibility."
                exec-path)
 
     (when-let* ((ver-out (spacemacs//pyenv-command-output "version-name"))
-                (pyenv-vers (split-string ver-out ":" t)))
-      (cl-some
-       (lambda (cmd)
-         (when-let* ((pyenv-cmd (spacemacs//pyenv-command-output "which" cmd))
-                     ((not (string-empty-p pyenv-cmd))))
+                (pyenv-vers (split-string ver-out ":" t))
+                (env-root (or (getenv "PYENV_ROOT") ""))
+                (root (if (string-empty-p env-root)
+                          (spacemacs//pyenv-command-output "root")
+                        env-root)))
+      ;; Look for the files here, because each `pyenv which' takes 0.1 s.
+      (let* ((shims (expand-file-name "shims" root))
+             (system-path (cl-remove-if
+                           (lambda (dir) (and dir (file-equal-p dir shims)))
+                           exec-path)))
+        (cl-some
+         (lambda (cmd)
            (cl-some
             (lambda (ver)
-              (cond ((string-search ver pyenv-cmd) pyenv-cmd)
-                    ((string= ver "system") (and (executable-find cmd) cmd))))
-            pyenv-vers)))
-       commands))))
+              (if (string= ver "system")
+                  (let ((exec-path system-path))
+                    (and (executable-find cmd) cmd))
+                (let* ((dir (expand-file-name (concat "versions/" ver) root))
+                       (exec-path (if (eq system-type 'windows-nt) ; pyenv-win
+                                      (list dir (expand-file-name "Scripts" dir))
+                                    (list (expand-file-name "bin" dir)))))
+                  (executable-find cmd))))
+            pyenv-vers))
+         commands)))))
 
 (defvar spacemacs--python-global-shell-initialized nil
   "Non-nil once global `python-shell-interpreter' discovery has run.")
