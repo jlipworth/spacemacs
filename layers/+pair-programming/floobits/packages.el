@@ -33,7 +33,6 @@
     (spacemacs/declare-prefix "P" "PP/floobits")
     (spacemacs/set-leader-keys
       "Pc" 'floobits-clear-highlights
-      "Pd" 'spacemacs/floobits-load-rcfile
       "Pf" 'floobits-follow-user
       "Pj" 'floobits-join-workspace
       "Pl" 'floobits-leave-workspace

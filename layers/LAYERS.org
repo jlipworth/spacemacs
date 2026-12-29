@@ -1180,7 +1180,6 @@ Features:
 This layer adds support for the peer programming tool [[https://github.com/Floobits/floobits-emacs][floobits]] to Spacemacs.
 
 Features:
-- Loading of floobits configuration files with fixed commands
 - Creation of floobits workspaces and populating it with content
 - Marking of the current cursor position for all users within the current workspace
 - Follow recent changes by other users
