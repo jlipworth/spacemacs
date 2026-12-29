@@ -1122,7 +1122,6 @@ This layer adds support for the [[https://github.com/digego/extempore][Extempore
 Features:
 - run Extempore (inferior extempore buffer)
 - connect to & evaluate code
-- eldoc support
 
 ** Pianobar
 [[file:+music/pianobar/README.org][+music/pianobar/README.org]]
