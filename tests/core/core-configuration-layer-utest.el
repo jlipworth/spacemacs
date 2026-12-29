@@ -2520,6 +2520,12 @@ is compiled against it."
   (should (equal '(org needs-org)
                  (car (helper--install-packages-with-org)))))
 
+(ert-deftest test-install-packages--recipe-before-other-packages ()
+  "Otherwise one which depends on it installs the version from the archives."
+  (dolist (missing '((dependent needs-org) (needs-org dependent)))
+    (should (equal '(org needs-org dependent)
+                   (car (helper--install-packages-with-org :missing missing))))))
+
 (ert-deftest test-install-packages--older-built-in-package-is-not-installed ()
   (should (equal '(needs-org)
                  (car (helper--install-packages-with-org :version '(1 0))))))

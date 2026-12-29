@@ -1885,7 +1885,9 @@ RNAME is the name symbol of another existing layer."
           ;; We sort the packages to be installed as follows:
           ;; 1. built-in packages
           ;; 2. bootstrap and pre packages
-          ;; 3. all other packages
+          ;; 3. packages with a recipe, before another package which depends on
+          ;;    one of them installs its version from the package archives
+          ;; 4. all other packages
           ;; In particular, we install new versions of built-in packages first,
           ;; to avoid having the built-in package loaded instead of the new one
           ;; (for example when another package only depends on an older version;
@@ -1895,7 +1897,7 @@ RNAME is the name symbol of another existing layer."
           ;; could still lead to errors due to built-in versions being loaded. For
           ;; example, if hypothetically, org (optionally) requires transient in
           ;; the future, we should take care to update transient before org.
-          (let* (built-in bootstrap-pre remaining
+          (let* (built-in bootstrap-pre recipes remaining
                           sorted-upkg-names)
             (dolist (pkg-name upkg-names)
               (let ((pkg (configuration-layer/get-package pkg-name)))
@@ -1905,11 +1907,14 @@ RNAME is the name symbol of another existing layer."
                             ((and pkg (or (eq (oref pkg step) 'bootstrap)
                                           (eq (oref pkg step) 'pre)))
                              bootstrap-pre)
+                            ((and pkg (eq (car-safe (oref pkg location)) 'recipe))
+                             recipes)
                             (t
                              remaining)))))
             (setq sorted-upkg-names
                   (append (nreverse built-in)
                           (nreverse bootstrap-pre)
+                          (nreverse recipes)
                           (nreverse remaining)))
             (dolist (pkg-name sorted-upkg-names)
               (cl-incf installed-count)
