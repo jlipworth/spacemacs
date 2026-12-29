@@ -48,8 +48,12 @@
 (defun spacemacs//tide-setup ()
   "Setup tide backend.
 Must be called by a layer using tide."
-  (tide-hl-identifier-mode +1)
-  (tide-setup))
+  ;; `tide-node-executable' is unbound here unless the user set it
+  (if (executable-find (or (bound-and-true-p tide-node-executable) "node"))
+      (progn
+        (tide-hl-identifier-mode +1)
+        (tide-setup))
+    (message "Tide is not started, because Node.js is not installed.")))
 
 (defun spacemacs//tide--list-to-string (list)
   "Convert LIST to string."
