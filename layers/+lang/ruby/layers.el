@@ -25,5 +25,5 @@
            (eq ruby-backend 'lsp))
   (configuration-layer/declare-layer-dependencies '(lsp)))
 
-(when (boundp 'ruby-prettier-on-save)
+(when (bound-and-true-p ruby-prettier-on-save)
   (configuration-layer/declare-layer-dependencies '(prettier)))
