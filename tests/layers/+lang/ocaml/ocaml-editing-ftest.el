@@ -69,7 +69,13 @@
         (should (eq (lookup-key spacemacs-merlin-mode-map (kbd (car key)))
                     (cdr key)))
         (should-not (eq (lookup-key spacemacs-tuareg-mode-map (kbd (car key)))
-                        (cdr key)))))))
+                        (cdr key))))
+      ;; Merlin was loaded after its keys had been bound.
+      (dolist (state '(evil-insert-state evil-emacs-state))
+        (funcall state)
+        (should (eq (key-binding (kbd "C-M-m c p")) #'merlin-configuration-check))
+        (should (eq (key-binding (kbd "M-m m g t")) #'merlin-locate-type))
+        (should (eq (key-binding (kbd "C-M-m =")) #'ocp-indent-buffer))))))
 
 (ert-deftest ocaml-project-root-follows-dune-outside-version-control ()
   (require 'project)

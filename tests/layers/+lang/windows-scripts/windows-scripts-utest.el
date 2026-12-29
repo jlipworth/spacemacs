@@ -43,7 +43,14 @@
                          ("z" . windows-scripts/bat-outline)))
         (should (equal (cons (car binding) (windows-scripts-test--leader (car binding)))
                        binding))
-        (should (commandp (cdr binding)))))))
+        (should (commandp (cdr binding))))
+      ;; These keys are bound before the package is loaded.
+      (dolist (state '(evil-insert-state evil-emacs-state))
+        (funcall state)
+        (dolist (leader '("M-m m " "C-M-m "))
+          (should (eq (key-binding (kbd (concat leader "g d")))
+                      'bmx-navigate-to-symbol-at-point))
+          (should (eq (key-binding (kbd (concat leader "e b"))) 'bat-run)))))))
 
 (ert-deftest windows-scripts-outline-folds-and-returns ()
   (windows-scripts-test--with-file "a.bat" ":one\necho 1\n:two\necho 2\n"
