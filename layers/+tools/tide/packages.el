@@ -30,4 +30,10 @@
     :defer t
     :config
     (spacemacs//tide-setup-bindings)
+    (evilified-state-evilify-map tide-references-mode-map
+      :mode tide-references-mode
+      :bindings
+      (kbd "C-k") 'tide-find-previous-reference
+      (kbd "C-j") 'tide-find-next-reference
+      (kbd "C-l") 'tide-goto-reference)
     (add-hook 'tide-mode-hook #'spacemacs//tide-setup-jump-handle)))
