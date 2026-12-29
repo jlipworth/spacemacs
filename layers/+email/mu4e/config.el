@@ -48,7 +48,7 @@
   "Modes that are associated with mu4e's view/compose buffers.")
 
 (defvar mu4e-modes
-  '(append 'mu4e-list-modes 'mu4e-view-modes)
+  (append mu4e-list-modes mu4e-view-modes)
   "Modes that are associated with mu4e buffers.")
 
 (defvar mu4e-org-link-support t
