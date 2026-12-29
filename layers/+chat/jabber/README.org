@@ -9,7 +9,6 @@
   - [[#features][Features:]]
 - [[#install][Install]]
 - [[#key-bindings][Key bindings]]
-  - [[#jabber-roster][Jabber Roster]]
 - [[#hipchat][HipChat]]
   - [[#authentication][Authentication]]
   - [[#joining-rooms][Joining rooms]]
@@ -30,21 +29,7 @@ file.
 | Key binding | Description          |
 | ~SPC a c j~ | Connect all accounts |
 
-** Jabber Roster
-
-| Key binding | Description                          |
-| ~SPC m a~   | Jabber send presence                 |
-| ~SPC m b~   | Jabber get browse                    |
-| ~SPC m d~   | Jabber disconnect                    |
-| ~SPC m e~   | Jabber roster edit action at point   |
-| ~SPC m g~   | Jabber display roster                |
-| ~SPC m i~   | Jabber get disco items               |
-| ~SPC m j~   | Jabber muc join                      |
-| ~SPC m q~   | bury buffer                          |
-| ~SPC m r~   | Jabber roster toggle offline display |
-| ~SPC m s~   | Jabber send subscription request     |
-| ~SPC m v~   | Jabber get version                   |
-| ~SPC m RET~ | Jabber roster ret action at point    |
+The roster is a popup menu now, which shows its own keys: =M-x jabber-roster=.
 
 * HipChat
 ** Authentication

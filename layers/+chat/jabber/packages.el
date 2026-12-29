@@ -31,31 +31,11 @@
     :defer t
     :init
     (add-hook 'jabber-post-connect-hooks 'spacemacs/jabber-connect-hook)
-    (spacemacs/set-leader-keys "acj" 'jabber-connect-all)
-    :config
-    (spacemacs/set-leader-keys-for-major-mode 'jabber-roster-mode
-      "a" 'jabber-send-presence
-      "b" 'jabber-get-browse
-      "d" 'jabber-disconnect
-      "e" 'jabber-roster-edit-action-at-point
-      "g" 'jabber-display-roster
-      "i" 'jabber-get-disco-items
-      "j" 'jabber-muc-join
-      "q" 'bury-buffer
-      "r" 'jabber-roster-toggle-offline-display
-      "s" 'jabber-send-subscription-request
-      "v" 'jabber-get-version
-      "RET" 'jabber-roster-ret-action-at-point)
-    (evilified-state-evilify-map jabber-roster-mode-map
-      :mode jabber-roster-mode
-      :bindings
-      "j" 'jabber-go-to-next-roster-item
-      "k" 'jabber-go-to-previous-roster-item)))
+    (spacemacs/set-leader-keys "acj" 'jabber-connect-all)))
 
 (defun jabber/post-init-window-purpose ()
   (purpose-set-extension-configuration
    :jabber-layer
    (purpose-conf :mode-purposes '((jabber-browse-mode . chat)
                                   (jabber-chat-mode . chat)
-                                  (jabber-console-mode . chat)
-                                  (jabber-roster-mode . chat)))))
+                                  (jabber-console-mode . chat)))))
