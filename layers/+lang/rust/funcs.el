@@ -119,7 +119,7 @@ is typed after quitting."
 (defvar spacemacs//rust-quick-run-tmp-file nil
   "Stores filename for the rust-quick-run function")
 
-(defun spacemacs//rust-quick-run-generate-tmp-file-name (input-file-name)
+(defun spacemacs//rust-quick-run-generate-tmp-file-name ()
   (concat temporary-file-directory
           (file-name-nondirectory (buffer-file-name))
           "-"
@@ -138,11 +138,11 @@ is typed after quitting."
   "Quickly run a Rust file using rustc.
 Meant for a quick-prototype flow only - use `spacemacs/open-junk-file' to open a
 junk Rust file, type in some code and quickly run it. If you want to use
-third-party crates, create a new project using `cargo-process-new' and run using
-`cargo-process-run'."
+third-party crates, create a new project using `rustic-cargo-new' and run using
+`rustic-cargo-run'."
   (interactive)
   (setq spacemacs//rust-quick-run-tmp-file
-        (spacemacs//rust-quick-run-generate-tmp-file-name(buffer-file-name)))
+        (spacemacs//rust-quick-run-generate-tmp-file-name))
   (add-to-list 'compilation-finish-functions
                'spacemacs//rust-quick-run-compilation-finish-function)
   (compile
