@@ -22,8 +22,7 @@
 
 
 (defconst extempore-packages
-  '(eldoc
-    extempore-mode))
+  '(extempore-mode))
 
 (defun extempore/init-extempore-mode ()
   "Initialize extempore mode"
@@ -47,16 +46,11 @@
       "ee" 'extempore-send-last-sexp
       "ef" 'extempore-send-definition
       "er" 'extempore-send-region
-      "eb" 'extempore-send-buffer-or-region
-      (setq extempore-tab-completion nil)
+      "eb" 'extempore-send-buffer-or-region)
 
-      (set-face-attribute 'extempore-blink-face nil :foreground "#272822" :background "#FD971F")
-      (set-face-attribute 'extempore-sb-blink-face nil :foreground "#272822" :background "#39FF14")
+    (set-face-attribute 'extempore-blink-face nil :foreground "#272822" :background "#FD971F")
 
-      ;; stop the ' (quote) character being paired by smartparens
-      (with-eval-after-load 'smartparens
-        (sp-local-pair 'extempore-mode "'" nil :actions nil)
-        (sp-local-pair 'extempore-mode "`" nil :actions nil)))))
-
-(defun extempore/post-init-eldoc ()
-  (add-hook 'extempore-mode-hook #'spacemacs//extempore-setup-eldoc))
+    ;; stop the ' (quote) character being paired by smartparens
+    (with-eval-after-load 'smartparens
+      (sp-local-pair 'extempore-mode "'" nil :actions nil)
+      (sp-local-pair 'extempore-mode "`" nil :actions nil))))

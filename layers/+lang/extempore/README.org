@@ -15,7 +15,6 @@ This layer adds support for the [[https://github.com/digego/extempore][Extempore
 ** Features:
 - run Extempore (inferior extempore buffer)
 - connect to & evaluate code
-- eldoc support
 
 * Install
 To use this configuration layer, add it to your =~/.spacemacs=. You will need to
