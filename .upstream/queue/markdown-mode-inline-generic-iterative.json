@@ -3,7 +3,7 @@
   "targetRepo": "jrblevin/markdown-mode",
   "targetBase": "master",
   "title": "Avoid excessive Lisp nesting when fontifying many links",
-  "status": "draft",
+  "status": "open",
   "priority": "P2",
   "dependsOn": [
     "markdown-mode-defer-requires"
