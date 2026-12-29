@@ -32,7 +32,14 @@ To use this configuration layer, add it to your =~/.spacemacs=. You will need to
 add =react= to the existing =dotspacemacs-configuration-layers= list in this
 file.
 
-React layer uses the same backend defined in javascript layer. Options are =tern= and =lsp=.
+React layer uses the same backend defined in javascript layer. To choose another
+one for React only, set =react-backend= to =tern=, =tide= or =lsp=:
+
+#+BEGIN_SRC emacs-lisp
+  (react :variables react-backend 'lsp)
+#+END_SRC
+
+If you set it as a directory local variable, enable the layer of that backend, too.
 
 React layer also uses the same import backend defined in javascript layer.
 

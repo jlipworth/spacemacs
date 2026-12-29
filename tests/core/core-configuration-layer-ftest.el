@@ -88,11 +88,14 @@ VARIABLES are the backends that the user did not set."
          ((ruby-on-rails puppet) (ruby) (prettier lsp))
          (((ruby :variables ruby-prettier-on-save t)) (prettier) ())
          (((csharp :variables csharp-backend nil)) () (lsp))
-         (((scala :variables scala-backend nil)) (lsp) (dap))))
+         (((scala :variables scala-backend nil)) (lsp) (dap))
+         (((react :variables react-backend 'lsp)) (lsp) (tern))
+         ((lsp (react :variables react-backend 'tide)) (lsp tide) (tern))))
     (pcase-let ((`(,start ,reload)
                  (test-declare-layers--start-and-reload
                   layers 'scala-backend 'csharp-backend 'ruby-backend
-                  'ruby-prettier-on-save)))
+                  'ruby-prettier-on-save 'react-backend
+                  'javascript-backend)))
       (ert-info ((format "%S" layers))
         (should-not (cl-set-exclusive-or start reload))
         (should-not (cl-set-difference used start))

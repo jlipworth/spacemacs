@@ -46,9 +46,9 @@
   (add-hook 'rjsx-mode-local-vars-hook #'spacemacs//react-setup-company))
 
 (defun react/pre-init-dap-mode ()
-  (when (eq javascript-backend 'lsp)
+  (when (eq (spacemacs//react-backend) 'lsp)
     (add-to-list 'spacemacs--dap-supported-modes 'rjsx-mode))
-  (add-hook 'rjsx-mode-local-vars-hook #'spacemacs//javascript-setup-dap))
+  (add-hook 'rjsx-mode-local-vars-hook #'spacemacs//react-setup-dap))
 
 (defun react/post-init-emmet-mode ()
   (add-hook 'rjsx-mode-hook 'spacemacs/react-emmet-mode))

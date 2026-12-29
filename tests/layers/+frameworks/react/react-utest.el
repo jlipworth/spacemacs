@@ -11,6 +11,8 @@
                                     (or load-file-name buffer-file-name))))
 
 (defvar react-test--keys nil "List of (MODE KEY COMMAND).")
+(defvar spacemacs--dap-supported-modes)
+(defvar react-backend)
 (defvar spacemacs-js2-mode-map (make-sparse-keymap))
 (defvar spacemacs-rjsx-mode-map (make-sparse-keymap))
 
@@ -113,7 +115,7 @@
   (let (calls)
     (cl-letf (((symbol-function 'spacemacs//tide-setup)
                (lambda () (push '(tide) calls)))
-              ((symbol-function 'spacemacs/tern-setup-tern)
+              ((symbol-function 'spacemacs//javascript-setup-tern)
                (lambda () (push '(tern) calls)))
               ((symbol-function 'spacemacs//javascript-select-lsp-server)
                #'ignore)
@@ -137,7 +139,30 @@
         (react-test--with-layers
           (react-test--with-file "a.jsx" "// -*- javascript-backend: tern; -*-\n"
             (should (eq javascript-backend 'tern))))
-        (should (equal calls '((tern))))))))
+        (should (equal calls '((tern)))))
+      ;; `react-backend' wins if it is set.
+      (let ((javascript-backend 'tern) (react-backend 'lsp))
+        (setq calls nil)
+        (react-test--with-layers
+          (react-test--with-file "a.jsx" "" nil))
+        (should (equal calls '((lsp nil))))))))
+
+(ert-deftest react-debugging-follows-the-react-backend ()
+  (let (calls)
+    (cl-letf (((symbol-function 'spacemacs//react-setup-backend) #'ignore)
+              ((symbol-function 'spacemacs//javascript-setup-lsp-dap)
+               (lambda () (push 'dap calls))))
+      (pcase-dolist (`(,javascript ,react ,expected)
+                     '((lsp nil (dap)) (tern lsp (dap)) (lsp tern nil)))
+        (let ((javascript-backend javascript) (react-backend react)
+              (spacemacs--dap-supported-modes nil))
+          (setq calls nil)
+          (react-test--with-layers
+            (react/pre-init-dap-mode)
+            (react-test--with-file "a.jsx" "" nil))
+          (should (equal calls expected))
+          (should (equal spacemacs--dap-supported-modes
+                         (and expected '(rjsx-mode)))))))))
 
 (ert-deftest react-completion-of-tide-is-only-used-with-tide ()
   (let (calls)
