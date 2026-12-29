@@ -1004,17 +1004,18 @@ Headline^^            Visit entry^^               Filter^^                    Da
   (use-package verb
     :defer t
     :init
+    (spacemacs/declare-prefix-for-mode 'org-mode "mv" "verb")
     (spacemacs/set-leader-keys-for-major-mode
       'org-mode
-      "rf" #'verb-send-request-on-point
-      "rs" #'verb-send-request-on-point-other-window
-      "rr" #'verb-send-request-on-point-other-window-stay
-      "rm" #'verb-send-request-on-point-no-window
-      "rk" #'verb-kill-all-response-buffers
-      "re" #'verb-export-request-on-point
-      "ru" #'verb-export-request-on-point-curl
-      "rb" #'verb-export-request-on-point-verb
-      "rv" #'verb-set-var)
+      "vf" #'verb-send-request-on-point
+      "vs" #'verb-send-request-on-point-other-window
+      "vr" #'verb-send-request-on-point-other-window-stay
+      "vm" #'verb-send-request-on-point-no-window
+      "vk" #'verb-kill-all-response-buffers
+      "ve" #'verb-export-request-on-point
+      "vu" #'verb-export-request-on-point-curl
+      "vb" #'verb-export-request-on-point-verb
+      "vv" #'verb-set-var)
     :config
     (spacemacs/set-leader-keys-for-minor-mode
       'verb-response-body-mode

@@ -1200,15 +1200,15 @@ Key binding prefixes:
 
 | Key binding | Description                                                  |
 |-------------+--------------------------------------------------------------|
-| ~SPC m r r~ | Send request on point in another window, but don't select it |
-| ~SPC m r s~ | Send request on point in another window                      |
-| ~SPC m r m~ | Send request on point, show result status in minibuffer      |
-| ~SPC m r f~ | Send request on point in selected window                     |
-| ~SPC m r k~ | Kill all response buffers and their windows                  |
-| ~SPC m r e~ | Export request on point (prompt for format)                  |
-| ~SPC m r u~ | Export request on point to curl format                       |
-| ~SPC m r b~ | Export request on point to Verb format                       |
-| ~SPC m r v~ | Set value of a Verb variable                                 |
+| ~SPC m v r~ | Send request on point in another window, but don't select it |
+| ~SPC m v s~ | Send request on point in another window                      |
+| ~SPC m v m~ | Send request on point, show result status in minibuffer      |
+| ~SPC m v f~ | Send request on point in selected window                     |
+| ~SPC m v k~ | Kill all response buffers and their windows                  |
+| ~SPC m v e~ | Export request on point (prompt for format)                  |
+| ~SPC m v u~ | Export request on point to curl format                       |
+| ~SPC m v b~ | Export request on point to Verb format                       |
+| ~SPC m v v~ | Set value of a Verb variable                                 |
 
 *** Verb-response-body-mode bindings
 
