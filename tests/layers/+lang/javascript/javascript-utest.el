@@ -330,7 +330,7 @@ first.  In the subprocess, `servers' has the result."
          (lambda ()
            (push (list 'lsp (bound-and-true-p lsp-diagnostics-provider)) calls)))
        (defalias 'configuration-layer/layer-used-p
-         (lambda (layer) (memq layer '(lsp tern))))
+         (lambda (layer) (memq layer '(lsp tern tide))))
        ;; `tern' is started only when the program is installed.
        (setq exec-path (list user-emacs-directory)
              make-backup-files nil)
@@ -473,6 +473,8 @@ first.  In the subprocess, `servers' has the result."
          (defalias name #'ignore))
        (defalias 'spacemacs//tide-setup-company
          (lambda (&rest modes) (push modes calls)))
+       (defalias 'configuration-layer/layer-used-p
+         (lambda (layer) (memq layer '(lsp tide))))
        (javascript/init-js2-mode)
        (javascript/post-init-company)
        (setq javascript-backend 'lsp)
