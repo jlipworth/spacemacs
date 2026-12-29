@@ -58,7 +58,6 @@
 ^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] key bound to a missing command: SPC .*: copilot-chat-transient \(  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] reload error: (Error \(use-package\): copilot-chat/:config: Symbol’s value as variable is void: copilot-chat-prompt-mode-map ?)+$  # copilot-chat left MELPA on 2026-12-26
-^\[haskell\] mode does not start: haskell-(literate-)?mode: \(void-function dante-mode\)$  # #209
 ^\[(clojure|all)\] (startup|reload|first start) error: (Error \(use-package\): sayid/:config: Symbol’s value as variable is void: sayid-traced-mode-map ?)+$  # #210
 ^\[clojure\] key bound to a missing command: SPC .*: sayid-(eval-last-sexp|inner-trace-fn|outer-trace-fn|remove-trace-fn) \(  # #210
 ^\[org\] key bound twice: SPC m \[org-mode\] (rf: org-roam-node-find \(\S+\), verb-send-request-on-point|ru: org-roam-ui-mode \(\S+\), verb-export-request-on-point-curl) \(\S+\)$  # #213
