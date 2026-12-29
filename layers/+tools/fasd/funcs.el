@@ -49,14 +49,18 @@ multiple layouts contain the same project root - lets you choose one of them."
                       (when (buffer-live-p buf)
                         (with-current-buffer buf
                           (cond ((eq major-mode 'dired-mode) (dired-get-filename nil :no-error))
-                                (t (buffer-file-name)))))))
+                                ;; projectile caches the root of each name: ask
+                                ;; once per directory, not once per file
+                                (buffer-file-name
+                                 (file-name-directory
+                                  (or buffer-file-truename buffer-file-name))))))))
          ;; find the perspective with a matching project-root by traversing every
          ;; persp and analyzing every buffer (if buffer's file belongs to the project
          ;; directory - that's the persp we need)
          (persps (or (seq-filter
                       (lambda (p)
                         (when p
-                          (seq-filter
+                          (seq-some
                            (lambda (f)
                              (when (and proj-dir f)
                                (string=
