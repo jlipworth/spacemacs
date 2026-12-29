@@ -71,8 +71,7 @@
       "'"  'psci
       "sb" 'psci/load-current-file!
       "si" 'psci
-      "sm" 'psci/load-module!
-      "sp" 'psci/load-project-modules!)))
+      "sm" 'psci/load-module!)))
 
 (defun purescript/init-psc-ide ()
   (use-package psc-ide

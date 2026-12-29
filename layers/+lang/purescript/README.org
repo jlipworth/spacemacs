@@ -155,4 +155,3 @@ bindings are available:
 | ~SPC m s b~ | Equivalent of =:m /path/to/current/module/file.purs= - Load <file> for importing |
 | ~SPC m s i~ | Launch a psci console buffer                                                     |
 | ~SPC m s m~ | Equivalent of =:i your.current.module.name= - Import <module> for use in PSCI    |
-| ~SPC m s p~ | Load or reload files defined in the project file .psci                           |

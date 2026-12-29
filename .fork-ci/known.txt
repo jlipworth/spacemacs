@@ -12,7 +12,6 @@
 ^\[cfengine\] key bound to a missing command: SPC .*: cfengine3-reformat-json-string \(  # #137
 ^\[clojure\] key bound to a missing command: SPC .*: cider-profile-(samples|var-summary|var-profiled-p) \(  # #137
 ^\[clojure\] key bound twice: .* hc: cider-cheatsheet \(\S+\), helm-cider-cheatsheet \(\S+\)$  # #137
-^\[purescript\] key bound to a missing command: SPC .*: psci/load-project-modules! \(  # #137
 ^\[whisper\] key bound to a missing command: SPC .*: whisper-file-run \(  # #137
 ^\[elixir\] compiler: layers/\+lang/elixir/funcs\.el: ‘looking-back’ called with 1 argument,  # #137
 ^\[elm\] compiler: layers/\+lang/elm/funcs\.el: ‘elm-repl-push’ called with 0 arguments,  # #137
