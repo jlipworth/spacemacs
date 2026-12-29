@@ -748,15 +748,13 @@ The following refactorings require cljr-refactor to be enabled and generally dep
 
 *** Profiling
 
-| Key binding | Description          |
-|-------------+----------------------|
-| ~SPC m p +~ | profile samples      |
-| ~SPC m p c~ | clear profile        |
-| ~SPC m p n~ | toggle profile ns    |
-| ~SPC m p s~ | profile summary      |
-| ~SPC m p S~ | summary for all      |
-| ~SPC m p t~ | toggle profile       |
-| ~SPC m p v~ | is variable profiled |
+| Key binding | Description           |
+|-------------+-----------------------|
+| ~SPC m p c~ | clear profile         |
+| ~SPC m p n~ | toggle profile ns     |
+| ~SPC m p S~ | summary for all       |
+| ~SPC m p t~ | toggle profile        |
+| ~SPC m p v~ | list what is profiled |
 
 ** CIDER Buffers
 In general, ~q~ should always quit the popped up buffer.
