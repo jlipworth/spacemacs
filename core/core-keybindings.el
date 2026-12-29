@@ -97,6 +97,24 @@ pairs. For example,
   "Return t if key is a string and non-empty."
   (and (stringp key) (not (string= key ""))))
 
+(defun spacemacs//register-minor-mode-map (mode root-map)
+  "Activate ROOT-MAP of `bind-map' with MODE as soon as MODE is defined.
+`define-minor-mode' would replace an entry that already exists in
+`minor-mode-map-alist', and `describe-key' fails if there is an
+entry for an undefined variable."
+  (when (or (not (boundp mode)) (autoloadp (symbol-function mode)))
+    (setq minor-mode-map-alist
+          (delq (rassq root-map minor-mode-map-alist) minor-mode-map-alist))
+    (letrec ((register
+              (lambda (_file)
+                (when (and (boundp mode)
+                           (not (autoloadp (symbol-function mode))))
+                  (remove-hook 'after-load-functions register)
+                  ;; A nested load may have added it already.
+                  (unless (rassq root-map minor-mode-map-alist)
+                    (push (cons mode root-map) minor-mode-map-alist))))))
+      (add-hook 'after-load-functions register))))
+
 (defun spacemacs//init-leader-mode-map (mode map &optional minor)
   "Check for MAP-prefix. If it doesn't exist yet, use `bind-map'
 to create it and bind it to `dotspacemacs-major-mode-leader-key'
@@ -126,6 +144,9 @@ minor-mode, the third argument should be non nil."
               :keys ,emacs-leaders
               :evil-keys ,leaders
               :evil-states (normal motion visual evilified)))
+          (when minor
+            (spacemacs//register-minor-mode-map
+             mode (symbol-value (intern (format "%s-root-map" map)))))
           (boundp prefix)))))
 
 (defun spacemacs/inherit-leader-keys-from-parent-mode (mode &optional parent-mode)
