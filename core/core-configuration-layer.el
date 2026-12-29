@@ -1841,18 +1841,31 @@ RNAME is the name symbol of another existing layer."
     ;; ensure we have quelpa available first
     (configuration-layer//configure-quelpa)
     (let ((upkg-names (configuration-layer//get-to-install-packages packages))
+          ;; built-in packages which only an update knows to be outdated
+          (pending (cl-remove-if-not
+                    (lambda (x)
+                      (and (memq x packages)
+                           (not (assq x package-alist))
+                           (not (featurep x))
+                           (not (memq x dotspacemacs-frozen-packages))))
+                    (configuration-layer//pending-built-ins)))
           not-inst-count installed-count)
       ;; installation
-      (when upkg-names
+      (when (or upkg-names pending)
         (spacemacs-buffer/set-mode-line "Installing packages..." t)
         (let ((delayed-warnings-backup delayed-warnings-list))
           (spacemacs-buffer/append "Installing new packages...\n")
-          (configuration-layer/retrieve-package-archives)
+          ;; without network, a damaged cache must not prevent the startup
+          (condition-case-unless-debug err
+              (configuration-layer/retrieve-package-archives)
+            (error
+             (configuration-layer//warning "Cannot read the package archives: %s"
+                                           (error-message-string err))))
           ;; Only now the archives are loaded for sure, and tell which built-in
           ;; packages have a newer version.
           (setq upkg-names (append upkg-names
                                    (configuration-layer//get-newer-built-in-packages
-                                    packages upkg-names))
+                                    (if upkg-names packages pending) upkg-names))
                 not-inst-count (length upkg-names)
                 installed-count 0)
           (spacemacs-buffer/append
@@ -1898,6 +1911,17 @@ RNAME is the name symbol of another existing layer."
               (cl-incf installed-count)
               (let ((pkg (configuration-layer/get-package pkg-name)))
                 (configuration-layer//install-package pkg pkg-name installed-count not-inst-count))))
+          ;; Try again at the next start what could not be installed, but not
+          ;; what the archives have no newer version of.
+          (when pending
+            (configuration-layer//set-pending-built-ins
+             (cl-remove-if
+              (lambda (x)
+                (or (assq x package-alist)
+                    (and (memq x pending)
+                         (assq x package-archive-contents)
+                         (not (memq x upkg-names)))))
+              (configuration-layer//pending-built-ins))))
 
           (spacemacs-buffer/append "\n")
           (unless init-file-debug
@@ -1989,6 +2013,30 @@ packages, since the new version would be compiled against the loaded one."
          (package-disabled-p x (package-desc-version
                                 (cadr (assq x package-archive-contents))))))
    (configuration-layer//get-to-install-packages pkg-names)))
+
+(defun configuration-layer//pending-built-ins-file ()
+  "Return the file that lists the pending built-in packages."
+  (expand-file-name ".pending-built-ins" package-user-dir))
+
+(defun configuration-layer//pending-built-ins ()
+  "Return the built-in packages of which an update has to install a new version.
+Without this list, a startup could only find out by reading the archives."
+  (let ((file (configuration-layer//pending-built-ins-file)))
+    (when (file-exists-p file)
+      (ignore-errors
+        (with-temp-buffer
+          (insert-file-contents file)
+          (let ((pkg-names (read (current-buffer))))
+            (and (proper-list-p pkg-names) pkg-names)))))))
+
+(defun configuration-layer//set-pending-built-ins (pkg-names)
+  "Remember PKG-NAMES for `configuration-layer//pending-built-ins'."
+  (let ((file (configuration-layer//pending-built-ins-file)))
+    (if pkg-names
+        (with-temp-file file
+          (prin1 pkg-names (current-buffer)))
+      (when (file-exists-p file)
+        (delete-file file)))))
 
 (defun configuration-layer//prefer-built-in-p (pkg pkg-name)
   "Return non-nil if the built-in PKG-NAME should be used instead of
@@ -2415,6 +2463,10 @@ in the back-up directory."
      '(update-packages-alist)
      (expand-file-name (concat rollback-dir
                                configuration-layer-rollback-info)))
+    (configuration-layer//set-pending-built-ins
+     (cl-union (configuration-layer//pending-built-ins)
+               (cl-remove-if-not #'package-built-in-p
+                                 (mapcar #'car update-packages-alist))))
     (dolist (pkg update-packages)
       (unless (memq pkg dotspacemacs-frozen-packages)
         (setq upgraded-count (1+ upgraded-count))
@@ -2532,7 +2584,9 @@ Rollback slots are stored in
                   (message "Skipping deletion of package %s since it is built-in." pkg))))
               (when src-dir
                 (copy-directory src-dir dest-dir
-                                'keeptime 'create 'copy-content))))
+                                'keeptime 'create 'copy-content)))
+            (configuration-layer//set-pending-built-ins
+             (remq pkg (configuration-layer//pending-built-ins))))
           (spacemacs//redisplay)))
       (spacemacs-buffer/append
        (format "\n--> %s packages rolled back.\n" rollbacked-count))

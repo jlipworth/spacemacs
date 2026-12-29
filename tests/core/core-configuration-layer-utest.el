@@ -2353,27 +2353,39 @@ waited for longer than `dotspacemacs-elpa-timeout'."
 ;; ---------------------------------------------------------------------------
 
 (cl-defun helper--install-packages-with-org
-    (&key (missing '(needs-org)) (version '(999 0)) excluded read-cache loaded)
+    (&key (missing '(needs-org)) (version '(999 0)) excluded read-cache loaded
+          pending offline)
   "Install MISSING when Org is only built-in and archives offer VERSION of it.
 As during startup, the archives are not loaded yet. READ-CACHE replaces the
 function that loads the downloaded ones. EXCLUDED excludes Org.
 LOADED means that the built-in Org is loaded.
+PENDING are the built-in packages an update has removed. OFFLINE means that no
+archive is known and nothing can be installed; if it is `damaged', reading the
+downloaded archives fails.
 Return the names of the installed packages, how often archives were loaded
-from the cache and refreshed, and the messages in the Spacemacs buffer."
+from the cache and refreshed, the messages in the Spacemacs buffer, and the
+built-in packages that are still pending."
   (let* ((configuration-layer--indexed-packages (make-hash-table :test 'eq))
          (configuration-layer--used-packages nil)
-         (features (if loaded (cons 'org features) (remq 'org features)))
+         (features (remq 'transient (if loaded (cons 'org features)
+                                       (remq 'org features))))
          (has-org (package-desc-create :name 'has-org :version '(1 0)
                                        :reqs '((org (9 0)))))
          (package-alist `((has-org ,has-org)))
          (package-activated-list nil)
          (package-archive-contents nil)
+         (package-user-dir (make-temp-file "spacemacs-elpa" t))
          (reads 0)
          (refreshes 0)
          (load-archives
           (lambda ()
-            (setq package-archive-contents
-                  `((org ,(package-desc-create :name 'org :version version))))))
+            (when (eq offline 'damaged)
+              (signal 'end-of-file nil))
+            (unless offline
+              (setq package-archive-contents
+                    `((org ,(package-desc-create :name 'org :version version))
+                      (transient ,(package-desc-create :name 'transient
+                                                       :version version)))))))
          installed messages)
     (helper--add-layers (list (cfgl-layer :name 'layer1)) t)
     (helper--add-packages
@@ -2385,6 +2397,10 @@ from the cache and refreshed, and the messages in the Spacemacs buffer."
      (list (cfgl-package :name 'org :owners '(layer1) :location 'elpa
                          :excluded excluded))
      (not excluded))
+    (when (memq 'transient pending)
+      (helper--add-packages
+       (list (cfgl-package :name 'transient :owners '(layer1) :location 'elpa))
+       t))
     (cl-letf (((symbol-function 'configuration-layer//configure-quelpa) 'ignore)
               ((symbol-function 'configuration-layer/retrieve-package-archives)
                (lambda (&rest _)
@@ -2395,14 +2411,76 @@ from the cache and refreshed, and the messages in the Spacemacs buffer."
                  (cl-incf reads)
                  (funcall (or read-cache load-archives))))
               ((symbol-function 'configuration-layer//install-package)
-               (lambda (_pkg pkg-name &rest _) (push pkg-name installed)))
+               (lambda (_pkg pkg-name &rest _)
+                 (unless offline
+                   (push (list pkg-name) package-alist)
+                   (push pkg-name installed))))
               ((symbol-function 'spacemacs-buffer/set-mode-line) 'ignore)
               ((symbol-function 'spacemacs-buffer/append)
                (lambda (msg &rest _) (push msg messages)))
               ((symbol-function 'spacemacs//redisplay) 'ignore))
-      (configuration-layer//install-packages
-       (append missing '(has-org) (unless excluded '(org)))))
-    (list (nreverse installed) reads refreshes (nreverse messages))))
+      (unwind-protect
+          (progn
+            (configuration-layer//set-pending-built-ins pending)
+            (configuration-layer//install-packages
+             (append missing '(has-org) (unless excluded '(org))
+                     (memq 'transient pending)))
+            (list (nreverse installed) reads refreshes (nreverse messages)
+                  (configuration-layer//pending-built-ins)))
+        (delete-directory package-user-dir t)))))
+
+(ert-deftest test-install-packages--pending-built-in-package-only ()
+  "An update has removed only Org."
+  (let ((result (helper--install-packages-with-org :missing nil :pending '(org))))
+    (should (equal '(org) (car result)))
+    (should-not (nth 4 result))))
+
+(ert-deftest test-install-packages--pending-built-in-package-offline ()
+  "The next start tries it again."
+  (let ((result (helper--install-packages-with-org
+                 :missing nil :pending '(org) :offline t)))
+    (should (equal '(nil 1 (org))
+                   (list (car result) (nth 2 result) (nth 4 result))))))
+
+(ert-deftest test-install-packages--pending-built-in-package-damaged-cache ()
+  "It must not prevent the startup."
+  ;; ERT sets it before Emacs 30, and then the error is not handled
+  (let ((debug-on-error nil))
+    (should (equal '(org) (nth 4 (helper--install-packages-with-org
+                                  :missing nil :pending '(org)
+                                  :offline 'damaged))))))
+
+(ert-deftest test-install-packages--pending-built-in-package-installs-no-other ()
+  "Org can be built-in on purpose, after a rollback."
+  (should (equal '(transient) (car (helper--install-packages-with-org
+                                    :missing nil :pending '(transient))))))
+
+(ert-deftest test-install-packages--pending-built-in-package-is-not-newer ()
+  "Do not refresh the archives on each start for it."
+  (let ((result (helper--install-packages-with-org
+                 :missing nil :pending '(org) :version '(1 0))))
+    (should-not (car result))
+    (should-not (nth 4 result))))
+
+(ert-deftest test-install-packages--pending-built-in-package-is-loaded ()
+  "For example when the dotfile is reloaded after an update."
+  (let ((result (helper--install-packages-with-org
+                 :missing nil :pending '(org) :loaded t)))
+    (should (equal '(nil 0 (org))
+                   (list (car result) (nth 2 result) (nth 4 result))))))
+
+(ert-deftest test-pending-built-ins--damaged-file ()
+  "It must not prevent the startup."
+  (let ((package-user-dir (make-temp-file "spacemacs-elpa" t)))
+    (unwind-protect
+        (progn
+          (configuration-layer//set-pending-built-ins '(org))
+          (should (equal '(org) (configuration-layer//pending-built-ins)))
+          (dolist (text '("" "(org" "org"))
+            (write-region text nil (configuration-layer//pending-built-ins-file)
+                          nil 'silent)
+            (should-not (configuration-layer//pending-built-ins))))
+      (delete-directory package-user-dir t))))
 
 (ert-deftest test-install-packages--newer-built-in-package-first ()
   "Otherwise the other packages load the built-in version, and the new one
@@ -2515,11 +2593,39 @@ is compiled against it."
           (configuration-layer//update-packages '(transient foo))
           (should (equal '(foo) deleted))
           (should-not (file-exists-p pkg-dir))
+          ;; the next start has to install it although a version exists
+          (should (equal '(transient) (configuration-layer//pending-built-ins)))
           (setq package-alist nil)
           (configuration-layer/rollback
            (car (directory-files configuration-layer-rollback-directory
                                  nil "\\`[0-9]")))
-          (should (file-exists-p pkg-dir)))
+          (should (file-exists-p pkg-dir))
+          (should-not (configuration-layer//pending-built-ins)))
+      (delete-directory root t))))
+
+(ert-deftest test-rollback--failure-keeps-pending-built-in-package ()
+  (let* ((root (file-name-as-directory (make-temp-file "spacemacs-update" t)))
+         (configuration-layer-rollback-directory (concat root "rollback/"))
+         (package-user-dir (concat root "elpa/"))
+         (package-alist nil)
+         (dotspacemacs-frozen-packages nil)
+         ;; there is no such directory in the slot
+         (update-packages-alist '((org . "org-999.0"))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'spacemacs-buffer/append) 'ignore)
+                  ((symbol-function 'spacemacs-buffer/replace-last-line) 'ignore)
+                  ((symbol-function 'spacemacs-buffer/insert-page-break) 'ignore)
+                  ((symbol-function 'spacemacs//redisplay) 'ignore)
+                  ((symbol-function 'message) 'ignore))
+          (make-directory package-user-dir t)
+          (make-directory (concat configuration-layer-rollback-directory "slot") t)
+          (spacemacs/dump-vars-to-file
+           '(update-packages-alist)
+           (concat configuration-layer-rollback-directory "slot/"
+                   configuration-layer-rollback-info))
+          (configuration-layer//set-pending-built-ins '(org))
+          (should-error (configuration-layer/rollback "slot"))
+          (should (equal '(org) (configuration-layer//pending-built-ins))))
       (delete-directory root t))))
 
 ;; ---------------------------------------------------------------------------
