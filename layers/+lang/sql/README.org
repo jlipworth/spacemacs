@@ -75,9 +75,8 @@ Some functionality, like linting, rely on external binaries:
       =sql-lsp-sqls-workspace-config-path= set to ='root= it belongs into the root
       directory of the project. With ='workspace= (default) it is searched only in
       the directory of the SQL file that starts the server.
-  - All projects share one server, which reads the file once, when it starts. So
-    a second project uses the database of the first, until you restart the server
-    there with ~SPC m b r~.
+  - Each project has its own server, which reads the file once, when it starts.
+    Restart it with ~SPC m b r~ after changing the file.
   - The file can contain passwords: don't commit it.
 
 #+BEGIN_SRC emacs-lisp

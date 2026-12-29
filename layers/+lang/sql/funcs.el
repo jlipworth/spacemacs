@@ -38,6 +38,42 @@
   (when (eq sql-backend 'lsp)
     (lsp-deferred)))
 
+(defun spacemacs//sql-setup-sqls ()
+  "Start an own sqls server for each project.
+sqls has one configuration, so in a shared server all projects would use the
+database of the first."
+  (dolist (id '(sqls sqls-tramp))
+    (when-let* ((client (gethash id lsp-clients)))
+      (aset client (cl-struct-slot-offset 'lsp--client 'multi-root) nil))
+    ;; Sessions saved with a shared server would start it again.
+    (remhash id (lsp-session-server-id->folders (lsp-session))))
+  (advice-add 'lsp-sqls-setup-workspace-configuration
+              :around #'spacemacs//sql-sqls-configure-in-project))
+
+(defun spacemacs//sql-sqls-configure-in-project (function)
+  "Call FUNCTION so that it finds the configuration of the current server.
+lsp-mode calls it when the server is ready, in whatever buffer is current then,
+and it would find the configuration of another project."
+  (if (not lsp--cur-workspace)
+      (funcall function)
+    ;; The first file of the server is the last one.  Org has virtual buffers.
+    (let* ((buffer (car (last (lsp--workspace-buffers lsp--cur-workspace))))
+           (file (if (bufferp buffer)
+                     (buffer-file-name buffer)
+                   (plist-get buffer :buffer-file-name)))
+           (buffer (if (bufferp buffer) buffer (plist-get buffer :buffer))))
+      (with-temp-buffer
+        ;; The settings can be local to the buffer.
+        (with-current-buffer (if (buffer-live-p buffer) buffer (current-buffer))
+          (let ((default-directory
+                 (if (and file (equal lsp-sqls-workspace-config-path "workspace"))
+                     (file-name-directory file)
+                   (file-name-as-directory (lsp--workspace-root lsp--cur-workspace))))
+                ;; Look in `default-directory', also for "root".
+                (lsp-sqls-workspace-config-path
+                 (and lsp-sqls-workspace-config-path "workspace")))
+            (funcall function)))))))
+
 (defun spacemacs//sql-indent-setup-syntax-cache ()
   "Cache the syntax state more densely than by default.
 To indent a line, sql-indent asks for the syntax state of every earlier

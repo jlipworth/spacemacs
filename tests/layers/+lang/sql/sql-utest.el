@@ -2,7 +2,8 @@
 
 ;; Needs a batch Emacs started with -Q, with `use-package' and `sqlup-mode' on
 ;; `load-path'.  The test of the indentation needs `sql-indent' and is skipped
-;; without it.  The fake sqlfmt needs `/bin/sh'.
+;; without it.  The fake sqlfmt needs `/bin/sh', the fake sqls Python and
+;; `lsp-mode'.
 (require 'cl-lib)
 (require 'ert)
 (require 'sql)
@@ -18,6 +19,10 @@
 (defvar evil-state 'normal)
 (defvar sqlfmt-executable)
 (defvar sqlfmt-options)
+(defvar lsp--cur-workspace)
+(defvar lsp-restart)
+(defvar lsp-sqls-connections)
+(defvar lsp-sqls-workspace-config-path)
 
 (defun sql-test--record-keys (mode &rest keys)
   "Record KEYS as the leader keys of MODE."
@@ -152,13 +157,194 @@
           (should (eq sql-backend (cdr expected))))
       (setq sql-backend old))))
 
-(ert-deftest sql-sqls-workspace-config-path-is-passed-to-the-server ()
-  (defvar lsp-sqls-workspace-config-path)
-  (let (sql-mode-hook sql-interactive-mode-hook lsp-sqls-workspace-config-path)
-    (dolist (expected '((workspace . "workspace") (root . "root") (nil . nil)))
-      (let ((sql-lsp-sqls-workspace-config-path (car expected)))
-        (sql/init-sql))
-      (should (equal lsp-sqls-workspace-config-path (cdr expected))))))
+(ert-deftest sql-sqls-is-set-up-before-sql-is-loaded ()
+  "Org starts the server for its blocks without loading `sql'."
+  (skip-unless (locate-library "lsp-sqls"))
+  (require 'lsp-mode)
+  (require 'lsp-sqls)
+  (let ((set-up 0)
+        sql-mode-hook sql-interactive-mode-hook lsp-sqls-workspace-config-path)
+    ;; Not `let': `features' is no special variable.
+    (cl-letf (((symbol-value 'features) (remq 'sql features))
+              ((symbol-function 'spacemacs//sql-setup-sqls)
+               (lambda () (cl-incf set-up))))
+      (dolist (expected '((workspace . "workspace") (root . "root") (nil . nil)))
+        (let ((sql-lsp-sqls-workspace-config-path (car expected)))
+          (sql/init-sql))
+        (should (equal lsp-sqls-workspace-config-path (cdr expected)))))
+    (should (= set-up 3))))
+
+(ert-deftest sql-sqls-set-up-ignores-local-settings ()
+  "`lsp-sqls' is loaded in the first SQL buffer, with its local variables."
+  (skip-unless (locate-library "lsp-sqls"))
+  (require 'lsp-mode)
+  (require 'lsp-sqls)
+  (let ((lsp-sqls-workspace-config-path "workspace")
+        (sql-lsp-sqls-workspace-config-path 'root)
+        sql-mode-hook sql-interactive-mode-hook)
+    (cl-letf (((symbol-function 'spacemacs//sql-setup-sqls) #'ignore))
+      (with-temp-buffer
+        (setq-local lsp-sqls-workspace-config-path "local"
+                    sql-lsp-sqls-workspace-config-path nil)
+        (sql/init-sql)
+        (should (equal lsp-sqls-workspace-config-path "local")))
+      (should (equal lsp-sqls-workspace-config-path "root")))))
+
+;; Like sqls, the server keeps the first configuration.
+(defconst sql-test--fake-sqls "
+import json, sys
+config = None
+def send(message):
+    data = json.dumps(dict(message, jsonrpc='2.0')).encode()
+    sys.stdout.buffer.write(b'Content-Length: %d\\r\\n\\r\\n' % len(data) + data)
+    sys.stdout.buffer.flush()
+while True:
+    length = 0
+    while (line := sys.stdin.buffer.readline()).strip():
+        if line.lower().startswith(b'content-length:'):
+            length = int(line.split(b':')[1])
+    if not line:
+        break
+    message = json.loads(sys.stdin.buffer.read(length))
+    if message['method'] == 'workspace/didChangeConfiguration' and not config:
+        config = message['params']['settings']['db']
+    elif 'id' in message:
+        send({'id': message['id'], 'result':
+              {'capabilities': {}} if message['method'] == 'initialize' else config or 'none'})
+")
+
+(ert-deftest sql-each-project-uses-its-own-connection ()
+  (skip-unless (and (locate-library "lsp-sqls") (executable-find "python3")))
+  (require 'lsp-mode)
+  (defvar lsp--session)
+  (defvar lsp-auto-configure)
+  (defvar lsp-auto-guess-root)
+  (defvar lsp-clients)
+  (defvar lsp-enabled-clients)
+  (defvar lsp-session-file)
+  (defvar lsp-sqls-server)
+  (dolist (path '(workspace root))
+    (let* ((root (file-name-as-directory (file-truename (make-temp-file "sql-test" t))))
+           (default-directory root)
+           (sql-lsp-sqls-workspace-config-path path)
+           (lsp-session-file (concat root "session"))
+           (lsp-clients (make-hash-table :test 'eql))
+           (lsp-enabled-clients '(sqls))
+           (projects (mapcar (lambda (name) (concat root name)) '("one" "two" "three")))
+           (lsp--session (make-lsp-session :folders projects))
+           (lsp-auto-guess-root nil)
+           (lsp-auto-configure nil)
+           (lsp-restart 'ignore)
+           (server (concat root "sqls"))
+           (sql-mode-hook nil)
+           (sql-interactive-mode-hook nil)
+           buffers)
+      (unwind-protect
+          (progn
+            (write-region (concat "#!/usr/bin/env python3" sql-test--fake-sqls)
+                          nil server)
+            (set-file-modes server #o755)
+            ;; The session was saved while all projects shared one server.
+            (puthash 'sqls (copy-sequence projects)
+                     (lsp-session-server-id->folders lsp--session))
+            (sql/init-sql)
+            (load "lsp-sqls" nil t)
+            (setq lsp-sqls-server server)
+            (dolist (project projects)
+              (make-directory (concat project "/.sqls") t)
+              (unless (string-suffix-p "three" project)
+                (write-region (format "{\"db\": \"%s\"}" (file-name-base project))
+                              nil (concat project "/.sqls/config.json")))
+              (write-region "select 1;\n" nil (concat project "/a.sql"))
+              ;; Opens the next file before the server of this one is ready.
+              (push (find-file-noselect (concat project "/a.sql")) buffers)
+              (set-buffer (car buffers))
+              (sql-mode)
+              (setq default-directory root) ; as after M-x cd
+              (lsp))
+            ;; Closed before its server is ready, and opened again below.
+            (let ((buffer (nth 1 buffers)))
+              (set-buffer (car buffers))
+              (kill-buffer buffer))
+            (with-timeout (20 (error "The servers did not start"))
+              (while (cl-notevery (lambda (workspace)
+                                    (eq 'initialized (lsp--workspace-status workspace)))
+                                  (lsp--session-workspaces lsp--session))
+                (accept-process-output nil 0.05)))
+            (setf (nth 1 buffers) (find-file-noselect (concat (nth 1 projects) "/a.sql")))
+            (with-current-buffer (nth 1 buffers) (sql-mode) (lsp))
+            (should (equal (mapcar (lambda (buffer)
+                                     (with-current-buffer buffer
+                                       (lsp-request "workspace/executeCommand"
+                                                    '(:command "showTables"))))
+                                   (reverse buffers))
+                           '("one" "two" "none"))))
+        (dolist (workspace (lsp--session-workspaces lsp--session))
+          (let ((process (lsp--workspace-cmd-proc workspace)))
+            (set-process-sentinel process #'ignore)
+            (delete-process process)))
+        (dolist (buffer buffers)
+          (with-current-buffer buffer
+            (set-buffer-modified-p nil)
+            (let (kill-buffer-hook) (kill-buffer))))
+        (delete-directory root t)))))
+
+(ert-deftest sql-org-blocks-use-the-project-of-their-file ()
+  (skip-unless (locate-library "lsp-sqls"))
+  (require 'lsp-mode)
+  (require 'lsp-sqls)
+  (let ((lsp--cur-workspace
+         (make-lsp--workspace
+          :root "/b" :buffers (list (list :buffer (current-buffer)
+                                          :buffer-file-name "/b/sub/a.sql"))))
+        (default-directory "/a/"))
+    (dolist (expected '(("workspace" . "/b/sub/") ("root" . "/b/")))
+      (let ((lsp-sqls-workspace-config-path (car expected)))
+        (should (equal (spacemacs//sql-sqls-configure-in-project
+                        (lambda () default-directory))
+                       (cdr expected)))))))
+
+(ert-deftest sql-org-blocks-use-the-settings-of-the-org-buffer ()
+  (skip-unless (locate-library "lsp-sqls"))
+  (require 'lsp-mode)
+  (require 'lsp-sqls)
+  (let ((lsp-sqls-workspace-config-path "root")
+        (lsp-sqls-connections nil))
+    (with-temp-buffer
+      (setq-local lsp-sqls-connections '(org)
+                  lsp-sqls-workspace-config-path "workspace")
+      (let ((lsp--cur-workspace
+             (make-lsp--workspace
+              :root "/b" :buffers (list (list :buffer (current-buffer)
+                                              :buffer-file-name "/b/sub/a.sql")))))
+        (with-temp-buffer
+          (should (equal (spacemacs//sql-sqls-configure-in-project
+                          (lambda () (list lsp-sqls-connections default-directory)))
+                         '((org) "/b/sub/"))))))))
+
+(ert-deftest sql-sqls-settings-are-those-of-the-starting-buffer ()
+  (skip-unless (locate-library "lsp-sqls"))
+  (require 'lsp-mode)
+  (require 'lsp-sqls)
+  (let ((lsp-sqls-workspace-config-path "root")
+        (lsp-sqls-connections nil)
+        (starting (generate-new-buffer "a.sql")))
+    (cl-flet ((settings ()
+                (with-temp-buffer       ; a buffer of another project
+                  (setq-local lsp-sqls-connections '(other)
+                              lsp-sqls-workspace-config-path nil)
+                  (let ((lsp--cur-workspace
+                         (make-lsp--workspace :root "/b" :buffers (list starting))))
+                    (spacemacs//sql-sqls-configure-in-project
+                     (lambda ()
+                       (list lsp-sqls-connections lsp-sqls-workspace-config-path)))))))
+      (should (equal (settings) '(nil "workspace")))
+      (with-current-buffer starting
+        (setq-local lsp-sqls-connections '(own)
+                    lsp-sqls-workspace-config-path nil))
+      (should (equal (settings) '((own) nil)))
+      (kill-buffer starting)
+      (should (equal (settings) '(nil "workspace"))))))
 
 ;;; SQLi
 
