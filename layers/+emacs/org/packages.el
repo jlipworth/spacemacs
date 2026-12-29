@@ -75,7 +75,7 @@
     (valign :toggle org-enable-valign
             :location (recipe :fetcher github
                               :repo "jlipworth/valign"
-                              :commit "3197d44dca3a4517d05a9c3ff10febb69e3664d2"))
+                              :commit "4fde2d0d61ddcae214811f8ad4ff54e091dfba2b"))
     (org-appear :toggle org-enable-appear-support)
     (org-sidebar :toggle org-enable-sidebar-support)
     (org-transclusion :toggle org-enable-transclusion-support)
