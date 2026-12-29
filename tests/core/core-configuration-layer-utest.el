@@ -2322,6 +2322,38 @@ waited for longer than `dotspacemacs-elpa-timeout'."
     (should (equal installed configured))
     (should-not (oref (configuration-layer/get-layer 'lazy) lazy-install))))
 
+(ert-deftest test-lazy-install-packages--install-packages-enabled-by-the-layer ()
+  "A package of a used layer can require a package of the lazy layer."
+  (let ((configuration-layer--indexed-layers (make-hash-table))
+        (configuration-layer--indexed-packages (make-hash-table))
+        (configuration-layer--used-layers nil)
+        (configuration-layer--used-packages nil)
+        (dotspacemacs-ask-for-lazy-installation nil)
+        installed)
+    (helper--add-layers
+     (list (cfgl-layer :name 'lazy :lazy-install t :packages '(own))) t)
+    (helper--add-packages
+     (list (cfgl-package :name 'unrelated :owners '(other))) t)
+    (cl-letf (((symbol-function 'dotspacemacs/add-layer) 'always)
+              ((symbol-function 'configuration-layer/load)
+               (lambda ()
+                 (helper--add-packages
+                  (list (cfgl-package :name 'own :owners '(lazy))
+                        (cfgl-package :name 'needs-own :owners '(other)
+                                      :requires '(own)))
+                  t)))
+              ((symbol-function 'configuration-layer//get-layer-dependencies)
+               'ignore)
+              ((symbol-function 'package-installed-p) 'ignore)
+              ((symbol-function 'spacemacs-buffer/goto-buffer) 'ignore)
+              ((symbol-function 'configuration-layer//install-packages)
+               (lambda (packages) (setq installed packages)))
+              ((symbol-function 'configuration-layer//configure-packages)
+               'ignore))
+      (configuration-layer//lazy-install-packages 'lazy 'lazy-mode))
+    (should (equal '(needs-own own)
+                   (sort (copy-sequence installed) #'string<)))))
+
 (ert-deftest test-get-layer-dependencies--recursive-and-restricted-to-layer ()
   (let* ((root (file-name-as-directory (make-temp-file "spacemacs-layers" t)))
          (configuration-layer--indexed-layers (make-hash-table))
