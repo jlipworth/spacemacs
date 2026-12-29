@@ -117,7 +117,9 @@
           "'"  'sesman-start
           ;; help / documentation
           "ha" 'cider-apropos
-          "hc" 'cider-cheatsheet
+          "hc" (if (configuration-layer/package-used-p 'helm-cider)
+                   'helm-cider-cheatsheet
+                 'cider-cheatsheet)
           "hd" 'cider-clojuredocs
           "hj" 'cider-javadoc
           "hn" 'cider-browse-ns
@@ -223,13 +225,11 @@
           "dvl" 'cider-inspect-last-result
           "dvv" 'cider-inspect-expr
           ;; profile
-          "p+" 'cider-profile-samples
           "pc" 'cider-profile-clear
           "pn" 'cider-profile-ns-toggle
-          "ps" 'cider-profile-var-summary
           "pS" 'cider-profile-summary
           "pt" 'cider-profile-toggle
-          "pv" 'cider-profile-var-profiled-p)))
+          "pv" 'cider-profile-list)))
 
     ;; cider-repl-mode only
     (spacemacs/set-leader-keys-for-major-mode 'cider-repl-mode
@@ -356,15 +356,7 @@
   (use-package helm-cider
     :defer t
     :init
-    (add-hook 'clojure-mode-hook 'helm-cider-mode)
-    (setq sayid--key-binding-prefixes
-          '(("mhc" . "helm-cider-cheatsheet")))
-    (spacemacs|forall-clojure-modes m
-      (mapc (lambda (x) (spacemacs/declare-prefix-for-mode
-                          m (car x) (cdr x)))
-            sayid--key-binding-prefixes)
-      (spacemacs/set-leader-keys-for-major-mode m
-        "hc" 'helm-cider-cheatsheet))))
+    (add-hook 'clojure-mode-hook 'helm-cider-mode)))
 
 (defun clojure/init-kaocha-runner ()
   (use-package kaocha-runner
