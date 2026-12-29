@@ -198,7 +198,8 @@
     "re" 'spacemacs/ivy-evil-registers))
 
 (defun ivy/init-flx ()
-  (use-package flx))
+  (use-package flx
+    :defer t))
 
 (defun ivy/init-helm-make ()
   (use-package helm-make
