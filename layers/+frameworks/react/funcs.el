@@ -23,17 +23,27 @@
 
 
 ;; Backend
+(defun spacemacs//react-backend ()
+  "Return the backend of the current buffer."
+  (or react-backend javascript-backend))
+
 (defun spacemacs//react-setup-backend ()
   "Conditionally setup react backend."
-  (pcase javascript-backend
-    ('tern (spacemacs/tern-setup-tern))
+  (pcase (spacemacs//react-backend)
+    ('tern (spacemacs//javascript-setup-tern))
     ('tide (spacemacs//tide-setup))
     ('lsp (spacemacs//react-setup-lsp))))
 
 (defun spacemacs//react-setup-company ()
   "Conditionally setup company based on backend."
-  (when (eq javascript-backend 'tide)
+  (when (eq (spacemacs//react-backend) 'tide)
     (spacemacs//tide-setup-company 'rjsx-mode)))
+
+(defun spacemacs//react-setup-dap ()
+  "Conditionally setup DAP integration."
+  ;; currently DAP is only available using LSP
+  (when (eq (spacemacs//react-backend) 'lsp)
+    (spacemacs//javascript-setup-lsp-dap)))
 
 (defun spacemacs//react-setup-next-error-fn ()
   "If the `syntax-checking' layer is enabled, disable `rjsx-mode''s

@@ -113,7 +113,8 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
 ;; tern
 (defun spacemacs//javascript-setup-tern ()
   (if (configuration-layer/layer-used-p 'tern)
-      (when (locate-file "tern" exec-path)
+      ;; `tern-command' is unbound here unless the user set it
+      (when (executable-find (or (car (bound-and-true-p tern-command)) "tern"))
         (spacemacs/tern-setup-tern))
     (message (concat "Tern was configured as the javascript backend but "
                      "the `tern' layer is not present in your `.spacemacs'!"))))

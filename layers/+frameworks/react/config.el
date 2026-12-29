@@ -22,3 +22,9 @@
 
 
 (spacemacs|define-jump-handlers rjsx-mode)
+
+(defvar react-backend nil
+  "The backend to use for IDE features.
+Possible values are `tern', `tide' and `lsp'.
+If nil then `javascript-backend' is used.")
+(put 'react-backend 'safe-local-variable #'symbolp)
