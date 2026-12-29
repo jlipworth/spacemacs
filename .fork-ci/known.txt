@@ -1,15 +1,11 @@
 # Accepted findings: a regexp matched against "[layer] check: detail", two spaces, "# reason".
 # A run says which entries of its layers were not needed any more.
-^\[ruby\] package not installed: robe$  # #137
-^\[ruby\] mode does not start: ruby-mode: \(void-function robe-mode\)$  # #137
-^\[phoenix\] mode does not start: elixir-mode: \(void-function alchemist-mode\)$  # #137
-^\[phoenix\] key bound to a missing command: .*: alchemist-phoenix-(find-channels|find-controllers|find-models|find-static|find-templates|find-views|find-web|router|routes) \(  # #137
 ^\[rcirc\] package does not load: rcirc-color: \(wrong-number-of-arguments #<subr min> 0\)$  # there are no colors in batch mode
 ^\[(rcirc|all)\] (startup|reload|first start) error: (Error \(use-package\): rcirc/:config: (Wrong number of arguments: #<subr min>, 0|Wrong type argument: number-or-marker-p, nil) ?)+$  # rcirc-color: there are no colors in batch mode
-^\[coq\] key bound to a missing command: .*: coq-(About|About-with-all|About-with-implicits|Check|Check-show-all|Check-show-implicits|Print|Print-with-all|Print-with-implicits|end-Section|insert-command|insert-intros|insert-requires|insert-section-or-module|insert-tactic|insert-tactical) \(  # #137
-^\[coq\] key bound to a missing command: .*: (pg-response-clear-displays|proof-interrupt-process|proof-layout-windows|proof-shell-exit) \(  # #137
-^\[eaf\] key bound to a missing command: .*: eaf-(create-mindmap|open-browser|open-browser-with-history|open-camera|open-jupyter|open-mindmap|open-music-player|open-office|open-system-monitor|open-terminal|search-it) \(  # #137
-^\[cfengine\] key bound to a missing command: SPC .*: cfengine3-reformat-json-string \(  # #137
+^\[coq\] key bound to a missing command: .*: coq-(About|About-with-all|About-with-implicits|Check|Check-show-all|Check-show-implicits|Print|Print-with-all|Print-with-implicits|end-Section|insert-command|insert-intros|insert-requires|insert-section-or-module|insert-tactic|insert-tactical) \(  # defined once its major mode is on, where the key is
+^\[coq\] key bound to a missing command: .*: (pg-response-clear-displays|proof-interrupt-process|proof-layout-windows|proof-shell-exit) \(  # defined once its major mode is on, where the key is
+^\[eaf\] key bound to a missing command: .*: eaf-(create-mindmap|open-browser|open-browser-with-history|open-camera|open-jupyter|open-mindmap|open-music-player|open-office|open-system-monitor|open-terminal|search-it) \(  # comes with an application of EAF, which M-x eaf-install-and-update downloads
+^\[cfengine\] key bound to a missing command: SPC .*: cfengine3-reformat-json-string \(  # defined once its major mode is on, where the key is
 ^\[distribution\] key bound twice: SPC qr: spacemacs/restart-emacs-builtin \(\S+\), spacemacs/restart-emacs-resume-layouts \(\S+\)$  # a fallback for when the package restart-emacs is excluded
 ^\[distribution\] key bound twice: SPC p[a-zA-Z]: (projectile-\S+) \([^)]*\), helm-\1 \([^)]*\)$  # helm-projectile replaces projectile
 ^\[distribution\] package does not load: centered-cursor-mode: \(void-variable mouse-wheel-up-event\)$  # centered-cursor-mode, in an Emacs without mouse support only
