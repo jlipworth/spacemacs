@@ -49,39 +49,41 @@
       "xbc" 'spacemacs/rebox-transient-state/rebox-center)
     :config
     (spacemacs|hide-lighter rebox-mode)
-    (rebox-register-template 71 176 ["?"
-                                     "? box123456"
-                                     "?"])
-    (rebox-register-template 72 176 ["? ---------"
-                                     "? box123456"
-                                     "? ---------"])
-    (rebox-register-template 73 376 ["? ========="
-                                     "? box123456"
-                                     "? ========="])
-    (rebox-register-template 74 176 ["?-----------"
-                                     "? box123456 "
-                                     "?-----------"])
-    (rebox-register-template 75 276 ["?-----------+"
-                                     "? box123456 "
-                                     "?-----------+"])
-    (rebox-register-template 76 376 ["?==========="
-                                     "? box123456 "
-                                     "?==========="])
-    (rebox-register-template 81 176 ["??"
-                                     "?? box123456"
-                                     "??"])
-    (rebox-register-template 82 286 ["?? ---------"
-                                     "?? box123456"
-                                     "?? ---------"])
-    (rebox-register-template 83 486 ["?? ========="
-                                     "?? box123456"
-                                     "?? ========="])
-    (rebox-register-template 84 286 ["??-----------"
-                                     "?? box123456 "
-                                     "??-----------"])
-    (rebox-register-template 85 386 ["??-----------+"
-                                     "?? box123456 "
-                                     "??-----------+"])
-    (rebox-register-template 86 486 ["??==========="
-                                     "?? box123456 "
-                                     "??==========="])))
+    ;; A style can be registered only once, but this runs again on `SPC f e R'.
+    (unless (gethash 371 rebox-style-hash)
+      (rebox-register-template 71 176 ["?"
+                                       "? box123456"
+                                       "?"])
+      (rebox-register-template 72 176 ["? ---------"
+                                       "? box123456"
+                                       "? ---------"])
+      (rebox-register-template 73 376 ["? ========="
+                                       "? box123456"
+                                       "? ========="])
+      (rebox-register-template 74 176 ["?-----------"
+                                       "? box123456 "
+                                       "?-----------"])
+      (rebox-register-template 75 276 ["?-----------+"
+                                       "? box123456 "
+                                       "?-----------+"])
+      (rebox-register-template 76 376 ["?==========="
+                                       "? box123456 "
+                                       "?==========="])
+      (rebox-register-template 81 176 ["??"
+                                       "?? box123456"
+                                       "??"])
+      (rebox-register-template 82 286 ["?? ---------"
+                                       "?? box123456"
+                                       "?? ---------"])
+      (rebox-register-template 83 486 ["?? ========="
+                                       "?? box123456"
+                                       "?? ========="])
+      (rebox-register-template 84 286 ["??-----------"
+                                       "?? box123456 "
+                                       "??-----------"])
+      (rebox-register-template 85 386 ["??-----------+"
+                                       "?? box123456 "
+                                       "??-----------+"])
+      (rebox-register-template 86 486 ["??==========="
+                                       "?? box123456 "
+                                       "??==========="]))))
