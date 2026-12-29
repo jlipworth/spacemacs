@@ -2,8 +2,6 @@
 # A run says which entries of its layers were not needed any more.
 ^\[ruby\] package not installed: robe$  # #137
 ^\[ruby\] mode does not start: ruby-mode: \(void-function robe-mode\)$  # #137
-^\[twitter\] package not installed: twittering-mode$  # #137
-^\[twitter\] key bound to a missing command: SPC .*: twit \(  # #137
 ^\[fsharp\] (startup|reload) error: Error \(use-package\): eglot-fsharp/:init: Cannot open load file: No such file or directory, f$  # #137
 ^\[phoenix\] mode does not start: elixir-mode: \(void-function alchemist-mode\)$  # #137
 ^\[phoenix\] key bound to a missing command: .*: alchemist-phoenix-(find-channels|find-controllers|find-models|find-static|find-templates|find-views|find-web|router|routes) \(  # #137

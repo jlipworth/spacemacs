@@ -47,7 +47,6 @@
     org
     org-agenda
     ranger
-    twittering-mode
     undo-tree
     ))
 
@@ -650,24 +649,6 @@
       "j"
       "k"
       "l")))
-
-(defun keyboard-layout/pre-init-twittering-mode ()
-  (kl|config twittering-mode
-    :description
-    "Remap navigation keys in `twittering-mode'."
-    :loader
-    (spacemacs|use-package-add-hook twittering-mode :post-config BODY)
-    :common
-    (kl/correct-keys twittering-mode-map
-      "h"
-      "j"
-      "k"
-      "l"
-      ;;
-      "H"
-      "J"
-      "K"
-      "L")))
 
 (defun keyboard-layout/pre-init-undo-tree ()
   (kl|config undo-tree
