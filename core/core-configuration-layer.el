@@ -1793,20 +1793,24 @@ RNAME is the name symbol of another existing layer."
                            (concat "Support for %s requires installation of "
                                    "layer %s, do you want to install it?")
                            mode layer-name))))
-    (when (dotspacemacs/add-layer layer-name)
-      (let (spacemacs-sync-packages)
-        (configuration-layer/load)))
-    (let* ((layer (configuration-layer/get-layer layer-name))
+    (let* ((used-before configuration-layer--used-packages)
+           (_ (when (dotspacemacs/add-layer layer-name)
+                (let (spacemacs-sync-packages)
+                  (configuration-layer/load))))
+           (layer (configuration-layer/get-layer layer-name))
            (layer-pkgs (cfgl-layer-get-packages layer))
            ;; packages listed by the layer that have not been configured yet,
            ;; they can be owned by another lazily installed layer
            (lazy-pkgs (cl-remove-if-not #'configuration-layer/package-lazy-install-p
                                         layer-pkgs))
-           ;; packages to install among those of the layer and of the layers it
-           ;; depends on, but not what else is missing in this session
+           ;; packages to install among those of the layer, of the layers it
+           ;; depends on, and those which require one of them, but not what else
+           ;; is missing in this session
            (missing-pkgs
             (configuration-layer//get-to-install-packages
              (append layer-pkgs
+                     (cl-set-difference configuration-layer--used-packages
+                                        used-before)
                      (cl-mapcan
                       (lambda (name)
                         (when-let* ((dep (configuration-layer/get-layer name)))
