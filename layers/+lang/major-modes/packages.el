@@ -27,7 +27,8 @@
         (ebuild-mode :location (recipe :fetcher github :repo "emacsmirror/ebuild-mode"))
         evil-matchit
         gemini-mode
-        (hoon-mode :location (recipe :fetcher github :repo "urbit/hoon-mode.el"))
+        (hoon-mode :location (recipe :fetcher github :repo "urbit/hoon-mode.el"
+                                     :files (:defaults "*.json")))
         (logcat :location (recipe :fetcher github :repo "dcolascione/logcat-mode"))
         matlab-mode
         pkgbuild-mode
@@ -49,8 +50,7 @@
     (spacemacs/set-leader-keys-for-major-mode 'ebuild-mode
       "n" 'ebuild-mode-insert-skeleton
       "k" 'ebuild-mode-keyword
-      "e" 'ebuild-run-command
-      "a" 'ebuild-run-echangelog)))
+      "e" 'ebuild-run-command)))
 
 (defun major-modes/init-gemini-mode ()
   (use-package gemini-mode
