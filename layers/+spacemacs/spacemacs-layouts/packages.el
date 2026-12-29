@@ -265,11 +265,28 @@
 
 
 
+(defun spacemacs-layouts/pre-init-spaceline ()
+  ;; The segment of spaceline looks up plain layout names in
+  ;; `default-directory', which may be remote.  Replace it only once, so that
+  ;; loading the layers again keeps a segment that the user has defined.
+  (unless (featurep 'spaceline-segments)
+    (with-eval-after-load 'spaceline-segments
+      (spaceline-define-segment persp-name
+        "The current perspective name."
+        (when (and active
+                   (bound-and-true-p persp-mode)
+                   (fboundp 'safe-persp-name)
+                   (fboundp 'get-frame-persp)
+                   (or spaceline-display-default-perspective
+                       (not (string= persp-nil-name
+                                     (spacemacs//current-layout-name)))))
+          (propertize (spacemacs//layout-mode-line-name) 'face 'bold))))))
+
 (defun spacemacs-layouts/post-init-spaceline ()
   (setq spaceline-display-default-perspective
         dotspacemacs-display-default-layout))
 
-
+
 
 (defun spacemacs-layouts/post-init-counsel-projectile ()
   (spacemacs/set-leader-keys "pl" 'spacemacs/ivy-persp-switch-project)

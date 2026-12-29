@@ -9,6 +9,7 @@
 
 (defvar dotspacemacs-default-layout-name "Default")
 (defvar dotspacemacs-auto-resume-layouts nil)
+(defvar dotspacemacs-display-default-layout nil)
 (defvar dotspacemacs-auto-generate-layout-names nil)
 (defvar spacemacs-force-resume-layouts nil)
 (defvar spacemacs-cache-directory)
@@ -309,3 +310,44 @@ The buffers `a' and `b' belong to these layouts, `shared' to both."
       (select-window own)
       (spacemacs//kill-layouts '("A") t)
       (should-not (member "A" (persp-names))))))
+
+(ert-deftest spacemacs-layouts-mode-line-name-does-not-ask-a-remote-host ()
+  (spacemacs-layouts/pre-init-spaceline)
+  (require 'spaceline-segments)
+  (let* ((local (file-name-as-directory (make-temp-file "layouts-project-" t)))
+         (file-name-handler-alist
+          (cons (cons "\\`/layouts-test:"
+                      (lambda (operation &rest args)
+                        (pcase operation
+                          ('file-remote-p "/layouts-test:")
+                          ('file-directory-p (error "Asked the remote host"))
+                          (_ (let ((file-name-handler-alist nil))
+                               (apply operation args))))))
+                file-name-handler-alist))
+         (default-directory "/layouts-test:/srv/")
+         (spaceline-display-default-perspective nil))
+    (unwind-protect
+        (cl-flet ((shown (name)
+                    (cl-letf (((symbol-function 'safe-persp-name) (lambda (_) name)))
+                      (when-let* ((text (eval (get 'spaceline-persp-name-p :code)
+                                              '((active . t)))))
+                        (should (eq (get-text-property 0 'face text) 'bold))
+                        (substring-no-properties text)))))
+          (should (equal (shown "@Proj") "@Proj"))
+          (should (equal (shown "/layouts-test:/srv/app/") "app"))
+          (should (equal (shown local)
+                         (file-name-nondirectory (directory-file-name local))))
+          (should (equal (shown "/no/such/directory") "/no/such/directory"))
+          (should-not (shown persp-nil-name))
+          (let ((spaceline-display-default-perspective t))
+            (should (equal (shown persp-nil-name) persp-nil-name))))
+      (delete-directory local t))
+    ;; Loading the layers again keeps the segment of the user.
+    (let ((plist (symbol-plist 'spaceline-persp-name-p)))
+      (unwind-protect
+          (progn
+            (eval '(spaceline-define-segment persp-name "mine") t)
+            (let ((code (get 'spaceline-persp-name-p :code)))
+              (spacemacs-layouts/pre-init-spaceline)
+              (should (equal (get 'spaceline-persp-name-p :code) code))))
+        (setplist 'spaceline-persp-name-p plist)))))
