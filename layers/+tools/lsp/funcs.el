@@ -357,6 +357,14 @@ EXTRA is an additional parameter that's passed to the LSP function"
   (interactive)
   (setq lsp-ui-sideline-show-symbol (not lsp-ui-sideline-show-symbol)))
 
+(defun spacemacs//lsp-ui-sideline-tagged-level (function level tags)
+  "Call FUNCTION with LEVEL and TAGS, and make the new level usable as a face.
+The sideline uses the Flycheck level as the face of a diagnostic, but the levels
+of lsp-mode for unused and deprecated code are not faces."
+  (let ((tagged (funcall function level tags)))
+    (put tagged 'face-alias (if (eq level 'info) 'success level))
+    tagged))
+
 (defun spacemacs/lsp-ui-sideline-ignore-duplicate ()
   "Toggle ignore duplicates for lsp-ui-sideline overlay"
   (interactive)

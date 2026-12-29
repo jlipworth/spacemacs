@@ -70,6 +70,8 @@
   (use-package lsp-ui
     :defer t
     :config
+    (advice-add 'lsp-diagnostics--flycheck-level
+                :around #'spacemacs//lsp-ui-sideline-tagged-level)
     (if lsp-remap-xref-keybindings
         (progn (define-key lsp-ui-mode-map [remap xref-find-definitions] #'lsp-ui-peek-find-definitions)
                (define-key lsp-ui-mode-map [remap xref-find-references] #'lsp-ui-peek-find-references)))

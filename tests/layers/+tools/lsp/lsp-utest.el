@@ -89,6 +89,42 @@
         (should (equal (backends-after '(company-files))
                        '(company-capf company-files)))))))
 
+;; The levels are never written out here: lsp-mode takes a level with an interned
+;; name for one that it has defined.
+(ert-deftest lsp-sideline-shows-tagged-diagnostics-in-the-color-of-the-severity ()
+  (skip-unless (and (locate-library "lsp-ui") (locate-library "flycheck")))
+  (lsp-test--run-isolated
+   '(progn
+      (defun spacemacs/lsp-define-key (&rest _))
+      (lsp/init-lsp-ui)
+      (require 'flycheck)
+      (require 'lsp-diagnostics)
+      (require 'lsp-ui)
+      (cl-loop
+       for (severity tags face) in '((1 [1] error) (2 [1] warning) (2 [2] warning)
+                                     (3 [1] success) (4 [1] success) (2 nil warning))
+       do (with-temp-buffer
+            (insert "import os\n")
+            (setq-local flycheck-mode t
+                        lsp-ui-sideline-mode t
+                        lsp-ui-sideline-show-diagnostics t)
+            (let* ((level (lsp-diagnostics--flycheck-calculate-level severity tags))
+                   (err (flycheck-error-new-at 1 1 level "unused" :end-column 10)))
+              (cl-letf (((symbol-function 'flycheck-overlay-errors-in)
+                         (lambda (&rest _) (list err)))
+                        ((symbol-function 'lsp-ui-sideline--find-line)
+                         (lambda (&rest _) (list (point-min) 0))))
+                (lsp-ui-sideline--diagnostics (current-buffer) 1 10))
+              (let* ((text (overlay-get (car lsp-ui-sideline--ovs) 'after-string))
+                     (faces (get-text-property (1- (length text)) 'face text))
+                     (used (cl-set-difference (ensure-list faces)
+                                              '(lsp-ui-sideline-global))))
+                (should (= 1 (length used)))
+                (should (facep (car used)))
+                (dolist (attribute '(:foreground :underline :weight))
+                  (should (equal (face-attribute (car used) attribute nil t)
+                                 (face-attribute face attribute nil t)))))))))))
+
 (ert-deftest lsp-manual-backends-are-decided-per-buffer ()
   (lsp-test--run-isolated
    '(progn
