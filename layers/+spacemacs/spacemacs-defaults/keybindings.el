@@ -583,8 +583,7 @@ respond to this toggle."
 (spacemacs|add-toggle transparent-frame
   :status nil
   :on (spacemacs/toggle-transparency)
-  :documentation "Make the current frame non-opaque."
-  :evil-leader "TT")
+  :documentation "Make the current frame non-opaque.")
 (spacemacs|add-toggle tool-bar
   :if window-system
   :mode tool-bar-mode
