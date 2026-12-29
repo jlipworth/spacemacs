@@ -38,7 +38,6 @@
     (cl-letf (((symbol-function 'lsp-deferred) (lambda () (cl-incf lsp))))
       (vimscript-test--with-file "a.vim")
       (should (= lsp 0))
-      (should-not (boundp 'company-backends-vimrc-mode))
       (let ((vimscript-backend 'lsp)
             (hook (copy-sequence vimrc-mode-hook)))
         (unwind-protect
@@ -49,6 +48,16 @@
                 (should (> lsp 0))
                 (should (equal (car company-backends) 'company-capf))))
           (setq vimrc-mode-hook hook))))))
+
+;; The default backend is named after a package which does not exist.
+(ert-deftest vimscript-completes-words-without-lsp ()
+  (require 'company)
+  (vimscript-test--with-file "a.vim"
+    (should company-mode)
+    (insert "let long_name = 1\necho long_n")
+    (company-manual-begin)
+    (should (member "long_name" company-candidates))
+    (company-abort)))
 
 (ert-deftest vimscript-backend-follows-the-lsp-layer ()
   "The lsp layer makes `lsp' the default, and `lsp' pulls in the lsp layer."

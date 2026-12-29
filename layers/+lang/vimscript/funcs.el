@@ -25,10 +25,12 @@
   "Conditionally setup company based on backend."
   ;; Activate lsp company explicitly to activate
   ;; standard backends as well
-  (when (eq vimscript-backend 'lsp)
-    (spacemacs|add-company-backends
-      :backends company-capf
-      :modes vimrc-mode)))
+  (if (eq vimscript-backend 'lsp)
+      (spacemacs|add-company-backends
+        :backends company-capf
+        :modes vimrc-mode)
+    ;; There is no package `company-vimscript': use only the standard backends
+    (spacemacs|add-company-backends :modes vimrc-mode)))
 
 (defun spacemacs//vimscript-setup-backend ()
   "Conditionally setup vimscript backend."
