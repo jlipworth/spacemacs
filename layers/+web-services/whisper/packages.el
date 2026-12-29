@@ -33,6 +33,6 @@
     (spacemacs/declare-prefix "$w" "Whisper")
     (spacemacs/set-leader-keys
       "$wr" 'whisper-run ; Start recording and transcribe/translate audio
-      "$wf" 'whisper-file-run ; Transcribe/translate a local file
+      "$wf" 'whisper-file ; Transcribe/translate a local file
       "$wl" 'spacemacs/whisper-select-language ; Select transcription language
       "$wm" 'spacemacs/whisper-select-model))) ; Select base model for transcription
