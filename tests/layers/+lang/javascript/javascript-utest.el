@@ -293,6 +293,7 @@ first.  In the subprocess, `servers' has the result."
    `(let (layers)
       (defun configuration-layer/declare-layer-dependencies (names)
         (setq layers (append names layers)))
+      (defalias 'configuration-layer/declare-backend-layer #'ignore)
       (makunbound 'javascript-import-tool)
       (load ,(concat javascript-test--layers-dir "+lang/javascript/layers.el") nil t)
       (should-not (memq 'import-js layers))

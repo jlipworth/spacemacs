@@ -23,7 +23,4 @@
 
 (configuration-layer/declare-layer-dependencies '(node javascript prettier))
 
-(when (boundp 'typescript-backend)
-  (pcase typescript-backend
-    ('lsp (configuration-layer/declare-layer-dependencies '(lsp)))
-    ('tide (configuration-layer/declare-layer-dependencies '(tide)))))
+(configuration-layer/declare-backend-layer 'typescript-backend '(lsp tide) 'tide)

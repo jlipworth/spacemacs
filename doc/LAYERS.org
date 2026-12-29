@@ -301,6 +301,15 @@ file =layers.el= of layer A, we can add:
 The effect is that B is considered a used layer and will be loaded as if it
 was added to =dotspacemacs-configuration-layers= variables.
 
+The defaults in =config.el= are not known here, because it is loaded later. If
+the value of a variable is the name of the layer to use, write:
+
+#+BEGIN_SRC emacs-lisp
+  (configuration-layer/declare-backend-layer 'A-backend '(lsp B) 'B)
+#+END_SRC
+
+B is the default here, unless the =lsp= layer is used.
+
 ** packages.el
 It contains the list of packages of the layer and the actual configuration for
 the packages included in the layer.

@@ -379,6 +379,9 @@ file. It can be overridden by users inside `dotspacemacs/user-init'.")
 (defvar configuration-layer--layers-dependencies '()
   "List of layers declared in `layers.el' files.")
 
+(defvar configuration-layer--backends '()
+  "Arguments of the calls of `configuration-layer/declare-backend-layer'.")
+
 (defvar configuration-layer--indexed-layers (make-hash-table)
   "Hash map to index `cfgl-layer' objects by their names.")
 
@@ -1532,6 +1535,25 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
       (unless configuration-layer--declared-layers-usedp
         (configuration-layer//load-layer-files x '("layers"))))))
 
+(defun configuration-layer/declare-backend-layer (variable backends &optional default)
+  "Declare a dependency on the layer named by the backend in VARIABLE.
+Do nothing if its value is not in the list BACKENDS.  If VARIABLE is unbound
+declare DEFAULT, unless the `lsp' layer is used.
+For `layers.el' files, which are loaded before the default value in `config.el'.
+This is decided when all layers of the dotfile and their variables are known."
+  (if configuration-layer--declared-layers-usedp
+      (push (list variable backends default) configuration-layer--backends)
+    (configuration-layer//declare-backend-layer variable backends default)))
+
+(defun configuration-layer//declare-backend-layer (variable backends default)
+  "Declare the layer of VARIABLE now.
+See `configuration-layer/declare-backend-layer' for BACKENDS and DEFAULT."
+  (let ((backend (cond ((boundp variable)
+                        (car (memq (symbol-value variable) backends)))
+                       ((not (configuration-layer/layer-used-p 'lsp)) default))))
+    (when backend
+      (configuration-layer/declare-layer-dependencies (list backend)))))
+
 (defun configuration-layer//get-layer-dependencies (layer-name)
   "Return the names of all layers that LAYER-NAME depends on."
   ;; When layers are not declared as used, `layers.el' files are loaded
@@ -1544,7 +1566,8 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
 (defun configuration-layer//declare-used-layers (layers-specs)
   "Declare used layers from LAYERS-SPECS list."
   (setq configuration-layer--used-layers nil
-        configuration-layer--layers-dependencies nil)
+        configuration-layer--layers-dependencies nil
+        configuration-layer--backends nil)
   (let ((configuration-layer--declared-layers-usedp t))
     (unless configuration-layer-exclude-all-layers
       (dolist (layer-specs (remove nil layers-specs))
@@ -1565,12 +1588,22 @@ If `SKIP-LAYER-DEPS' is non nil then skip loading of layer dependenciesl"
     (let ((ulayers (mapcar (lambda (x) (if (listp x) (car x) x)) layers-specs))
           layer-names)
       ;; declaring a dependency can add its own dependencies to the list
-      (while (setq layer-names
-                   (cl-remove-if (lambda (x) (memq x ulayers))
-                                 configuration-layer--layers-dependencies))
-        (dolist (layer-name layer-names)
-          (push layer-name ulayers)
-          (configuration-layer/declare-layer layer-name))))
+      (while (progn
+               (setq layer-names
+                     (cl-remove-if (lambda (x) (memq x ulayers))
+                                   configuration-layer--layers-dependencies))
+               (or layer-names configuration-layer--backends))
+        (if layer-names
+            (dolist (layer-name layer-names)
+              (push layer-name ulayers)
+              (configuration-layer/declare-layer layer-name))
+          ;; the defaults come last, because the other backends can add `lsp'
+          (let ((args (or (cl-find-if #'boundp configuration-layer--backends
+                                      :key #'car)
+                          (car configuration-layer--backends))))
+            (setq configuration-layer--backends
+                  (remq args configuration-layer--backends))
+            (apply #'configuration-layer//declare-backend-layer args)))))
     ;; distribution and bootstrap layers are always first
     (let ((distribution (if configuration-layer-force-distribution
                             configuration-layer-force-distribution

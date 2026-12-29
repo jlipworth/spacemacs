@@ -82,20 +82,52 @@ VARIABLES are the backends that the user did not set."
   "Backends chosen in `config.el' use their layers from the start."
   (pcase-dolist
       (`(,layers ,used ,unused)
-       '(((scala) (lsp dap) ())
-         ((csharp) (lsp) ())
+       '(((javascript) (tern) (lsp tide))
+         ((react) (tern) (lsp))
+         ((svelte) (tern) (lsp))
+         ((vue) (tern) (lsp))
+         ((typescript) (tern tide) (lsp))
+         ((scala) (lsp dap) (tern))
+         ((csharp) (lsp) (tern))
          ((ruby) () (prettier lsp))
          ((ruby-on-rails puppet) (ruby) (prettier lsp))
          (((ruby :variables ruby-prettier-on-save t)) (prettier) ())
+         ;; lsp is used, wherever it comes from
+         ((typescript lsp) (lsp) (tern tide))
+         ((lsp typescript react) (lsp) (tern tide))
+         ((typescript (python :variables python-backend 'lsp)) (lsp) (tern tide))
+         ((javascript csharp) (lsp) (tern))
+         ;; the user chose the backend
+         ((lsp (javascript :variables javascript-backend 'tern)) (lsp tern) ())
+         (((javascript :variables javascript-backend nil)) () (lsp tern))
+         ((svelte (javascript :variables javascript-backend 'tide)) (tide) (tern))
+         ((vue (javascript :variables javascript-backend 'lsp)) (lsp) (tern))
+         ((javascript (react :variables javascript-backend 'tide)) (tide) (tern))
+         ((javascript (react :variables javascript-backend 'lsp)) (lsp) (tern))
+         (((javascript :variables javascript-backend 'tern)
+           (react :variables javascript-backend 'tide))
+          (tide) (tern))
+         ((svelte (javascript :variables javascript-backend
+                              (if (configuration-layer/layer-used-p 'svelte)
+                                  'tide 'tern)))
+          (tide) (tern))
+         ((svelte (typescript :variables typescript-backend
+                              (when (configuration-layer/layer-used-p 'javascript)
+                                'tide)))
+          (tide) (lsp))
+         ((outshine (org :variables javascript-backend 'tern)
+                    (javascript :variables javascript-backend 'tide))
+          (tide) (tern))
+         ((lsp (typescript :variables typescript-backend 'tide)) (lsp tide) (tern))
          (((csharp :variables csharp-backend nil)) () (lsp))
          (((scala :variables scala-backend nil)) (lsp) (dap))
          (((react :variables react-backend 'lsp)) (lsp) (tern))
          ((lsp (react :variables react-backend 'tide)) (lsp tide) (tern))))
     (pcase-let ((`(,start ,reload)
                  (test-declare-layers--start-and-reload
-                  layers 'scala-backend 'csharp-backend 'ruby-backend
-                  'ruby-prettier-on-save 'react-backend
-                  'javascript-backend)))
+                  layers 'javascript-backend 'typescript-backend 'react-backend
+                  'svelte-backend 'vue-backend 'scala-backend 'csharp-backend
+                  'ruby-backend 'ruby-prettier-on-save 'python-backend)))
       (ert-info ((format "%S" layers))
         (should-not (cl-set-exclusive-or start reload))
         (should-not (cl-set-difference used start))

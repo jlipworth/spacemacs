@@ -23,11 +23,7 @@
 
 (configuration-layer/declare-layer-dependencies '(json node prettier web-beautify))
 
-(when (boundp 'javascript-backend)
-  (pcase javascript-backend
-    ('lsp (configuration-layer/declare-layer-dependencies '(lsp)))
-    ('tide (configuration-layer/declare-layer-dependencies '(tide)))
-    ('tern (configuration-layer/declare-layer-dependencies '(tern)))))
+(configuration-layer/declare-backend-layer 'javascript-backend '(lsp tide tern) 'tern)
 
 (when (and (boundp 'javascript-import-tool)
            (eq javascript-import-tool 'import-js))

@@ -23,7 +23,4 @@
 
 (configuration-layer/declare-layer-dependencies '(javascript node prettier web-beautify))
 
-(pcase (bound-and-true-p react-backend)
-  ('lsp (configuration-layer/declare-layer-dependencies '(lsp)))
-  ('tide (configuration-layer/declare-layer-dependencies '(tide)))
-  ('tern (configuration-layer/declare-layer-dependencies '(tern))))
+(configuration-layer/declare-backend-layer 'react-backend '(lsp tide tern))
