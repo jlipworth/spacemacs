@@ -57,7 +57,6 @@
                       ;; enabled, to avoid duplicate overlays
                       (not merlin-error-after-save)))
 
-    (interactive)
     (add-to-list 'flycheck-checkers 'reason-merlin)))
 
 (defun reasonml/post-init-flycheck ()
