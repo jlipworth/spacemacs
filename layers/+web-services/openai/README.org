@@ -46,7 +46,6 @@ For interactive requests via OpenAI, the following key bindings are available:
 | ~SPC $ o C~ | openai-chat-say                 | Single request and response |
 | ~SPC $ o m~ | openai-list-models              | Lists all models            |
 | ~SPC $ o M~ | openai-retrieve-model           | Details of specific model   |
-| ~SPC $ o E~ | openai-embedding-create         | Makes Embedding             |
 
 For requests to improve, edit, or document code, the following key bindings are
 available:

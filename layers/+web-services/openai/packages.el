@@ -39,7 +39,6 @@
       "$os" 'openai-completion-select-insert
       "$oC" 'openai-chat-say
       "$oe" 'openai-edit-prompt
-      "$oE" 'openai-embedding-create
       "$oie" 'openai-image-edit-prompt
       "$oii" 'openai-image-prompt
       "$oiv" 'openai-image-variation-prompt)))
