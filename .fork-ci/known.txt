@@ -6,7 +6,6 @@
 ^\[phoenix\] key bound to a missing command: .*: alchemist-phoenix-(find-channels|find-controllers|find-models|find-static|find-templates|find-views|find-web|router|routes) \(  # #137
 ^\[rcirc\] package does not load: rcirc-color: \(wrong-number-of-arguments #<subr min> 0\)$  # there are no colors in batch mode
 ^\[(rcirc|all)\] (startup|reload|first start) error: (Error \(use-package\): rcirc/:config: (Wrong number of arguments: #<subr min>, 0|Wrong type argument: number-or-marker-p, nil) ?)+$  # rcirc-color: there are no colors in batch mode
-^\[rebox\] reload error: (Error \(use-package\): rebox2/:config: Style 371 defined more than once ?)+$  # #137
 ^\[major-modes\] package does not load: hoon-mode: \(file-missing .*/hoon-dictionary\.json\"\)$  # #137
 ^\[major-modes\] key bound to a missing command: SPC .*: ebuild-run-echangelog \(  # #137
 ^\[mu4e\] keys for an invalid mode: 'mu4e-(view|list)-modes in  # #137
@@ -25,7 +24,6 @@
 ^\[elm\] compiler: layers/\+lang/elm/funcs\.el: ‘elm-repl-push’ called with 0 arguments,  # #137
 ^\[github-copilot\] compiler: layers/\+web-services/github-copilot/funcs\.el: function ‘github-copilot/insert-golem-commit-message’ defined multiple times  # #137
 ^\[reasonml\] compiler: layers/\+lang/reasonml/packages\.el: misplaced interactive spec: ‘\(interactive\)’$  # #137
-^\[all\] (reload|first start) error: (Error \(use-package\): rebox2/:config: Style 371 defined more than once ?)+$  # #137, rebox
 ^\[distribution\] key bound twice: SPC qr: spacemacs/restart-emacs-builtin \(\S+\), spacemacs/restart-emacs-resume-layouts \(\S+\)$  # a fallback for when the package restart-emacs is excluded
 ^\[distribution\] key bound twice: SPC p[a-zA-Z]: (projectile-\S+) \([^)]*\), helm-\1 \([^)]*\)$  # helm-projectile replaces projectile
 ^\[distribution\] package does not load: centered-cursor-mode: \(void-variable mouse-wheel-up-event\)$  # centered-cursor-mode, in an Emacs without mouse support only
