@@ -491,7 +491,6 @@
       (spacemacs/set-leader-keys-for-major-mode m
         ;;These keybindings mostly preserved from the default sayid bindings
         "d!" 'sayid-load-enable-clear
-        "dE" 'sayid-eval-last-sexp ;in default sayid bindings this is lowercase e, but that was already used in clojure mode
         "dc" 'sayid-clear-log
         "df" 'sayid-query-form-at-point
         "dh" 'sayid-show-help
@@ -503,24 +502,15 @@
         "dte" 'sayid-trace-fn-enable
         "dtE" 'sayid-trace-enable-all
         "dtK" 'sayid-kill-all-traces
-        "dtn" 'sayid-inner-trace-fn
-        "dto" 'sayid-outer-trace-fn
+        "dtn" 'sayid-trace-fn-inner
+        "dto" 'sayid-trace-fn-outer
         "dtp" 'sayid-trace-ns-by-pattern
-        "dtr" 'sayid-remove-trace-fn
+        "dtr" 'sayid-trace-fn-remove
         "dty" 'sayid-trace-all-ns-in-dir
         "dV" 'sayid-set-view
-        "dw" 'sayid-get-workspace
+        "dw" 'sayid-tree-view-workspace
         "dx" 'sayid-reset-workspace))
     :config
-    ;; If sayid-version is null the .elc file
-    ;; is corrupted. Then force a reinstall and
-    ;; reload the feature.
-    (when (null sayid-version)
-      (package-reinstall 'sayid)
-      (unload-feature 'sayid)
-      (require 'sayid)
-      (setq cider-jack-in-lein-plugins (delete `("com.billpiel/sayid" nil) cider-jack-in-lein-plugins)))
-
     ;; Make it evil
     (evilified-state-evilify-map sayid-mode-map
       :mode sayid-mode
@@ -535,15 +525,25 @@
     (evilified-state-evilify-map sayid-pprint-mode-map
       :mode sayid-pprint-mode
       :bindings
+      (kbd "RET") 'sayid-pprint-buf-show-path
       (kbd "h") 'sayid-pprint-buf-show-help
       (kbd "n") 'sayid-pprint-buf-next
       (kbd "N") 'sayid-pprint-buf-prev
       (kbd "l") 'sayid-pprint-buf-exit)
-    (evilified-state-evilify-map sayid-traced-mode-map
-      :mode sayid-traced-mode
+    (evilified-state-evilify-map sayid-tree-mode-map
+      :mode sayid-tree-mode
       :bindings
-      (kbd "l") 'sayid-show-traced
-      (kbd "h") 'sayid-traced-buf-show-help)))
+      (kbd "TAB") 'cider-tree-view-toggle
+      (kbd "n") 'cider-tree-view-next-node
+      (kbd "N") 'cider-tree-view-previous-node
+      (kbd "gr") 'sayid-tree-refresh)
+    (evilified-state-evilify-map sayid-traced-tree-mode-map
+      :mode sayid-traced-tree-mode
+      :bindings
+      (kbd "TAB") 'cider-tree-view-toggle
+      (kbd "n") 'cider-tree-view-next-node
+      (kbd "N") 'cider-tree-view-previous-node
+      (kbd "gr") 'sayid-traced-refresh)))
 
 
 (defun clojure/post-init-flycheck ()

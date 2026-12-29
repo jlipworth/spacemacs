@@ -28,6 +28,4 @@
 ^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] key bound to a missing command: SPC .*: copilot-chat-transient \(  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] reload error: (Error \(use-package\): copilot-chat/:config: Symbol’s value as variable is void: copilot-chat-prompt-mode-map ?)+$  # copilot-chat left MELPA on 2026-12-26
-^\[(clojure|all)\] (startup|reload|first start) error: (Error \(use-package\): sayid/:config: Symbol’s value as variable is void: sayid-traced-mode-map ?)+$  # #210
-^\[clojure\] key bound to a missing command: SPC .*: sayid-(eval-last-sexp|inner-trace-fn|outer-trace-fn|remove-trace-fn) \(  # #210
 ^\[ruby\] mode does not start: enh-ruby-mode: \(file-missing "Searching for program" "No such file or directory" "ruby"\)$  # Ruby is not installed in the CI images
