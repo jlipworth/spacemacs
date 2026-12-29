@@ -31,12 +31,13 @@
   "Conditionally setup react backend."
   (pcase (spacemacs//react-backend)
     ('tern (spacemacs//javascript-setup-tern))
-    ('tide (spacemacs//tide-setup))
+    ('tide (spacemacs//javascript-setup-tide))
     ('lsp (spacemacs//react-setup-lsp))))
 
 (defun spacemacs//react-setup-company ()
   "Conditionally setup company based on backend."
-  (when (eq (spacemacs//react-backend) 'tide)
+  (when (and (eq (spacemacs//react-backend) 'tide)
+             (configuration-layer/layer-used-p 'tide))
     (spacemacs//tide-setup-company 'rjsx-mode)))
 
 (defun spacemacs//react-setup-dap ()

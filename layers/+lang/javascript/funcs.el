@@ -28,12 +28,13 @@
   "Conditionally setup javascript backend."
   (pcase javascript-backend
     ('tern (spacemacs//javascript-setup-tern))
-    ('tide (spacemacs//tide-setup))
+    ('tide (spacemacs//javascript-setup-tide))
     ('lsp (spacemacs//javascript-setup-lsp))))
 
 (defun spacemacs//javascript-setup-company ()
   "Conditionally setup company based on backend."
-  (when (eq javascript-backend 'tide)
+  (when (and (eq javascript-backend 'tide)
+             (configuration-layer/layer-used-p 'tide))
     (spacemacs//tide-setup-company 'js2-mode)))
 
 (defun spacemacs//javascript-setup-dap ()
@@ -118,6 +119,15 @@ TypeScript 7 has its own server, but no `tsserver', which `ts-ls' needs.
         (spacemacs/tern-setup-tern))
     (message (concat "Tern was configured as the javascript backend but "
                      "the `tern' layer is not present in your `.spacemacs'!"))))
+
+
+;; tide
+(defun spacemacs//javascript-setup-tide ()
+  "Setup tide backend, also for React and TypeScript."
+  (if (configuration-layer/layer-used-p 'tide)
+      (spacemacs//tide-setup)
+    (message (concat "Tide was configured as the backend but "
+                     "the `tide' layer is not present in your `.spacemacs'!"))))
 
 
 ;; js-doc

@@ -10,7 +10,7 @@
   (expand-file-name "../../../../" (file-name-directory
                                     (or load-file-name buffer-file-name))))
 
-(defvar typescript-test--layers '(lsp) "Layers reported as used.")
+(defvar typescript-test--layers '(lsp tide) "Layers reported as used.")
 (defvar typescript-test--keys nil "List of (MODE KEY COMMAND).")
 
 (defmacro spacemacs|define-jump-handlers (&rest _) nil)
@@ -117,6 +117,25 @@
                 "// -*- typescript-backend: tide; -*-\n"
               (should (eq typescript-backend 'tide))))
           (should (equal (mapcar #'car calls) '(tide))))))))
+
+(ert-deftest typescript-tide-backend-without-the-tide-layer-only-warns ()
+  (require 'flycheck)
+  (let ((typescript-test--layers nil)
+        (typescript-backend 'tide)
+        (typescript-linter 'eslint)
+        (modes (copy-sequence (flycheck-checker-get 'javascript-eslint 'modes))))
+    (unwind-protect
+        (typescript-test--with-layer
+          (typescript/post-init-company)
+          (typescript/post-init-eldoc)
+          (typescript/post-init-flycheck)
+          (dolist (file '("a.ts" "a.tsx"))
+            (typescript-test--with-file file ""
+              ;; Emacs only shows an error of this hook when it opens the file.
+              (spacemacs//run-local-vars-mode-hook)
+              (should (flycheck-checker-supports-major-mode-p
+                       'javascript-eslint major-mode)))))
+      (put 'javascript-eslint 'flycheck-modes modes))))
 
 (ert-deftest typescript-lsp-backend-without-the-lsp-layer-only-warns ()
   (let ((typescript-test--layers nil)

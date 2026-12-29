@@ -17,7 +17,7 @@
 (defvar spacemacs-rjsx-mode-map (make-sparse-keymap))
 
 (defmacro spacemacs|define-jump-handlers (&rest _) nil)
-(defun configuration-layer/layer-used-p (layer) (eq layer 'lsp))
+(defun configuration-layer/layer-used-p (layer) (memq layer '(lsp tide)))
 (defun spacemacs/declare-prefix-for-mode (&rest _) nil)
 (defun spacemacs/set-leader-keys-for-major-mode (mode &rest bindings)
   (cl-loop for (key command) on bindings by #'cddr
@@ -163,6 +163,16 @@
           (should (equal calls expected))
           (should (equal spacemacs--dap-supported-modes
                          (and expected '(rjsx-mode)))))))))
+
+(ert-deftest react-backend-without-its-layer-only-warns ()
+  (cl-letf (((symbol-function 'configuration-layer/layer-used-p) #'ignore))
+    (dolist (backend '(tide tern lsp))
+      (let ((javascript-backend backend))
+        (react-test--with-layers
+          (react/post-init-company)
+          (react-test--with-file "a.jsx" ""
+            ;; Emacs only shows an error of this hook when it opens the file.
+            (spacemacs//run-local-vars-mode-hook)))))))
 
 (ert-deftest react-completion-of-tide-is-only-used-with-tide ()
   (let (calls)

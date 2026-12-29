@@ -57,5 +57,4 @@
 ^\[(clojure|all)\] (startup|reload|first start) error: (Error \(use-package\): sayid/:config: Symbol’s value as variable is void: sayid-traced-mode-map ?)+$  # #210
 ^\[clojure\] key bound to a missing command: SPC .*: sayid-(eval-last-sexp|inner-trace-fn|outer-trace-fn|remove-trace-fn) \(  # #210
 ^\[org\] key bound twice: SPC m \[org-mode\] (rf: org-roam-node-find \(\S+\), verb-send-request-on-point|ru: org-roam-ui-mode \(\S+\), verb-export-request-on-point-curl) \(\S+\)$  # #213
-^\[typescript\] mode does not start: typescript-mode: \(void-function spacemacs//tide-setup\)$  # #174
 ^\[ruby\] mode does not start: enh-ruby-mode: \(file-missing "Searching for program" "No such file or directory" "ruby"\)$  # Ruby is not installed in the CI images

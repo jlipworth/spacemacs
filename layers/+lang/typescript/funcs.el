@@ -27,12 +27,13 @@
 (defun spacemacs//typescript-setup-backend ()
   "Conditionally setup typescript backend."
   (pcase typescript-backend
-    ('tide (spacemacs//tide-setup))
+    ('tide (spacemacs//javascript-setup-tide))
     ('lsp (spacemacs//typescript-setup-lsp))))
 
 (defun spacemacs//typescript-setup-company ()
   "Conditionally setup company based on backend."
-  (when (eq typescript-backend 'tide)
+  (when (and (eq typescript-backend 'tide)
+             (configuration-layer/layer-used-p 'tide))
     (spacemacs//tide-setup-company 'typescript-mode 'typescript-tsx-mode)))
 
 (defun spacemacs//typescript-setup-dap ()
@@ -44,7 +45,8 @@
 (defun spacemacs//typescript-setup-eldoc ()
   "Conditionally setup eldoc based on backend."
   (pcase typescript-backend
-    ('tide (spacemacs//tide-setup-eldoc))
+    ('tide (when (configuration-layer/layer-used-p 'tide)
+             (spacemacs//tide-setup-eldoc)))
     ('lsp (spacemacs//typescript-setup-lsp-eldoc))))
 
 
