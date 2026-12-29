@@ -192,6 +192,50 @@
         (python/init-pyenv-mode)
         (should-not (member "pyenv" probed))))))
 
+(ert-deftest python-pyenv-executable-find-runs-pyenv-once ()
+  (python-test--run-isolated
+   '(let* ((root (file-truename (make-temp-file "python-utest-pyenv" t)))
+            (log (expand-file-name "log" root))
+            (process-environment (copy-sequence process-environment))
+            (exec-path (mapcar (lambda (dir) (expand-file-name dir root)) '("shims" "bin"))))
+       (unwind-protect
+           (progn
+             (dolist (file '("bin/ruff-system" "shims/python3" "shims/ipdb3" "shims/only-shim"
+                             "versions/3.12.4/bin/python3" "versions/3.13.1/bin/python3"
+                             "versions/3.13.1/bin/ipdb3" "bin/pyenv"
+                             ;; Not searched, except by pyenv-win.
+                             "versions/3.12.4/ipdb3" "versions/3.12.4/Scripts/ipdb3"))
+               (let ((file (expand-file-name file root)))
+                 (make-directory (file-name-directory file) t)
+                 (write-region "#!/bin/sh\necho \"$1\" >>\"$TEST_ROOT/log\"
+case $1 in version-name) echo \"$VERSIONS\";; root) echo \"$TEST_ROOT\";; esac\n"
+                               nil file nil 'quiet)
+                 (set-file-modes file #o700)))
+             (setenv "TEST_ROOT" root)
+             (setenv "PYENV_ROOT" root)
+             (pcase-dolist (`(,versions ,commands ,expected)
+                            '(("3.12.4" ("wdb" "ipdb3" "python3") "versions/3.12.4/bin/python3")
+                              ("3.12.4:3.13.1" ("wdb" "ipdb3" "python3") "versions/3.13.1/bin/ipdb3")
+                              ("3.12.4:3.13.1" "python3" "versions/3.12.4/bin/python3")
+                              ("3.12.4" ("ruff-system" "wdb") nil)
+                              ("3.12.4:system" ("wdb" "ruff-system") system)
+                              ("system" ("only-shim") nil)))
+               (setenv "VERSIONS" versions)
+               (write-region "" nil log nil 'quiet)
+               (should (equal (list versions commands (spacemacs/pyenv-executable-find commands))
+                              (list versions commands
+                                    (if (eq expected 'system) "ruff-system"
+                                      (and expected (expand-file-name expected root))))))
+               (should (equal (with-temp-buffer (insert-file-contents log) (buffer-string))
+                              "version-name\n")))
+             ;; pyenv treats an empty root like none.
+             (dolist (env '(nil ""))
+               (setenv "PYENV_ROOT" env)
+               (setenv "VERSIONS" "3.12.4")
+               (should (equal (spacemacs/pyenv-executable-find '("python3"))
+                              (expand-file-name "versions/3.12.4/bin/python3" root)))))
+         (delete-directory root t)))))
+
 (ert-deftest python-pip-requirements-blocks-auto-fetch-allows-interactive ()
   (python-test--run-isolated
    `(let ((fetched 0))
