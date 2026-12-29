@@ -12,7 +12,6 @@
 ^\[cfengine\] key bound to a missing command: SPC .*: cfengine3-reformat-json-string \(  # #137
 ^\[clojure\] key bound to a missing command: SPC .*: cider-profile-(samples|var-summary|var-profiled-p) \(  # #137
 ^\[clojure\] key bound twice: .* hc: cider-cheatsheet \(\S+\), helm-cider-cheatsheet \(\S+\)$  # #137
-^\[github-copilot\] compiler: layers/\+web-services/github-copilot/funcs\.el: function ‘github-copilot/insert-golem-commit-message’ defined multiple times  # #137
 ^\[reasonml\] compiler: layers/\+lang/reasonml/packages\.el: misplaced interactive spec: ‘\(interactive\)’$  # #137
 ^\[distribution\] key bound twice: SPC qr: spacemacs/restart-emacs-builtin \(\S+\), spacemacs/restart-emacs-resume-layouts \(\S+\)$  # a fallback for when the package restart-emacs is excluded
 ^\[distribution\] key bound twice: SPC p[a-zA-Z]: (projectile-\S+) \([^)]*\), helm-\1 \([^)]*\)$  # helm-projectile replaces projectile
