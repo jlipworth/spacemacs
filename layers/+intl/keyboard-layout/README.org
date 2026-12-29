@@ -262,7 +262,6 @@ The available configurations are:
 - org
 - org-agenda
 - ranger
-- twittering-mode
 
 * Key bindings
 This layer tries to bind keys /automatically/ in a lot of modes. That makes it
