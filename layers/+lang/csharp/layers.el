@@ -21,6 +21,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(when (and (boundp 'csharp-backend)
-           (eq csharp-backend 'lsp))
+;; `lsp' is the default of `config.el', which is loaded later
+(when (or (not (boundp 'csharp-backend))
+          (eq csharp-backend 'lsp))
   (configuration-layer/declare-layer-dependencies '(lsp)))

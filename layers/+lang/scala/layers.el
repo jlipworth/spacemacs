@@ -23,6 +23,7 @@
 
 (configuration-layer/declare-layer-dependencies '(java lsp))
 
-(when (and (boundp 'scala-backend)
-           (eq scala-backend 'scala-metals))
+;; `scala-metals' is the default of `config.el', which is loaded later
+(when (or (not (boundp 'scala-backend))
+          (eq scala-backend 'scala-metals))
   (configuration-layer/declare-layer-dependencies '(dap)))

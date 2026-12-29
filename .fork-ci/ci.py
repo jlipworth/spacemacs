@@ -38,7 +38,7 @@ ALONE = {"ivy", "compleseus"}
 TOGETHER = ["lsp", "dap", "auto-completion", "syntax-checking"]
 # These always enable lsp. With it, others do not install the packages of their
 # default backend, so these are not installed before the others are checked.
-BRING_LSP = {"lsp", "dap", "dart", "harper", "scala"}
+BRING_LSP = {"lsp", "csharp", "dap", "dart", "harper", "scala"}
 GROUPS = 8
 
 
