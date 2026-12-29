@@ -51,7 +51,6 @@
 ^\[(javascript|react|svelte|typescript|vue)\] reload adds a layer: tern$  # #174
 ^\[typescript\] reload adds a layer: tide$  # #174
 ^\[scala\] reload adds a layer: dap$  # #174
-^\[(ruby|ruby-on-rails|puppet)\] reload adds a layer: prettier$  # #174
 ^\[distribution\] (file does not compile|compiler): core/core-documentation\.el: (\(error "No result"\)|Cannot open load file: No such file or directory, f)$  # only for publishing the documentation, with a layer which brings the package f
 ^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
 ^\[github-copilot\] key bound to a missing command: SPC .*: copilot-chat-transient \(  # copilot-chat left MELPA on 2026-12-26
