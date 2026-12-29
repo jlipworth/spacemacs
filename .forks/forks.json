@@ -160,6 +160,15 @@
       "tracking": "jlipworth/spacemacs#158",
       "upstreamRefs": [],
       "reason": "Support pip 26.2 and later"
+    },
+    {
+      "fork": "jlipworth/projectile",
+      "upstream": "bbatsov/projectile",
+      "upstreamBranch": "master",
+      "files": ["layers/+spacemacs/spacemacs-project/packages.el"],
+      "tracking": "jlipworth/spacemacs#121",
+      "upstreamRefs": [],
+      "reason": "Rule out absent project markers with the directory listing instead of about 76 remote commands per directory outside a project"
     }
   ]
 }

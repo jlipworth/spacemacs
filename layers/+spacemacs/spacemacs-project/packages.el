@@ -21,7 +21,10 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 (defconst spacemacs-project-packages
-  '(projectile))
+  '((projectile :location (recipe
+                            :fetcher github
+                            :repo "jlipworth/projectile"
+                            :commit "535da4799a66275b4c184e3d4c62536a0a1398a1"))))
 
 (defun spacemacs-project/init-projectile ()
   (use-package projectile
