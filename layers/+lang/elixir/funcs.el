@@ -75,20 +75,20 @@
 
 (defun spacemacs//elixir-looking-back-special-p (expr)
   (save-excursion
-    (when (or (looking-back " ")
-              (looking-back "-")) (backward-char))
-    (looking-back expr)))
+    (when (or (looking-back " " (line-beginning-position))
+              (looking-back "-" (line-beginning-position))) (backward-char))
+    (looking-back expr (line-beginning-position))))
 
 (defun spacemacs//elixir-point-after-fn-p (id action context)
   (save-excursion
-    (when (looking-back id) (backward-char))
-    (looking-back "fn")))
+    (when (looking-back id (line-beginning-position)) (backward-char))
+    (looking-back "fn" (line-beginning-position))))
 
 (defun spacemacs//elixir-do-end-close-action (id action context)
   (when (eq action 'insert)
     (cond ((spacemacs//elixir-looking-back-special-p id)
            (insert " ") (backward-char))
-          ((looking-back "(")
+          ((looking-back "(" (line-beginning-position))
            (insert ") ") (backward-char) (backward-char))
           (t
            (newline-and-indent)
