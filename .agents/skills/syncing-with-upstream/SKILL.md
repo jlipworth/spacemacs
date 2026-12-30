@@ -169,6 +169,9 @@ behind their upstreams too, so they are synced by CI:
   `.forks/renovate.json` because the default branch is the upstream mirror),
   opens one grouped `renovate/fork-pins` PR against `working`. Merge it by
   hand after checking the fork's `git range-diff`.
+  On the first Monday of a month it also proposes new images for `.woodpecker/`
+  in one `renovate/ci-images` PR. Each Emacs image stays on its major version:
+  change that by hand.
 - **A merged pin bump is not installed by restarting Emacs**: Spacemacs only
   installs *missing* packages, and checks recipe `:commit` changes only in an
   explicit update (`SPC f e U`). Run that, or with Emacs quit move the bumped
