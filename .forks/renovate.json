@@ -1,13 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Self-hosted Renovate config: bump fork pins in layers/**/packages.el. The default branch (develop) mirrors upstream, so this lives here rather than in a repository config file.",
+  "description": "Self-hosted Renovate config: bump fork pins in layers/**/packages.el and the images of .woodpecker/. The default branch (develop) mirrors upstream, so this lives here rather than in a repository config file.",
   "platform": "github",
   "repositories": ["jlipworth/spacemacs"],
   "onboarding": false,
   "requireConfig": "optional",
   "baseBranchPatterns": ["working"],
-  "enabledManagers": ["custom.regex"],
+  "enabledManagers": ["custom.regex", "woodpecker"],
   "dependencyDashboard": false,
+  "prHourlyLimit": 0,
   "customManagers": [
     {
       "customType": "regex",
@@ -28,6 +29,28 @@
       "commitMessageTopic": "fork pins",
       "labels": ["fork-pins"],
       "automerge": false
+    },
+    {
+      "description": "Once a month: the cron runs on Mondays, and one of them is in the first seven days",
+      "matchManagers": ["woodpecker"],
+      "groupName": "CI images",
+      "commitMessageTopic": "CI images",
+      "labels": ["ci-images"],
+      "schedule": ["* * 1-7 * *"],
+      "updateNotScheduled": false,
+      "automerge": false
+    },
+    {
+      "description": "One PR for all images. Emacs needs the separation: without it, only its newest major version is looked up",
+      "matchManagers": ["woodpecker"],
+      "matchPackageNames": ["!silex/emacs"],
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Each Emacs image stays on its major version, to test the versions we chose",
+      "matchPackageNames": ["silex/emacs"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
