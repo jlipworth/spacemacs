@@ -31,7 +31,7 @@
     (markdown-mode :location
                    (recipe :fetcher github
                            :repo "jlipworth/markdown-mode"
-                           :commit "fad7ce4559cb9eb7ce1bd1b1c5f57e307b950c1f"))
+                           :commit "8fad8eeac048b4cba7917688486026aa08a61527"))
     (markdown-mermaid-inline :location local)
     markdown-toc
     smartparens
