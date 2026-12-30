@@ -3470,10 +3470,9 @@ Features:
 ** Confluence
 [[file:+web-services/confluence/README.org][+web-services/confluence/README.org]]
 
-This layer adds support for Atlassian [[https://www.atlassian.com/software/confluence][Confluence]].
+This layer exports Org buffers to the wiki markup of Atlassian [[https://www.atlassian.com/software/confluence][Confluence]].
 
 Features:
-- Creating/editing of Confluence pages
 - Exporting of org buffers to Confluence =wiki= format
 
 ** Eaf
