@@ -132,6 +132,8 @@
       (should-not (featurep 'ox))
       (should-not (featurep 'valign))
       (should-not (featurep 'org-roam-ui))
+      ;; `SPC m e c' must work before anything else has loaded `ox'.
+      (should (commandp 'org-confluence-export-as-confluence))
       ;; `org-roam-ui' defaults are set in `:init' (before user-config override).
       (should (eq t org-roam-ui-sync-theme))
       (should (eq t org-roam-ui-follow)))))

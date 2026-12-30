@@ -22,31 +22,10 @@
 
 
 (setq confluence-packages
-      '(confluence
-        (ox-confluence :location built-in)
-        ))
-
-(defun confluence/init-confluence ()
-  (use-package confluence
-    :defer t
-    :config
-    ;; remove the hook on buffer save that automatically store the buffer
-    ;; in confluence, it creates a lot of useless revision in a page history.
-    (advice-add 'confluence-base-mode-init
-                :after 'spacemacs//confluence-remove-save-hook)
-    (dolist (mode '(confluence-mode
-                    confluence-xml-mode
-                    confluence-search-mode))
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "s" 'spacemacs/confluence-save-to-confluence-minor-edit)
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "S" 'spacemacs/confluence-save-to-confluence-major-edit)
-      (spacemacs/set-leader-keys-for-major-mode mode
-        "TAB" 'confluence-toggle-page-content-type))))
+      '((ox-confluence :location built-in :requires org-contrib)))
 
 (defun confluence/init-ox-confluence ()
   (use-package ox-confluence
-    :after ox
     :commands (org-confluence-export-as-confluence)
     :init
     (spacemacs/set-leader-keys-for-major-mode 'org-mode
