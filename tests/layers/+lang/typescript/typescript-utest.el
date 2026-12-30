@@ -74,8 +74,8 @@
            (kill-buffer ,buffer))
          (delete-directory ,dir t)))))
 
-(ert-deftest typescript-default-backend-follows-the-lsp-layer ()
-  (dolist (case '(((lsp) . lsp) (nil . tide)))
+(ert-deftest typescript-default-backend-follows-the-used-layers ()
+  (dolist (case '(((tide lsp) . lsp) ((tide) . tide) ((tern))))
     (let ((typescript-test--layers (car case))
           (value (default-value 'typescript-backend)))
       (unwind-protect
@@ -109,6 +109,16 @@
                 (typescript-test--with-file file "let a = 1;\n"
                   (should (eq major-mode mode))))
               (should (equal calls (list expected))))))
+        ;; Without a backend nothing is started, and no layer is asked for.
+        (let ((typescript-backend nil)
+              (typescript-test--layers nil))
+          (setq calls nil)
+          (cl-letf (((symbol-function 'message)
+                     (lambda (&rest args) (push args calls))))
+            (typescript-test--with-layer
+              (typescript/post-init-eldoc)
+              (typescript-test--with-file (car case) "let a = 1;\n" nil)))
+          (should-not calls))
         ;; A file or directory can choose another backend.
         (let ((typescript-backend 'lsp))
           (setq calls nil)
@@ -223,7 +233,8 @@ Return the program, the name and the contents of the file it was given."
     (should-error (spacemacs/typescript-tsfmt-format-buffer))))
 
 (ert-deftest typescript-format-key-leaves-the-lsp-format-prefix-free ()
-  (pcase-dolist (`(,backend ,key ,unbound) '((lsp "==" "=") (tide "=" "==")))
+  (pcase-dolist (`(,backend ,key ,unbound) '((lsp "==" "=") (tide "=" "==")
+                                             (nil "=" "==")))
     (let ((typescript-backend backend)
           ;; `use-package' runs `:config' when the mode is loaded.
           (typescript-test--layers '(lsp)))
@@ -253,7 +264,7 @@ Return the program, the name and the contents of the file it was given."
               ((symbol-function 'executable-find)
                (lambda (name &rest _)
                  (and (equal name "eslint_d") "/bin/eslint_d"))))
-      (dolist (backend '(lsp tide))
+      (dolist (backend '(lsp tide nil))
         (dolist (file '("a.ts" "a.tsx"))
           (let ((typescript-backend backend))
             (unwind-protect
@@ -286,7 +297,7 @@ Return the program, the name and the contents of the file it was given."
               ((symbol-function 'spacemacs//tide-setup-company)
                (lambda (&rest modes) (push (memq major-mode modes) calls))))
       (dolist (file '("a.ts" "a.tsx"))
-        (pcase-dolist (`(,backend . ,expected) '((tide . 1) (lsp . 0)))
+        (pcase-dolist (`(,backend . ,expected) '((tide . 1) (lsp . 0) (nil . 0)))
           (let ((typescript-backend backend))
             (setq calls nil)
             (typescript-test--with-layer

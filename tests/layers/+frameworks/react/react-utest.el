@@ -125,14 +125,14 @@
                        calls))))
       (pcase-dolist (`(,backend ,linter ,expected)
                      '((lsp t (lsp nil)) (lsp nil (lsp :none))
-                       (tide t (tide)) (tern t (tern))))
+                       (tide t (tide)) (tern t (tern)) (nil t)))
         (let ((javascript-backend backend)
               (javascript-lsp-linter linter))
           (setq calls nil)
           (react-test--with-layers
             (react-test--with-file "a.jsx" ""
               (should (eq major-mode 'rjsx-mode))))
-          (should (equal calls (list expected)))))
+          (should (equal calls (and expected (list expected))))))
       ;; A file or directory can choose another backend.
       (let ((javascript-backend 'lsp))
         (setq calls nil)

@@ -319,6 +319,20 @@ first.  In the subprocess, `servers' has the result."
          (set-buffer (find-file-noselect file))))
      ,form))
 
+;; The tide layer is used for TypeScript, too, so it does not decide.
+(ert-deftest javascript-default-backend-follows-the-used-layers ()
+  (javascript-test--run-isolated
+   `(let (used)
+      (defalias 'configuration-layer/layer-used-p
+        (lambda (layer) (memq layer used)))
+      (pcase-dolist (`(,layers . ,expected)
+                     '(((tern lsp) . lsp) ((tide tern) . tern) ((tide)) (nil)))
+        (setq used layers)
+        (makunbound 'javascript-backend)
+        (load ,(concat javascript-test--layers-dir "+lang/javascript/config.el")
+              nil t)
+        (should (eq javascript-backend expected))))))
+
 (ert-deftest javascript-buffers-start-the-selected-backend ()
   (javascript-test--run-isolated
    (javascript-test--with-js2
@@ -337,7 +351,8 @@ first.  In the subprocess, `servers' has the result."
        (javascript/init-js2-mode)
        (pcase-dolist (`(,file ,backend ,linter ,expected)
                       '(("a.js" lsp t ((lsp nil))) ("a.cjs" lsp nil ((lsp :none)))
-                        ("a.mjs" tide t ((tide))) ("b.js" tern t nil)))
+                        ("a.mjs" tide t ((tide))) ("n.js" nil t nil)
+                        ("b.js" tern t nil)))
          (ert-info (file)
            (setq calls nil
                  javascript-backend backend
@@ -479,6 +494,8 @@ first.  In the subprocess, `servers' has the result."
        (javascript/post-init-company)
        (setq javascript-backend 'lsp)
        (javascript-test--visit "a.js")
+       (setq javascript-backend nil)
+       (javascript-test--visit "n.js")
        (should-not calls)
        (setq javascript-backend 'tide)
        (javascript-test--visit "b.js")

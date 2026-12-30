@@ -21,7 +21,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-(configuration-layer/declare-layers '(node html prettier javascript))
+(configuration-layer/declare-layer-dependencies '(node html prettier javascript))
 
 (when (and (boundp 'vue-backend)
            (eq vue-backend 'lsp))

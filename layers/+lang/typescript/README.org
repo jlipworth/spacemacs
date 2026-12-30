@@ -56,7 +56,7 @@ If you need formatting on save:
 #+END_SRC
 
 You can choose formatting tool:
-- ='tide= (default)
+- ='tide= (default, needs the =tide= layer)
 - ='prettier=
 - ='typescript-formatter=
 
@@ -116,8 +116,13 @@ To choose a default backend set the layer variable =typescript-backend=:
     (typescript :variables typescript-backend 'tide)))
 #+END_SRC
 
-Alternatively the =lsp= backend will be automatically chosen if the layer =lsp=
-is used and you did not specify any value for =typescript-backend=.
+Setting the variable also enables the layer of the backend.
+
+If you did not specify any value for =typescript-backend=, the =lsp= backend is
+chosen if the layer =lsp= is used, else the =tide= backend if the layer =tide= is
+used. Without these layers no backend is used.
+Restart Emacs after adding one of these layers: ~SPC f e R~ does not change the
+backend.
 
 Backend can be chosen on a per project basis using directory local variables
 (files named =.dir-locals.el= at the root of a project), an example to use the

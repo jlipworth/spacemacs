@@ -20,7 +20,7 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-(configuration-layer/declare-layers '(node html prettier javascript))
+(configuration-layer/declare-layer-dependencies '(node html prettier javascript))
 
 (when (and (boundp 'svelte-backend)
            (eq svelte-backend 'lsp))
