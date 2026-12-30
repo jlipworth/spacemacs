@@ -1,6 +1,5 @@
 # Accepted findings: a regexp matched against "[layer] check: detail", two spaces, "# reason".
 # A run says which entries of its layers were not needed any more.
-^\[pact\] package not installed: (pact-mode|flycheck-pact)$  # #137
 ^\[ruby\] package not installed: robe$  # #137
 ^\[ruby\] mode does not start: ruby-mode: \(void-function robe-mode\)$  # #137
 ^\[twitter\] package not installed: twittering-mode$  # #137

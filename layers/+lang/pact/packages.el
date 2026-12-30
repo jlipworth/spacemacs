@@ -28,8 +28,10 @@
 (defconst pact-packages
   '(
     flycheck
-    flycheck-pact
-    pact-mode
+    (flycheck-pact :location (recipe :fetcher github
+                                     :repo "kadena-io/flycheck-pact"))
+    (pact-mode :location (recipe :fetcher github
+                                 :repo "kadena-io/pact-mode"))
     ))
 
 (defun pact/post-init-flycheck ()
