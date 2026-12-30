@@ -90,7 +90,7 @@
     ('tide (if (flycheck-valid-checker-p 'tsx-tide) ; tide is running
                (typescript/set-tide-linter)
              (typescript/set-lsp-linter)))
-    ('lsp (typescript/set-lsp-linter))))
+    ((or 'lsp 'nil) (typescript/set-lsp-linter))))
 
 (defun typescript/post-init-flycheck ()
   (spacemacs/enable-flycheck 'typescript-mode)

@@ -17,8 +17,6 @@
 ^\[mu4e\] (package does not load: (helm-mu|mu4e-alert)|command does not load: SPC \S+ helm-mu(-contacts)?): \(file-missing "Cannot open load file" "No such file or directory" "mu4e"\)$  # comes with the mail program, not from an archive
 ^\[mu4e\] key bound to a missing command: SPC .*: mu4e \(  # comes with the mail program, not from an archive
 ^\[spotify\] (package|command) does not load: .*spotify.*: \(error \"Platform not supported\"\)$  # needs a running desktop
-^\[(javascript|react|svelte|typescript|vue)\] reload adds a layer: tern$  # #174
-^\[typescript\] reload adds a layer: tide$  # #174
 ^\[all\] reload installs a package again: lsp-treemacs$  # #174, c-c++ with lsp adds dap, which needs it
 ^\[distribution\] (file does not compile|compiler): core/core-documentation\.el: (\(error "No result"\)|Cannot open load file: No such file or directory, f)$  # only for publishing the documentation, with a layer which brings the package f
 ^\[github-copilot\] package not installed: copilot-chat$  # copilot-chat left MELPA on 2026-12-26
